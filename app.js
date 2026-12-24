@@ -469,7 +469,7 @@
     fl: {},
     recIn: null,
     per: {},
-    ch: { book: 'pop', film: 'top', series: 'tops' },
+    ch: { book: 'sold', film: 'top', series: 'tops' },
     cg: '',
     charts: {},
     bf: { year: String(new Date().getFullYear() - 1), art: 'all', genre: '' },
@@ -491,7 +491,7 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '24.12.2026, 13:26 Uhr';
+  const VERSION = '24.12.2026, 14:47 Uhr';
   let pendingInvite = '';
   const lib = () => (S.demo ? DEMO : S.items),
     list = () => Object.entries(lib()).map(([id, x]) => ({ id, ...x }));
@@ -899,6 +899,70 @@
     }
     return o;
   };
+  /* Neu für dich: neue Bücher und Filme von Leuten, die du gut bewertest, und neue Staffeln deiner Serien.
+     Die Funde liegen als meta-neu im Abgleich, je Autor, Regisseur oder Serie ein Eintrag. */
+  const liked = (k) => {
+    if (k === 'series')
+      return list()
+        .filter((x) => x.type === k && (x.status === 'now' || (x.status === 'done' && (!x.rating || x.rating >= 3.5))))
+        .sort((a, b) => (b.status === 'now') - (a.status === 'now') || (b.rating || 0) - (a.rating || 0))
+        .slice(0, 40)
+        .map((x) => ({ key: 's:' + x.id, x }));
+    const by = {};
+    for (const x of list()) {
+      const n = String(x.author || '')
+        .split(',')[0]
+        .trim();
+      if (x.type !== k || x.status !== 'done' || !(x.rating > 0) || n.split(' ').length < 2) continue;
+      const e = (by[kt(n)] ??= { key: k[0] + ':' + kt(n), name: n, x, top: 0, n: 0 });
+      e.n++;
+      if (x.rating > e.top) [e.top, e.x] = [x.rating, x];
+      if (/Comic/.test(x.genre)) e.comics = true;
+    }
+    return Object.values(by)
+      .filter((e) => e.top >= 4)
+      .sort((a, b) => b.top + b.n / 4 - a.top - a.n / 4)
+      .slice(0, k === 'book' ? 30 : 20);
+  };
+  const newsAll = () => Store.meta('neu') || {};
+  const newsDue = (k) => {
+    const m = newsAll();
+    return liked(k).filter((e) => !(Date.now() - (m[e.key]?.at || 0) < 6 * 864e5));
+  };
+  function news(k) {
+    if (S.demo) return [];
+    const m = newsAll(),
+      from = Api.inDays(-210),
+      t = today(),
+      when = (d) => (d > t ? 'ab ' : 'seit ') + dd(d),
+      out = [];
+    for (const e of liked(k))
+      for (const y of m[e.key]?.l || []) {
+        if (!(y.date > from)) continue;
+        if (k !== 'series') {
+          if (!has(y)) out.push({ ...y, reason: y.author + ', ' + when(y.date) });
+          continue;
+        }
+        const x = e.x,
+          before = (x.eps || []).slice(0, Math.max(0, y.n - 2)).reduce((a, b) => a + b, 0),
+          known = x.eps?.length ? x.eps.slice(0, y.n - 1).reduce((a, b) => a + b, 0) : 0;
+        /* schon gesehen oder noch weit davon entfernt */
+        if (
+          x.status === 'done' ? (x.finished || x.added || '') >= y.date : (x.pos || 0) < before || (known && (x.pos || 0) > known)
+        )
+          continue;
+        out.push({ ...x, date: y.date, reason: `Staffel ${y.n}, ${when(y.date)}` });
+      }
+    const gap = (y) => Math.abs(new Date(y.date) - Date.now()),
+      seen = new Set();
+    return out
+      .sort((a, b) => gap(a) - gap(b))
+      .filter((y) => {
+        const q = kt(y.title);
+        return !seen.has(q) && seen.add(q);
+      })
+      .slice(0, 15);
+  }
   V.neu = () => `<div class="top">${kindTabs()}</div>
   <form id="sf"><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="${{ book: 'Titel, Autor oder ISBN', film: 'Filmtitel', series: 'Serientitel' }[S.kind]}" aria-label="Suchen" value="${esc(S.q)}"><button class="btn w" style="margin-top:12px">Suchen</button></form>
   <div aria-live="polite">${S.busy.add && !S.res ? `<p class="load">${S.busy.add}</p>` : S.err.add ? `<p class="note" style="margin:20px 0 0">${esc(S.err.add)}</p>` : S.res ? (S.res.length ? `<div style="margin-top:14px">${S.res.map((x, i) => item(x, i, 'res')).join('')}</div>` : `<p class="empty">Dazu habe ich nichts Sicheres gefunden.</p>`) : ''}</div>
@@ -908,10 +972,7 @@
     'Daten und Bilder von <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>. Diese App nutzt die TMDB-Schnittstelle, wird von TMDB aber weder unterstützt noch geprüft.';
 
   const CH = {
-    book: [
-      ['pop', 'Gerade beliebt'],
-      ['sp', 'SPIEGEL'],
-    ],
+    book: [...(Store.cloud ? [['sold', 'Meistgekauft']] : []), ['pop', 'Gerade beliebt'], ['sp', 'SPIEGEL']],
     film: [['top', 'Top 250']],
     series: [['tops', 'Top 250']],
   };
@@ -958,6 +1019,7 @@
       k = S.kind,
       me = S.disc === 'me',
       nx = me ? nextParts(k) : [],
+      nw = me ? news(k) : [],
       b = S.best[bkey()],
       Y = GY();
     const gs =
@@ -975,7 +1037,7 @@
       .join('')}</div>
   ${
     me
-      ? `${nx.length ? `<section style="margin-bottom:30px"><h2 style="margin-bottom:14px">Weiter in der Reihe</h2><div class="row">${nx.map((y, i) => small(y, 'next:' + i)).join('')}</div></section>` : ''}
+      ? `${nw.length ? `<section style="margin-bottom:30px"><h2 style="margin-bottom:14px">Neu für dich</h2><div class="row" id="nwr">${nw.map((y, i) => small(y, 'news:' + i)).join('')}</div></section>` : ''}${nx.length ? `<section style="margin-bottom:30px"><h2 style="margin-bottom:14px">Weiter in der Reihe</h2><div class="row">${nx.map((y, i) => small(y, 'next:' + i)).join('')}</div></section>` : ''}
   <form id="rf"><button class="btn w"${S.busy.rec ? ' disabled' : ''}>${r ? 'Neue Vorschläge' : 'Vorschläge holen'}</button></form>
   <div aria-live="polite">${S.busy.rec ? `<p class="load">Ich gehe deine Bewertungen durch</p>` : S.err.rec ? `<p class="note" style="margin:20px 0 0">${esc(S.err.rec)}</p>` : ''}</div>
   ${r?.list?.length ? `<div style="margin-top:14px">${r.list.map((x, i) => item(x, i, 'rec')).join('')}</div>${S.demo && !S.recs[k] ? '<p class="mut sm" style="margin-top:14px">Beispielvorschläge.</p>' : ''}` : S.busy.rec ? '' : '<p class="empty">Die Vorschläge richten sich nach dem, was du gut und schlecht bewertet hast.</p>'}`
@@ -1493,10 +1555,25 @@
   const startView = () =>
     `<div class="login start"><img src="icons/icon-180.png" alt="" width="76" height="76"><h2>Mach Stapel zur App</h2><p class="lgt">Dein Konto ist angelegt. Leg dir Stapel jetzt auf den Home-Bildschirm, dann öffnet es sich wie jede andere App.</p>${homeSteps()}<button class="btn s w" data-a="startok">Später, weiter zu Stapel</button></div>`;
   /* Anmeldung */
+  const uline = (a, t, m = 6) =>
+    `<p style="margin-top:${m}px;text-align:center"><button type="button" data-a="${a}" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">${t}</button></p>`;
+  const pwView = () => {
+    const err = S.err.auth ? `<p class="note" style="margin:0">${esc(S.err.auth)}</p>` : '',
+      btn = (t) => `<button class="btn w"${S.busy.auth ? ' disabled' : ''}>${S.busy.auth ? 'Einen Moment' : t}</button>`,
+      neu =
+        '<div><label class="lab" for="p-pw">Neues Passwort</label><input id="p-pw" type="password" minlength="8" autocomplete="new-password" required></div>',
+      m = esc(S.pwm || '');
+    if (S.auth === 'link')
+      return `<div class="login"><h1>Neues Passwort</h1><p class="lgt">Leg fest, womit du dich ab jetzt anmeldest.</p><form id="lnk" class="fl" style="gap:14px">${neu}${err}${btn('Passwort sichern')}</form>${uline('pwlater', 'Später', 14)}</div>`;
+    if (S.auth === 'code')
+      return `<div class="login"><h1>Code eingeben</h1><p class="lgt">Gibt es zu <b>${m}</b> ein Konto, ist dort gleich ein Code. Sieh auch im Spam-Ordner nach.</p><form id="cf" class="fl" style="gap:14px"><input type="email" autocomplete="username" value="${m}" hidden><div><label class="lab" for="p-code">Code aus der Mail</label><input id="p-code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required></div>${neu}${err}${btn('Passwort sichern')}</form>${uline('pwmail', 'Neuen Code anfordern', 14)}${uline('pwback', 'Zurück zur Anmeldung', 0)}</div>`;
+    return `<div class="login"><h1>Passwort vergessen</h1><p class="lgt">Du bekommst einen Code per Mail und legst damit ein neues Passwort fest.</p><form id="pf" class="fl" style="gap:14px"><div><label class="lab" for="p-mail">E-Mail</label><input id="p-mail" type="email" autocomplete="username" value="${m}" required></div>${err}${btn('Code anfordern')}</form>${uline('pwback', 'Zurück zur Anmeldung', 14)}</div>`;
+  };
   const loginView = () => {
+    if (/^(pw|code|link)$/.test(S.auth)) return pwView();
     const up = S.auth === 'up';
     return `<div class="login"><h1>Stapel</h1><p class="lgt">${pendingInvite ? 'Du bist eingeladen. Leg ein Konto an oder melde dich an, dann seid ihr verbunden.' : 'Deine Bücher, Filme und Serien an einem Ort.'}</p>
-  <form id="lf" class="fl" style="gap:14px">${up ? '<div><label class="lab" for="l-name">Dein Name</label><input id="l-name" autocomplete="name" maxlength="40" required></div>' : ''}<div><label class="lab" for="l-mail">E-Mail</label><input id="l-mail" type="email" autocomplete="username" required></div><div><label class="lab" for="l-pw">Passwort</label><input id="l-pw" type="password" minlength="8" autocomplete="${up ? 'new-password' : 'current-password'}" required></div>${S.err.auth ? `<p class="note" style="margin:0">${esc(S.err.auth)}</p>` : ''}<button class="btn w"${S.busy.auth ? ' disabled' : ''}>${S.busy.auth ? 'Einen Moment' : up ? 'Konto anlegen' : 'Anmelden'}</button></form><p style="margin-top:14px;text-align:center"><button data-a="authsw" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">${up ? 'Ich habe schon ein Konto' : 'Neues Konto anlegen'}</button></p>${homeLogin()}</div>`;
+  <form id="lf" class="fl" style="gap:14px">${up ? '<div><label class="lab" for="l-name">Dein Name</label><input id="l-name" autocomplete="name" maxlength="40" required></div>' : ''}<div><label class="lab" for="l-mail">E-Mail</label><input id="l-mail" type="email" autocomplete="username" required></div><div><label class="lab" for="l-pw">Passwort</label><input id="l-pw" type="password" minlength="8" autocomplete="${up ? 'new-password' : 'current-password'}" required></div>${S.err.auth ? `<p class="note" style="margin:0">${esc(S.err.auth)}</p>` : ''}<button class="btn w"${S.busy.auth ? ' disabled' : ''}>${S.busy.auth ? 'Einen Moment' : up ? 'Konto anlegen' : 'Anmelden'}</button></form>${up ? '' : uline('pwmail', 'Passwort vergessen?', 14)}<p style="margin-top:${up ? 14 : 0}px;text-align:center"><button data-a="authsw" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">${up ? 'Ich habe schon ein Konto' : 'Neues Konto anlegen'}</button></p>${homeLogin()}</div>`;
   };
   V.zitate = () => {
     const l = list().filter((x) => x.quotes?.length);
@@ -2016,7 +2093,7 @@
     mpage(
       Store.cloud ? 'Dein Konto' : 'Nur auf diesem Gerät',
       Store.cloud
-        ? `<p class="mut" style="margin:4px 0 14px">${esc(Store.user?.email)}</p><form id="nf"><label class="lab" for="myname">So sehen dich Freunde</label><div style="display:flex;gap:10px"><input id="myname" maxlength="40" value="${esc(S.name)}"><button class="btn s">Sichern</button></div></form><p style="margin-top:14px"><button class="btn s w" data-a="out">Abmelden</button></p>${S.del === 'konto' ? `<div class="note" style="margin-top:16px"><p style="margin-bottom:12px">Dein Konto und alle Titel, Bewertungen, Notizen und Zitate werden endgültig gelöscht. Sichere sie vorher, wenn du sie behalten willst.</p><span class="two"><button class="btn" data-a="delacc" style="text-decoration:none">Endgültig löschen</button><button class="btn s" data-a="del0" style="text-decoration:none">Behalten</button></span></div>` : '<p style="margin-top:8px"><button class="mut" data-a="askacc" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Konto löschen</button></p>'}`
+        ? `<p class="mut" style="margin:4px 0 14px">${esc(Store.user?.email)}</p><form id="nf"><label class="lab" for="myname">So sehen dich Freunde</label><div style="display:flex;gap:10px"><input id="myname" maxlength="40" value="${esc(S.name)}"><button class="btn s">Sichern</button></div></form>${S.pwo ? `<form id="pwf" style="margin-top:18px"><input type="email" autocomplete="username" value="${esc(Store.user?.email)}" hidden><label class="lab" for="my-pw">Neues Passwort</label><div style="display:flex;gap:10px"><input id="my-pw" type="password" minlength="8" autocomplete="new-password" required><button class="btn s">Sichern</button></div></form>` : '<p style="margin-top:14px"><button class="btn s w" data-a="pwopen">Passwort ändern</button></p>'}<p style="margin-top:14px"><button class="btn s w" data-a="out">Abmelden</button></p>${S.del === 'konto' ? `<div class="note" style="margin-top:16px"><p style="margin-bottom:12px">Dein Konto und alle Titel, Bewertungen, Notizen und Zitate werden endgültig gelöscht. Sichere sie vorher, wenn du sie behalten willst.</p><span class="two"><button class="btn" data-a="delacc" style="text-decoration:none">Endgültig löschen</button><button class="btn s" data-a="del0" style="text-decoration:none">Behalten</button></span></div>` : '<p style="margin-top:8px"><button class="mut" data-a="askacc" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Konto löschen</button></p>'}`
         : `<p style="margin-top:8px">Deine Daten liegen zurzeit nur in diesem Browser. Sobald in der Datei config.js deine Supabase-Zugänge stehen, kannst du dich anmelden, Geräte abgleichen und Freunde einladen.</p>`,
     );
   V['m-quellen'] = () =>
@@ -2031,8 +2108,25 @@
     fx = 0;
   const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
   let quiet = 0;
+  /* Solange gescrollt wird, bleibt die Seite stehen: Neuzeichnen würde den Schwung abbrechen */
+  let scrAt = -1e4,
+    finger = 0,
+    fingAt = 0;
+  const moving = () => {
+    const t = performance.now();
+    return (finger && t - fingAt < 4000) || t - scrAt < 260;
+  };
+  for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel'])
+    addEventListener(
+      t,
+      (e) => {
+        finger = e.touches.length;
+        fingAt = performance.now();
+      },
+      { passive: true, capture: true },
+    );
   function soft() {
-    const wait = quiet - performance.now();
+    const wait = Math.max(quiet - performance.now(), moving() ? 260 : 0);
     if (wait > 0) {
       clearTimeout(soft.t);
       soft.t = setTimeout(soft, wait + 20);
@@ -2043,7 +2137,7 @@
       late = true;
       return;
     }
-    render();
+    render(true);
   }
   addEventListener(
     'pointerdown',
@@ -2125,17 +2219,42 @@
         .then(() => d.remove());
     }
   }
+  /* Leiste mit Bücher, Filme und Serien: verschwindet beim Runterscrollen und kommt beim Hochscrollen sofort wieder */
+  let lastY = 0;
+  function bar(now) {
+    const y = Math.max(0, scrollY),
+      c = document.body.classList,
+      end = y + innerHeight > document.documentElement.scrollHeight - 40;
+    c.toggle('scd', y > 24);
+    if (now === true || y < 90) c.remove('hid');
+    else if (y > lastY + 4) c.add('hid');
+    else if (y < lastY - 4 && !end) c.remove('hid');
+    else return;
+    lastY = y;
+  }
+  addEventListener(
+    'scroll',
+    () => {
+      scrAt = performance.now();
+      bar();
+    },
+    { passive: true },
+  );
   /* Ansicht austauschen, vorhandene Bilder dabei weiterverwenden, damit nichts flackert */
   function swap(h) {
     const old = {};
-    app.querySelectorAll('img.ok').forEach((i) => (old[i.getAttribute('src')] ??= []).push(i));
+    app.querySelectorAll('img').forEach((i) => (old[i.getAttribute('src')] ??= []).push(i));
+    const ready = (i) => i.classList.contains('ok') || (i.complete && i.naturalWidth > 9);
+    for (const k in old) old[k].sort((a, b) => ready(a) - ready(b));
     const t = document.createElement('template');
     t.innerHTML = h;
     t.content.querySelectorAll('img').forEach((i) => {
       const o = old[i.getAttribute('src')]?.pop();
       if (!o) return;
+      /* auch halb geladene Bilder weiterverwenden, sonst fängt das Laden jedes Mal von vorn an */
+      const k = ready(o);
       o.className = i.className;
-      o.classList.add('ok');
+      o.classList.toggle('ok', k);
       i.replaceWith(o);
     });
     app.replaceChildren(t.content);
@@ -2173,7 +2292,9 @@
         document.querySelectorAll('.cv,.sp,.bk').forEach((e) => (e.style.viewTransitionName = ''));
       });
   }
-  function render() {
+  let drawn = '',
+    toTop = false;
+  function render(bg) {
     const r = route(),
       ae = document.activeElement;
     late = false;
@@ -2223,7 +2344,10 @@
       location.replace('#' + (S.tab || 'regal'));
       return;
     }
-    const keep = cur === r ? scrollY : scr[r] || 0,
+    if (/^[td]-/.test(r)) setTimeout(autoSim);
+    /* aus dem Hintergrund und nichts Neues zu sehen: nichts anfassen */
+    if (bg === true && cur === r && !fx && h === drawn) return;
+    const keep = cur === r ? (toTop ? 0 : scrollY) : scr[r] || 0,
       stx = cur === r && $('.story')?.scrollLeft,
       fid =
         cur === r &&
@@ -2238,6 +2362,8 @@
     const mv = first || fx;
     fx = 0;
     swap(h);
+    drawn = h;
+    toTop = false;
     cur = r;
     if (mv) {
       quiet = performance.now() + 950;
@@ -2248,13 +2374,15 @@
     document
       .querySelectorAll('nav a')
       .forEach((a) => (a.hash === '#' + S.tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-    scrollTo(0, first && /^[td]-/.test(r) ? 0 : keep);
+    const goal0 = first && /^[td]-/.test(r) ? 0 : keep;
+    if (Math.abs(scrollY - goal0) > 1) scrollTo(0, goal0);
+    if (first || goal0 < 90) bar(true);
+    lastY = scrollY;
     /* Reihen behalten ihre Position, nur neue ähnliche Titel beginnen links */
     app.querySelectorAll('.row,.chips,.rcs').forEach((e, i) => {
       if (rowx[i]?.[1] && rowx[i][0] === e.id && !(simNew && e.id === 'simr')) e.scrollLeft = rowx[i][1];
     });
     if (simNew && $('#simr')) simNew = false;
-    if (/^[td]-/.test(r)) setTimeout(autoSim);
     if (stx) $('.story').scrollLeft = stx;
     marks();
     document.documentElement.style.overflow = r === 'rueckblick' ? 'hidden' : '';
@@ -2281,15 +2409,17 @@
     return y;
   };
   const netErr = (e) =>
-    e?.code === 'no_key'
-      ? 'Für Filme und Serien fehlt noch der TMDB-Schlüssel.'
-      : e?.status === 401
-        ? 'Der hinterlegte Schlüssel wird nicht angenommen.'
-        : e?.status === 429
-          ? 'Gerade sind es zu viele Anfragen. Versuche es in ein paar Minuten noch einmal.'
-          : navigator.onLine === false
-            ? 'Du bist offline.'
-            : 'Das hat nicht geklappt. Versuche es noch einmal.';
+    e?.code === 'no_sql'
+      ? 'Diese Liste ist noch nicht eingerichtet.'
+      : e?.code === 'no_key'
+        ? 'Für Filme und Serien fehlt noch der TMDB-Schlüssel.'
+        : e?.status === 401
+          ? 'Der hinterlegte Schlüssel wird nicht angenommen.'
+          : e?.status === 429
+            ? 'Gerade sind es zu viele Anfragen. Versuche es in ein paar Minuten noch einmal.'
+            : navigator.onLine === false
+              ? 'Du bist offline.'
+              : 'Das hat nicht geklappt. Versuche es noch einmal.';
   const ctl = {};
   async function load(key, label, fn, use, bg) {
     const me = (ctl[key] = Symbol());
@@ -2444,6 +2574,17 @@
       'cha',
       'x',
       async () => {
+        if (d === 'sold') {
+          const t = await Store.appleTop();
+          return {
+            list: Api.soldBooks(t.results),
+            stand: t.at,
+            src:
+              'Meistgekaufte E-Books bei ' +
+              a('https://books.apple.com/de/charts', 'Apple Books') +
+              ' in Deutschland, laufend aktualisiert',
+          };
+        }
         if (d === 'pop')
           return {
             list: await Api.trendingBooks(),
@@ -2508,10 +2649,10 @@
         all = p.l.filter((y) => !same(y, x) && has(y)?.status !== 'done' && !part.has(kt(y.title)));
       let n = all.filter((y) => !p.shown.has(key(y)));
       /* einmal durch: von vorn, aber nicht sofort dieselben */
-      if (!n.length) {
+      if (n.length < 4) {
         const now = new Set((curItem().x?.similar || x.similar || []).map(key));
         p.shown.clear();
-        n = all.filter((y) => !now.has(key(y)));
+        n = n.concat(all.filter((y) => !now.has(key(y)) && !n.includes(y)));
       }
       n = n.slice(0, 8);
       n.forEach((y) => p.shown.add(key(y)));
@@ -2792,6 +2933,7 @@
       go(v);
     },
     kind(v) {
+      toTop = true;
       S.kind = v;
       S.limit = 120;
       S.res = null;
@@ -2839,6 +2981,7 @@
     },
     find() {
       S.find = S.find == null ? '' : null;
+      toTop = true;
       render();
       $('#find')?.focus();
     },
@@ -2878,6 +3021,7 @@
         fdone: S.friends?.find((f) => f.id === S.fr)?.done,
         fall: S.fa && S.fl[S.fr + S.fa.kind]?.list,
         next: s === 'next' ? nextParts(S.kind) : 0,
+        news: s === 'news' ? news(S.kind).map(({ reason, date, ...y }) => y) : 0,
         sim: S.part['sim' + curItem().id] || x?.similar,
         per: S.per[route()]?.list,
       }[s];
@@ -3301,6 +3445,30 @@
       delete S.busy.gen;
       toast(`${n} Titel ergänzt`);
       soft();
+    },
+    pwmail() {
+      S.pwm = $('#l-mail')?.value.trim() || S.pwm || '';
+      S.auth = 'pw';
+      S.err.auth = '';
+      render();
+    },
+    pwback() {
+      S.auth = 'in';
+      S.err.auth = '';
+      render();
+    },
+    pwlater() {
+      Store.recovered();
+      S.auth = 'in';
+      S.view = null;
+      S.err.auth = '';
+      render();
+      afterLogin();
+    },
+    pwopen() {
+      S.pwo = !S.pwo;
+      render();
+      if (S.pwo) $('#my-pw')?.focus();
     },
     authsw() {
       S.auth = S.auth === 'up' ? 'in' : 'up';
@@ -4119,6 +4287,24 @@
           })
           .catch((e) => toast(netErr(e)));
     }
+    if (f.id === 'pf') forgot($('#p-mail').value.trim());
+    if (f.id === 'cf') renewPw($('#p-pw').value, $('#p-code').value.replace(/\s/g, ''));
+    if (f.id === 'lnk') renewPw($('#p-pw').value);
+    if (f.id === 'pwf') {
+      const b = f.querySelector('.btn');
+      b.disabled = true;
+      Store.newPw($('#my-pw').value)
+        .then(() => {
+          S.pwo = false;
+          toast('Passwort geändert');
+        })
+        .catch((e) => toast(authErr(e)))
+        .finally(() => {
+          drawn = '';
+          b.disabled = false;
+          if (!S.pwo) render();
+        });
+    }
     if (f.id === 'lf') login($('#l-mail').value.trim(), $('#l-pw').value, $('#l-name')?.value.trim());
     if (f.id === 'bf') best();
     if (f.id === 'zf') {
@@ -4642,6 +4828,31 @@
       if (route() === 'regal' && look() !== 'cover') soft();
     }, 200);
   });
+  /* Cover, die nicht geladen haben, bis zu dreimal noch einmal versuchen. Danach sucht faster() ein anderes. */
+  const tries = new Map(),
+    lost = new Set();
+  function again(c, u) {
+    const n = (tries.get(u) || 0) + 1;
+    if (n > 3) {
+      lost.add(u);
+      return;
+    }
+    tries.set(u, n);
+    setTimeout(
+      () => {
+        if (!c.isConnected || c.querySelector('img')) return;
+        c.insertAdjacentHTML('beforeend', image(u));
+        c.classList.add('pic');
+      },
+      [2000, 8000, 30000][n - 1],
+    );
+  }
+  addEventListener('online', () => {
+    tries.clear();
+    lost.clear();
+    drawn = '';
+    soft();
+  });
   /* fehlende Bilder: das gezeichnete Cover darunter bleibt stehen */
   app.addEventListener(
     'error',
@@ -4652,7 +4863,11 @@
         c?.classList.remove('pic');
         const sc = e.target.closest('.scn');
         if (sc) sc.outerHTML = scene({ ...curItem().x, back: '' });
-        else e.target.remove();
+        else {
+          const u = e.target.getAttribute('src');
+          e.target.remove();
+          if (c) again(c, u);
+        }
       }
     },
     true,
@@ -4673,6 +4888,76 @@
     },
     true,
   );
+  const authErr = (e) => {
+    const m = e.message || '',
+      c = e.code || '';
+    if (/not.?authorized|error sending|smtp/i.test(m + c))
+      return 'Stapel kann an diese Adresse noch keine Mails schicken. Melde dich bei der Person, die dich eingeladen hat.';
+    if (/otp|token/i.test(m + c)) return 'Der Code stimmt nicht oder ist abgelaufen. Fordere einen neuen an.';
+    if (/rate.?limit|only request this|security purposes|429/i.test(m + c)) return 'Zu viele Versuche. Warte ein paar Minuten.';
+    if (/reauth|session.?(missing|not)/i.test(m + c)) return 'Melde dich einmal ab und wieder an, dann klappt es.';
+    if (/weak_password/.test(c)) return 'Das Passwort ist zu kurz oder zu einfach.';
+    return /provider.*disabled|logins are disabled|signups are disabled/i.test(m)
+      ? 'In Supabase ist die Anmeldung per E-Mail ausgeschaltet. Schalte sie unter Authentication, Sign In / Providers, Email ein.'
+      : /signups? not allowed/i.test(m)
+        ? 'Neue Konten sind in Supabase gerade ausgeschaltet.'
+        : /already|registered|exists/i.test(e.message)
+          ? 'Zu dieser E-Mail gibt es schon ein Konto. Melde dich an.'
+          : /invalid.*credentials/i.test(e.message)
+            ? 'E-Mail oder Passwort stimmt nicht.'
+            : /confirm/i.test(e.message)
+              ? 'Bestätige zuerst die E-Mail, die wir dir geschickt haben.'
+              : /password/i.test(e.message)
+                ? 'Das Passwort ist zu kurz oder zu einfach.'
+                : /rate|429/i.test(e.message)
+                  ? 'Zu viele Versuche. Warte einen Moment.'
+                  : /fetch|network|load failed/i.test(m)
+                    ? 'Keine Verbindung. Prüfe dein Internet und versuch es noch einmal.'
+                    : 'Das hat nicht geklappt. Meldung von Supabase: ' + (m || 'keine');
+  };
+  /* Passwort vergessen: erst der Code per Mail, dann das neue Passwort. Ohne Link, weil der in Safari statt in der App landet. */
+  async function pwStep(fn, done) {
+    S.busy.auth = 1;
+    S.err.auth = '';
+    const b = $('.login .btn');
+    b.disabled = true;
+    b.textContent = 'Einen Moment';
+    try {
+      await fn();
+      delete S.busy.auth;
+      done();
+    } catch (e) {
+      delete S.busy.auth;
+      const v = [...app.querySelectorAll('input[id]')].map((i) => [i.id, i.value]);
+      S.err.auth = authErr(e);
+      render();
+      for (const [id, x] of v) if ($('#' + id)) $('#' + id).value = x;
+    }
+  }
+  const forgot = (mail) => {
+    S.pwm = mail;
+    pwStep(
+      () => Store.resetMail(mail),
+      () => {
+        S.auth = 'code';
+        render();
+        $('#p-code')?.focus();
+      },
+    );
+  };
+  const renewPw = (pw, code) =>
+    pwStep(
+      () => (code ? Store.resetPw(S.pwm, code, pw) : Store.newPw(pw)),
+      () => {
+        Store.recovered();
+        S.auth = 'in';
+        S.view = null;
+        S.ready = true;
+        cur = null;
+        afterLogin();
+        toast('Passwort geändert');
+      },
+    );
   async function login(mail, pw, name) {
     S.busy.auth = 1;
     S.err.auth = '';
@@ -4699,24 +4984,7 @@
       afterLogin();
     } catch (e) {
       delete S.busy.auth;
-      const m = e.message || '';
-      S.err.auth = /provider.*disabled|logins are disabled|signups are disabled/i.test(m)
-        ? 'In Supabase ist die Anmeldung per E-Mail ausgeschaltet. Schalte sie unter Authentication, Sign In / Providers, Email ein.'
-        : /signups? not allowed/i.test(m)
-          ? 'Neue Konten sind in Supabase gerade ausgeschaltet.'
-          : /already|registered|exists/i.test(e.message)
-            ? 'Zu dieser E-Mail gibt es schon ein Konto. Melde dich an.'
-            : /invalid.*credentials/i.test(e.message)
-              ? 'E-Mail oder Passwort stimmt nicht.'
-              : /confirm/i.test(e.message)
-                ? 'Bestätige zuerst die E-Mail, die wir dir geschickt haben.'
-                : /password/i.test(e.message)
-                  ? 'Das Passwort ist zu kurz oder zu einfach.'
-                  : /rate|429/i.test(e.message)
-                    ? 'Zu viele Versuche. Warte einen Moment.'
-                    : /fetch|network|load failed/i.test(m)
-                      ? 'Keine Verbindung. Prüfe dein Internet und versuch es noch einmal.'
-                      : 'Das hat nicht geklappt. Meldung von Supabase: ' + (m || 'keine');
+      S.err.auth = authErr(e);
       render();
       if ($('#l-mail')) $('#l-mail').value = mail;
       if ($('#l-name')) $('#l-name').value = name || '';
@@ -4741,7 +5009,7 @@
     relayAt = Date.now() + 6e5;
     try {
       await Store.apple('roman', 1);
-      Api.setRelay(Store.apple);
+      Api.setRelay(Store.apple, Store.appleNew);
       if (route() === 'entdecken') soft();
     } catch {}
   }
@@ -4816,6 +5084,12 @@
     }
     if (await Store.init(takeData)) {
       S.ready = true;
+      if (Store.recovery) {
+        S.view = 'login';
+        S.auth = 'link';
+        render();
+        return;
+      }
       if (isNew()) S.view = 'start';
       afterLogin0();
     } else {
@@ -4828,7 +5102,7 @@
   document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 
   /* Cover aller eigenen Titel im Hintergrund auf dem Gerät ablegen, dann sind sie überall sofort da */
-  const warmed = new Set();
+  const warmed = new Map();
   let warming = false;
   async function warm() {
     if (
@@ -4846,14 +5120,21 @@
         rest = list()
           .sort((a, b) => (b.finished || b.added || '').localeCompare(a.finished || a.added || ''))
           .map(picOf)
-          .filter((u) => u && cors(u) && !warmed.has(u));
+          .filter((u) => u && cors(u) && !((warmed.get(u) || 0) > 2));
       const next = async () => {
         for (let u; !document.hidden && (u = rest.shift());) {
-          warmed.add(u);
-          if (!(await c.match(u))) await fetch(u).catch(() => {});
+          /* 3 heißt fertig, darunter zählt es die Fehlversuche. Sichtbare Cover haben Vorrang. */
+          while (moving() || [...app.querySelectorAll('.cv img')].some((i) => !i.complete))
+            await new Promise((r) => setTimeout(r, 700));
+          const ok =
+            (await c.match(u)) ||
+            (await fetch(u, { priority: 'low' })
+              .then((r) => r.ok)
+              .catch(() => false));
+          warmed.set(u, ok ? 3 : (warmed.get(u) || 0) + 1);
         }
       };
-      await Promise.all([next(), next(), next(), next()]);
+      await Promise.all([next(), next()]);
     } catch {}
     warming = false;
   }
@@ -4864,11 +5145,14 @@
   const openId = () => (/^t-/.test(route()) ? route().slice(2) : ''),
     pick = (l) => l.find((y) => y.id === openId()) || l[0];
   async function faster() {
-    if (S.demo || !S.ready || document.hidden || S.imp || S.busy.gen || S.busy.add || Date.now() < swapAt) return;
-    const slow = (y) => !y.img || /covers\.openlibrary\.org|books\.google\.com/.test(y.img),
+    if (S.demo || !S.ready || document.hidden || S.imp || S.busy.gen || S.busy.add || Date.now() < swapAt || moving()) return;
+    const gone = (y) => !y.img || lost.has(y.img),
+      slow = (y) => gone(y) || /covers\.openlibrary\.org|books\.google\.com/.test(y.img),
       open = list().filter((y) => y.type === 'book' && !y.cover && y.author && slow(y)),
       shop = Api.apple ? open.filter((y) => !y.ac && y.lang !== 'en') : [],
-      rest = open.filter((y) => !y.gc && (!y.img || (y.dt && y.titleEn && y.lang !== 'en')));
+      rest = open.filter(
+        (y) => !S.auto['g' + y.id] && (gone(y) ? !(y.gc > 1) || lost.has(y.img) : !y.gc && y.dt && y.titleEn && y.lang !== 'en'),
+      );
     const x = pick(shop.concat(rest));
     if (!x) return;
     swapAt = Date.now() + 6e4;
@@ -4893,12 +5177,14 @@
           ac: 1,
         });
       } else {
-        const l = await Api.covers(x, true);
-        put(l[0] ? { img: l[0], enCover: undefined, gc: 1 } : { gc: 1 });
+        S.auto['g' + x.id] = 1;
+        const l = (await Api.covers(x, true)).filter((u) => !lost.has(u));
+        put(l[0] ? { img: l[0], enCover: undefined, gc: 1 } : { gc: x.img ? 1 : 2 });
       }
       swapAt = slowly && Date.now() + slowly;
     } catch {
-      swapAt = Date.now() + 3e5;
+      /* Zwischenstelle belegt oder Quelle weg: am iPhone reicht eine kurze Pause, Apple direkt sperrt länger */
+      swapAt = Date.now() + (Api.viaRelay || !shop.includes(x) ? 45000 : 3e5);
     }
   }
   /* Titel, die nicht deutsch aussehen, einmal nachschlagen: deutscher Titel groß, englischer klein darunter */
@@ -4923,7 +5209,8 @@
     looking.delete(x.id);
   }
   function titles() {
-    if (S.demo || !S.ready || document.hidden || S.imp || S.busy.gen || S.busy.add || S.edit || Date.now() < titleAt) return;
+    if (S.demo || !S.ready || document.hidden || S.imp || S.busy.gen || S.busy.add || S.edit || Date.now() < titleAt || moving())
+      return;
     /* einmalig: Klassiker, die beim Import falsch eingeordnet wurden */
     for (const y of list())
       if (y.type === 'book' && !y.gx && y.genre !== 'Klassiker' && Api.classic(y.genre, y.year))
@@ -4943,7 +5230,18 @@
   let textAt = 0,
     textBg = 0;
   async function texts() {
-    if (S.demo || !S.ready || document.hidden || S.imp || S.busy.gen || S.busy.add || S.edit || S.txt || Date.now() < textAt)
+    if (
+      S.demo ||
+      !S.ready ||
+      document.hidden ||
+      S.imp ||
+      S.busy.gen ||
+      S.busy.add ||
+      S.edit ||
+      S.txt ||
+      Date.now() < textAt ||
+      moving()
+    )
       return;
     const lv = Api.apple ? 2 : 1,
       o = openId(),
@@ -4985,7 +5283,8 @@
       S.busy.add ||
       S.edit ||
       !Api.keys.tmdb ||
-      Date.now() < streamAt
+      Date.now() < streamAt ||
+      moving()
     )
       return;
     const age = (x) => (x.watch?.v ? new Date(x.watch.at).getTime() || 0 : x.watch ? 1 : 0),
@@ -5010,7 +5309,17 @@
   /* Ähnliche Titel zu den bestbewerteten Titeln vorbereiten, damit „Für dich“ schnell und treffend ist. Einer pro Minute. */
   let likeAt = Date.now() + 4e4;
   setInterval(async () => {
-    if (S.demo || !S.ready || document.hidden || S.imp || S.edit || S.txt || Object.keys(S.busy).length || Date.now() < likeAt)
+    if (
+      S.demo ||
+      !S.ready ||
+      document.hidden ||
+      S.imp ||
+      S.edit ||
+      S.txt ||
+      Object.keys(S.busy).length ||
+      Date.now() < likeAt ||
+      moving()
+    )
       return;
     const x = KS.filter((k) => k === 'book' || Api.keys.tmdb)
       .flatMap((k) =>
@@ -5030,6 +5339,36 @@
       likeAt = Date.now() + 3e5;
     }
   }, 5000);
+  /* Neu für dich: ein Autor, Regisseur oder eine Serie nach dem anderen, jeder etwa einmal pro Woche */
+  let newsAt = Date.now() + 12000;
+  const newsOff = {};
+  setInterval(async () => {
+    if (S.demo || !S.ready || document.hidden || S.imp || S.edit || S.busy.gen || S.busy.add || Date.now() < newsAt || moving())
+      return;
+    const see = route() === 'entdecken' && S.disc === 'me',
+      ks = [S.kind, ...KS.filter((k) => k !== S.kind)].filter((k) => !newsOff[k] && (k === 'book' ? Api.apple : Api.keys.tmdb));
+    let e, k;
+    for (k of ks) if ((e = newsDue(k).find((q) => !S.auto['n' + q.key]))) break;
+    newsAt = Date.now() + (e ? 6e4 : 3e4);
+    if (!e) return;
+    S.auto['n' + e.key] = 1;
+    try {
+      const l = await (k === 'book'
+          ? Api.newBooks(e.name, e.comics)
+          : k === 'film'
+            ? Api.newFilms(e.name, e.x)
+            : Api.newSeason(e.x)),
+        m = { ...newsAll(), [e.key]: { at: Date.now(), l } },
+        old = Object.keys(m).sort((a, b) => m[a].at - m[b].at);
+      while (old.length > 150) delete m[old.shift()];
+      Store.setMeta('neu', m);
+      if (l.length && route() === 'entdecken') soft();
+      newsAt = Date.now() + (k === 'book' ? (Api.viaRelay ? 9000 : 6000) : 3000) * (see && k === S.kind ? 1 : 4);
+    } catch (err) {
+      if (err.code === 'no_sql') newsOff[k] = 1;
+      newsAt = Date.now() + 45000;
+    }
+  }, 1500);
   /* Große Letterboxd-Importe: beim nächsten Öffnen dort weitermachen, wo die App geschlossen wurde */
   setTimeout(function more() {
     if (!S.ready || S.demo || S.busy.gen || S.imp) return void setTimeout(more, 2e4);
