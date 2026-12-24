@@ -1,0 +1,5130 @@
+'use strict';
+{
+  const $ = (s) => document.querySelector(s),
+    app = $('#app');
+  const esc = (s) =>
+    String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const pad = (n) => String(n).padStart(2, '0'),
+    iso = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()),
+    today = () => iso(new Date());
+  const nf = (n, k = 0) => Number(n || 0).toLocaleString('de-DE', { maximumFractionDigits: k, minimumFractionDigits: 0 });
+  const hm = (m) =>
+    m >= 60 ? `${Math.floor(m / 60)} Std.${m % 60 ? ` ${Math.round(m % 60)} Min.` : ''}` : `${Math.round(m)} Min.`;
+  const MON = [
+    'Januar',
+    'Februar',
+    'März',
+    'April',
+    'Mai',
+    'Juni',
+    'Juli',
+    'August',
+    'September',
+    'Oktober',
+    'November',
+    'Dezember',
+  ];
+  const dd = (s) => (s ? `${+s.slice(8)}. ${MON[+s.slice(5, 7) - 1]} ${s.slice(0, 4)}` : '');
+  const clean = (s) =>
+    String(s ?? '')
+      .replace(/\s+[–—]\s+/g, ', ')
+      .trim();
+  const G = {
+    book: [
+      'Roman',
+      'Klassiker',
+      'Krimi und Thriller',
+      'Fantasy',
+      'Science-Fiction',
+      'Historischer Roman',
+      'Liebesroman',
+      'Horror',
+      'Jugendbuch',
+      'Kinderbuch',
+      'Biografie',
+      'Sachbuch',
+      'Geschichte und Politik',
+      'Wissenschaft und Technik',
+      'Wirtschaft',
+      'Psychologie und Ratgeber',
+      'Comic und Manga',
+      'Lyrik und Drama',
+    ],
+    film: [
+      'Drama',
+      'Komödie',
+      'Thriller',
+      'Krimi',
+      'Action',
+      'Abenteuer',
+      'Science-Fiction',
+      'Fantasy',
+      'Horror',
+      'Romanze',
+      'Animation',
+      'Dokumentation',
+      'Krieg und Geschichte',
+      'Musik',
+    ],
+  };
+  const ST = {
+    book: [
+      ['done', 'Gelesen'],
+      ['now', 'Lese ich'],
+      ['want', 'Merkzettel'],
+      ['quit', 'Abgebrochen'],
+    ],
+    film: [
+      ['done', 'Gesehen'],
+      ['want', 'Merkzettel'],
+      ['quit', 'Abgebrochen'],
+    ],
+  };
+  G.series = G.film.filter((g) => g !== 'Musik');
+  ST.series = [
+    ['done', 'Gesehen'],
+    ['now', 'Schaue ich'],
+    ['want', 'Merkzettel'],
+    ['quit', 'Abgebrochen'],
+  ];
+  const KS = ['book', 'film', 'series'],
+    KD = {
+      book: { one: 'Buch', many: 'Bücher', dat: 'Büchern', ein: 'ein Buch', acc: 'das Buch', by: 'Autor', c: 'var(--p1)' },
+      film: { one: 'Film', many: 'Filme', dat: 'Filmen', ein: 'einen Film', acc: 'den Film', by: 'Regie', c: 'var(--p4)' },
+      series: { one: 'Serie', many: 'Serien', dat: 'Serien', ein: 'eine Serie', acc: 'die Serie', by: 'Idee', c: 'var(--p2)' },
+    };
+  const SACH = [
+    'Biografie',
+    'Sachbuch',
+    'Geschichte und Politik',
+    'Wissenschaft und Technik',
+    'Wirtschaft',
+    'Psychologie und Ratgeber',
+  ];
+  const COL = {
+    Roman: '#e8442e',
+    Klassiker: '#d9b44a',
+    'Krimi und Thriller': '#d11f3a',
+    Fantasy: '#6b3fd4',
+    'Science-Fiction': '#1f4dff',
+    'Historischer Roman': '#a5572a',
+    Liebesroman: '#ff8fb8',
+    Horror: '#7a1428',
+    Jugendbuch: '#ff7a1a',
+    Kinderbuch: '#ffd23f',
+    Biografie: '#1d8a8a',
+    Sachbuch: '#0f9d6b',
+    'Geschichte und Politik': '#8a7748',
+    'Wissenschaft und Technik': '#12a5d8',
+    Wirtschaft: '#2b6b4f',
+    'Psychologie und Ratgeber': '#f0a58f',
+    'Comic und Manga': '#f23ca6',
+    'Lyrik und Drama': '#9db4ff',
+    Drama: '#e8442e',
+    Komödie: '#ffc62e',
+    Thriller: '#d11f3a',
+    Krimi: '#8f2233',
+    Action: '#ff5a1f',
+    Abenteuer: '#2f9e5b',
+    Romanze: '#ff8fb8',
+    Animation: '#35b8f0',
+    Dokumentation: '#0f9d6b',
+    'Krieg und Geschichte': '#77754a',
+    Musik: '#f23ca6',
+  };
+  const col = (g) => COL[g] || '#8a8a8a',
+    tone = (x) => (/^#[0-9a-f]{6}$/i.test(x.tone || '') ? x.tone : col(x.genre));
+  const fgOf = (c) => {
+    const n = parseInt(c.slice(1), 16),
+      f = (v) => {
+        v /= 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      };
+    return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255) > 0.2 ? '#000' : '#fff';
+  };
+  const IC = {
+    people:
+      '<circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c.4-4 3-6 6.500-6s6.100 2 6.500 6M16 5.300a3.500 3.500 0 0 1 0 6.400M18 14.500c2 .8 3.200 2.700 3.500 5.500"/>',
+    cover:
+      '<rect x="4" y="4" width="6.500" height="7" rx="1"/><rect x="13.500" y="4" width="6.500" height="7" rx="1"/><rect x="4" y="14" width="6.500" height="6" rx="1"/><rect x="13.500" y="14" width="6.500" height="6" rx="1"/>',
+    list: '<path d="M4 5h3.500v4H4zM4 15h3.500v4H4zM11 7h9M11 17h9"/>',
+    spine: '<path d="M4 4h4v15H4zM8 7h4v12H8zM14 6.500l3.800-1 3.400 13-3.800 1zM3 21.500h18"/>',
+    back: '<path d="M15 5l-7 7 7 7"/>',
+    edit: '<path d="M4 20l1-4L16.5 4.500a2 2 0 0 1 3 3L8 19z"/>',
+    share: '<path d="M12 15V3.500M8 7l4-3.500L16 7M8 10.500H5.500V20.500h13V10.500H16"/>',
+    find: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>',
+    more: '<path d="M4 8h16M4 16h16"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    ok: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
+    next: '<path d="M9 5l7 7-7 7"/>',
+  };
+  const ico = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+
+  /* Beispiele: nur Anzeige, werden nie gespeichert */
+  const DEMO = (() => {
+    const ago = (n) => {
+        const d = new Date();
+        d.setDate(d.getDate() - n);
+        return iso(d);
+      },
+      o = {};
+    let i = 0;
+    const B = (title, author, year, genre, pages, rating, days, status = 'done', x = {}) =>
+      (o['x' + ++i] = {
+        type: 'book',
+        title,
+        author,
+        year,
+        genre,
+        pages,
+        rating,
+        status,
+        format: 'read',
+        finished: status === 'done' ? ago(days) : '',
+        added: ago(days),
+        ...x,
+      });
+    const F = (title, author, year, genre, minutes, rating, days, status = 'done', x = {}) =>
+      (o['x' + ++i] = {
+        type: 'film',
+        title,
+        author,
+        year,
+        genre,
+        minutes,
+        rating,
+        status,
+        finished: status === 'done' ? ago(days) : '',
+        added: ago(days),
+        ...x,
+      });
+    B('Der Wüstenplanet', 'Frank Herbert', 1965, 'Science-Fiction', 800, 0, 6, 'now', {
+      pos: 312,
+      summary:
+        'Paul Atreides ist der Erbe eines angesehenen Adelshauses. Der Imperator überträgt seiner Familie die Herrschaft über Arrakis, einen Planeten aus Sand und Hitze, auf dem Wasser kostbarer ist als alles andere. Nur hier gibt es das Spice, die Substanz, von der Raumfahrt und Macht im ganzen Imperium abhängen. Dass der Auftrag eine Falle sein könnte, ahnt die Familie von Anfang an.\n\nIn der Wüste leben die Fremen, ein stolzes Volk mit eigenen Regeln und Prophezeiungen. Paul muss lernen, ihre Welt zu verstehen. Der Roman verbindet Intrigen, Religion und Ökologie zu einer dichten, oft düsteren Geschichte, die sich Zeit für ihre Welt nimmt.',
+    });
+    B('Der Marsianer', 'Andy Weir', 2011, 'Science-Fiction', 512, 4.5, 18, 'done', {
+      summary:
+        'Mark Watney gehört zu einer Marsmission, die wegen eines Sturms überstürzt abbrechen muss. Die Crew hält ihn für tot und fliegt ohne ihn ab. Als er wieder zu sich kommt, ist er der einzige Mensch auf dem Planeten, ohne Funkkontakt und mit Vorräten, die nie bis zur nächsten Mission reichen.\n\nWatney ist Botaniker und Ingenieur und macht das, was er kann: rechnen, basteln, improvisieren. Sein Logbuch erzählt von jeder Lösung und jedem Rückschlag mit trockenem Humor. Das Buch lebt von echter Technik, die man auch ohne Vorwissen versteht, und von der Frage, ob ein kluger Kopf gegen einen ganzen Planeten reicht.',
+      similar: [
+        {
+          type: 'book',
+          title: 'Artemis',
+          author: 'Andy Weir',
+          year: 2017,
+          genre: 'Science-Fiction',
+          pages: 432,
+          summary:
+            'In der einzigen Stadt auf dem Mond schlägt sich Jazz als Schmugglerin durch, bis ein großer Auftrag sie in eine Verschwörung zieht.',
+          reason: 'Gleicher Autor, wieder viel glaubwürdige Technik.',
+        },
+        {
+          type: 'book',
+          title: 'Rendezvous mit Rama',
+          author: 'Arthur C. Clarke',
+          year: 1973,
+          genre: 'Science-Fiction',
+          pages: 288,
+          summary: 'Ein riesiger Zylinder fliegt ins Sonnensystem. Eine Crew hat wenig Zeit, das rätselhafte Innere zu erkunden.',
+          reason: 'Nüchterne, wissenschaftliche Spannung im All.',
+        },
+        {
+          type: 'book',
+          title: 'Der Ozean am Ende der Straße',
+          author: 'Neil Gaiman',
+          year: 2013,
+          genre: 'Fantasy',
+          pages: 240,
+          summary:
+            'Ein Mann kehrt in seine Kindheitsgegend zurück und erinnert sich an unheimliche Ereignisse auf der Nachbarfarm.',
+          reason: 'Für danach, wenn es ruhiger und märchenhafter sein darf.',
+        },
+      ],
+    });
+    B('Der Astronaut', 'Andy Weir', 2021, 'Science-Fiction', 560, 5, 49, 'done', {
+      format: 'audio',
+      minutes: 970,
+      summary:
+        'Ryland Grace erwacht allein in einem Raumschiff und erinnert sich an nichts. Nach und nach begreift er, dass die Rettung der Erde von ihm abhängt.',
+    });
+    B('Blackout', 'Marc Elsberg', 2012, 'Krimi und Thriller', 800, 4, 83, 'done', {
+      summary:
+        'An einem kalten Wintertag fällt in ganz Europa der Strom aus. Während die Versorgung zusammenbricht, sucht ein früherer Hacker nach der Ursache.',
+    });
+    B('Tschick', 'Wolfgang Herrndorf', 2010, 'Jugendbuch', 256, 4.5, 121);
+    B('Schnelles Denken, langsames Denken', 'Daniel Kahneman', 2011, 'Psychologie und Ratgeber', 624, 3.5, 160);
+    B('Eine kurze Geschichte der Menschheit', 'Yuval Noah Harari', 2011, 'Sachbuch', 528, 4, 204, 'done', {
+      format: 'audio',
+      minutes: 1050,
+    });
+    B('Das Parfum', 'Patrick Süskind', 1985, 'Roman', 336, 4, 236);
+    B('1984', 'George Orwell', 1949, 'Klassiker', 384, 4.5, 271);
+    B('Der Name des Windes', 'Patrick Rothfuss', 2007, 'Fantasy', 864, 5, 310);
+    B('Die Vermessung der Welt', 'Daniel Kehlmann', 2005, 'Historischer Roman', 304, 3, 342);
+    B('Die Verwandlung', 'Franz Kafka', 1915, 'Klassiker', 96, 3.5, 420);
+    B('Der Schwarm', 'Frank Schätzing', 2004, 'Krimi und Thriller', 1000, 4, 505);
+    B('Per Anhalter durch die Galaxis', 'Douglas Adams', 1979, 'Science-Fiction', 208, 4.5, 590);
+    B('Die drei Sonnen', 'Cixin Liu', 2008, 'Science-Fiction', 592, 0, 9, 'want');
+    B('Der Name der Rose', 'Umberto Eco', 1980, 'Historischer Roman', 656, 0, 30, 'want');
+    B('Siddhartha', 'Hermann Hesse', 1922, 'Klassiker', 128, 0, 60, 'want');
+    B('Der Zauberberg', 'Thomas Mann', 1924, 'Klassiker', 1008, 2, 95, 'quit', { pos: 214 });
+    F('Arrival', 'Denis Villeneuve', 2016, 'Science-Fiction', 116, 4.5, 11);
+    F('Das Leben der Anderen', 'Florian Henckel von Donnersmarck', 2006, 'Drama', 137, 5, 40);
+    F('Parasite', 'Bong Joon-ho', 2019, 'Thriller', 132, 4.5, 75);
+    F('Interstellar', 'Christopher Nolan', 2014, 'Science-Fiction', 169, 5, 130);
+    F('Grand Budapest Hotel', 'Wes Anderson', 2014, 'Komödie', 100, 4, 170);
+    F('Chihiros Reise ins Zauberland', 'Hayao Miyazaki', 2001, 'Animation', 125, 4.5, 220);
+    F('Good Bye, Lenin!', 'Wolfgang Becker', 2003, 'Komödie', 121, 3.5, 300);
+    F('Das Boot', 'Wolfgang Petersen', 1981, 'Krieg und Geschichte', 149, 4, 450);
+    F('Lola rennt', 'Tom Tykwer', 1998, 'Thriller', 81, 0, 15, 'want');
+    const EN = {
+      'Der Wüstenplanet': 'Dune',
+      'Der Marsianer': 'The Martian',
+      'Der Astronaut': 'Project Hail Mary',
+      Tschick: 'Why We Took the Car',
+      'Schnelles Denken, langsames Denken': 'Thinking, Fast and Slow',
+      'Eine kurze Geschichte der Menschheit': 'Sapiens',
+      'Das Parfum': 'Perfume',
+      1984: 'Nineteen Eighty-Four',
+      'Der Name des Windes': 'The Name of the Wind',
+      'Die Vermessung der Welt': 'Measuring the World',
+      'Die Verwandlung': 'The Metamorphosis',
+      'Der Schwarm': 'The Swarm',
+      'Per Anhalter durch die Galaxis': "The Hitchhiker's Guide to the Galaxy",
+      'Die drei Sonnen': 'The Three-Body Problem',
+      'Der Name der Rose': 'The Name of the Rose',
+      'Der Zauberberg': 'The Magic Mountain',
+      'Das Leben der Anderen': 'The Lives of Others',
+      'Chihiros Reise ins Zauberland': 'Spirited Away',
+      'Lola rennt': 'Run Lola Run',
+      'Grand Budapest Hotel': 'The Grand Budapest Hotel',
+    };
+    const SG = {
+      'Der Wüstenplanet': [
+        'Der Wüstenplanet',
+        ['Der Wüstenplanet', 'Dune', 1965],
+        ['Der Herr des Wüstenplaneten', 'Dune Messiah', 1969],
+        ['Die Kinder des Wüstenplaneten', 'Children of Dune', 1976],
+      ],
+      'Per Anhalter durch die Galaxis': [
+        'Per Anhalter durch die Galaxis',
+        ['Per Anhalter durch die Galaxis', "The Hitchhiker's Guide to the Galaxy", 1979],
+        ['Das Restaurant am Ende des Universums', 'The Restaurant at the End of the Universe', 1980],
+        ['Das Leben, das Universum und der ganze Rest', 'Life, the Universe and Everything', 1982],
+      ],
+      'Der Name des Windes': [
+        'Die Königsmörder-Chronik',
+        ['Der Name des Windes', 'The Name of the Wind', 2007],
+        ['Die Furcht des Weisen', "The Wise Man's Fear", 2011],
+      ],
+    };
+    let j = 0;
+    for (const x of Object.values(o)) {
+      j++;
+      x.titleEn = EN[x.title] || '';
+      if (x.status === 'done' || x.status === 'now')
+        x.lang = /Marsianer|1984|Arrival|Interstellar|Parasite/.test(x.title) ? 'en' : 'de';
+      if (x.type === 'book' && x.finished) {
+        const d = new Date(x.finished);
+        d.setDate(d.getDate() - 6 - (j % 4) * 4);
+        x.started = iso(d);
+      }
+      if (x.status === 'now') x.started = x.added;
+      if (x.status === 'quit') x.quit = x.added;
+      const g = SG[x.title];
+      if (g) x.saga = { name: g[0], parts: g.slice(1).map((p, i) => ({ n: i + 1, title: p[0], titleEn: p[1], year: p[2] })) };
+      if (x.title === 'Die Verwandlung')
+        x.quotes = [
+          {
+            t: 'Als Gregor Samsa eines Morgens aus unruhigen Träumen erwachte, fand er sich in seinem Bett zu einem ungeheueren Ungeziefer verwandelt.',
+            p: 5,
+          },
+        ];
+    }
+    for (const [title, author, year, genre, eps, minutes, rating, days, status, pos] of [
+      ['Severance', 'Dan Erickson', 2022, 'Science-Fiction', [9, 10], 50, 0, 8, 'now', 12],
+      ['Dark', 'Baran bo Odar, Jantje Friese', 2017, 'Science-Fiction', [10, 8, 8], 53, 5, 34, 'done'],
+      ['Breaking Bad', 'Vince Gilligan', 2008, 'Krimi', [7, 13, 13, 13, 16], 47, 5, 140, 'done'],
+      ['Chernobyl', 'Craig Mazin', 2019, 'Drama', [5], 65, 4.5, 215, 'done'],
+      ['Babylon Berlin', 'Tom Tykwer, Achim von Borries, Henk Handloegten', 2017, 'Krimi', [8, 8, 12, 12], 45, 4, 290, 'done'],
+      ['The Bear', 'Christopher Storer', 2022, 'Komödie', null, 32, 0, 20, 'want'],
+    ]) {
+      const e = eps ? eps.reduce((a, b) => a + b, 0) : undefined;
+      o['x' + ++i] = {
+        type: 'series',
+        title,
+        titleEn: '',
+        author,
+        year,
+        genre,
+        seasons: eps?.length,
+        episodes: e,
+        eps: eps || undefined,
+        minutes,
+        rating,
+        status,
+        pos,
+        lang: status === 'want' ? undefined : /Bear|Sever|Break/.test(title) ? 'en' : 'de',
+        started: status === 'want' ? undefined : ago(days + (status === 'now' ? 0 : 30)),
+        finished: status === 'done' ? ago(days) : '',
+        added: ago(days),
+      };
+    }
+    return o;
+  })();
+  const DEMOREC = {
+    book: {
+      list: [
+        {
+          type: 'book',
+          title: 'Der dunkle Wald',
+          author: 'Cixin Liu',
+          year: 2008,
+          genre: 'Science-Fiction',
+          pages: 816,
+          summary:
+            'Die Menschheit weiß, dass eine fremde Flotte unterwegs ist. Vier Auserwählte sollen geheime Pläne zur Verteidigung entwickeln.',
+          reason: 'Du bewertest Science-Fiction mit Substanz fast immer hoch.',
+        },
+        {
+          type: 'book',
+          title: 'Hyperion',
+          author: 'Dan Simmons',
+          year: 1989,
+          genre: 'Science-Fiction',
+          pages: 672,
+          summary: 'Sieben Pilger reisen zu einem rätselhaften Wesen und erzählen sich unterwegs ihre Geschichten.',
+          reason: 'Große Welt wie bei Herbert, erzählt in einzelnen Lebensgeschichten.',
+        },
+        {
+          type: 'book',
+          title: 'Zero',
+          author: 'Marc Elsberg',
+          year: 2014,
+          genre: 'Krimi und Thriller',
+          pages: 480,
+          summary: 'Eine Journalistin gerät in den Sog einer Plattform, die das Leben ihrer Nutzer optimiert.',
+          reason: 'Vom Autor von Blackout, diesmal über Daten statt Strom.',
+        },
+      ],
+    },
+    film: {
+      list: [
+        {
+          type: 'film',
+          title: 'Contact',
+          author: 'Robert Zemeckis',
+          year: 1997,
+          genre: 'Science-Fiction',
+          minutes: 150,
+          summary: 'Eine Astronomin empfängt ein Signal aus dem All und muss um die Reise zu den Absendern kämpfen.',
+          reason: 'Ruhige Science-Fiction mit Gefühl, ähnlich wie Arrival.',
+        },
+        {
+          type: 'film',
+          title: 'Moon',
+          author: 'Duncan Jones',
+          year: 2009,
+          genre: 'Science-Fiction',
+          minutes: 97,
+          summary:
+            'Ein Mann betreut allein eine Station auf dem Mond und macht kurz vor der Heimreise eine verstörende Entdeckung.',
+          reason: 'Klein, klug und lange im Kopf.',
+        },
+      ],
+    },
+  };
+
+  const S = {
+    items: {},
+    ready: false,
+    demo: false,
+    mode: 'load',
+    kind: 'book',
+    shelf: 'done',
+    sort: 'date',
+    find: null,
+    limit: 120,
+    tab: 'regal',
+    year: String(new Date().getFullYear()),
+    metric: 'pages',
+    bar: null,
+    gk: 'book',
+    q: '',
+    res: null,
+    edit: null,
+    form: null,
+    busy: {},
+    err: {},
+    recs: {},
+    wish: '',
+    imp: null,
+    drafts: {},
+    dn: 0,
+    del: null,
+    disc: 'me',
+    look: 'cover',
+    look2: 'cover',
+    wf: 'all',
+    fl: {},
+    recIn: null,
+    per: {},
+    ch: { book: 'pop', film: 'top', series: 'tops' },
+    cg: '',
+    charts: {},
+    bf: { year: String(new Date().getFullYear() - 1), art: 'all', genre: '' },
+    best: {},
+    goals: {},
+    ge: false,
+    view: null,
+    friends: null,
+    fr: null,
+    name: '',
+    auth: 'in',
+    zq: null,
+    zt: '',
+    zp: '',
+    ry: null,
+    part: {},
+    live: {},
+    auto: {},
+    moved: {},
+  };
+  /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
+  const VERSION = '24.12.2026, 13:26 Uhr';
+  let pendingInvite = '';
+  const lib = () => (S.demo ? DEMO : S.items),
+    list = () => Object.entries(lib()).map(([id, x]) => ({ id, ...x }));
+  const route = () => location.hash.slice(1) || 'regal';
+  const scr = {};
+  let cur = null;
+  function go(h) {
+    if (route() === h) render();
+    else location.hash = h;
+  }
+  function toast(t) {
+    const e = $('#toast');
+    e.textContent = t;
+    e.hidden = false;
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => (e.hidden = true), 3600);
+  }
+
+  function save(id, x) {
+    if (S.demo && DEMO[id]) {
+      DEMO[id] = x;
+      return Promise.resolve();
+    }
+    if (x) S.items[id] = x;
+    else delete S.items[id];
+    S.demo = false;
+    if (!Store.save(id, x || null)) toast('Der Speicher auf diesem Gerät ist voll.');
+    return Promise.resolve();
+  }
+  const nid = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const strip = (x) => {
+    const y = { ...x };
+    delete y.id;
+    delete y.reason;
+    delete y.stars;
+    delete y.count;
+    delete y.log;
+    delete y.en;
+    delete y.score;
+    for (const k in y) if (y[k] === undefined) delete y[k];
+    return y;
+  };
+
+  /* Cover */
+  const hash = (s) => {
+    let h = 7;
+    for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return h;
+  };
+  const MO = [
+    (h) => `<circle cx="${40 + (h % 40)}" cy="${h % 2 ? 112 : 104}" r="38" stroke="none"/>`,
+    (h) => Array.from({ length: 7 }, (_, i) => `<path d="M0 ${84 + i * 10}H100" stroke-width="${1 + i * 1.1}"/>`).join(''),
+    (h) => `<path d="M0 150V${80 + (h % 20)}L100 ${120 - (h % 30)}V150Z" stroke="none"/>`,
+    (h) => [14, 25, 36, 47].map((r) => `<circle cx="100" cy="150" r="${r * 1.45}" fill="none" stroke-width="5"/>`).join(''),
+    (h) =>
+      Array.from(
+        { length: 30 },
+        (_, i) =>
+          `<circle cx="${10 + (i % 6) * 16}" cy="${82 + Math.floor(i / 6) * 14}" r="${1.4 + ((i * 7 + h) % 5)}" stroke="none"/>`,
+      ).join(''),
+    (h) => `<path d="M50 74a34 34 0 0 1 0 68z" stroke="none"/><circle cx="50" cy="108" r="34" fill="none" stroke-width="2"/>`,
+    (h) =>
+      Array.from(
+        { length: 9 },
+        (_, i) => `<path d="M${8 + i * 10.5} 150V${142 - (((h >>> i) % 7) + 1) * 9}" stroke-width="5"/>`,
+      ).join(''),
+  ];
+  const cors = (u) =>
+    /^https:\/\/(covers\.openlibrary\.org|image\.tmdb\.org|is\d-ssl\.mzstatic\.com|[\w-]+\.supabase\.co)\//.test(u)
+      ? ' crossorigin="anonymous"'
+      : '';
+  const okUrl = (u) => /^(https:\/\/|data:image\/)/.test(u || ''),
+    picOf = (x) => (okUrl(x.cover) ? x.cover : okUrl(x.img) ? x.img : '');
+  const hues = (x) => {
+    if (picOf(x) && x.tone) {
+      const c = tone(x),
+        f = fgOf(c);
+      return [c, f, f];
+    }
+    const c = col(x.genre),
+      f = fgOf(c);
+    return [
+      [c, f, f],
+      ['#111', '#fff', c],
+      ['#f6f3ee', '#000', c],
+      [c, f, f === '#fff' ? '#111' : '#fff'],
+    ][hash((x.title || 'Ohne Titel') + x.author) % 4];
+  };
+  /* schon geladene Bilder sofort zeigen, neue weich einblenden */
+  const seen = new Set();
+  const image = (u, c = '') =>
+    `<img src="${esc(u)}" alt="" class="${c}${seen.has(u) ? ' ok' : ''}" ${seen.has(u) ? 'decoding="sync"' : 'decoding="async"'}${cors(u)}>`;
+  function cover(x, large) {
+    const src = picOf(x),
+      big = large && src ? Api.large(src) : src;
+    const t = x.title || 'Ohne Titel',
+      h = hash(t + x.author),
+      film = x.type !== 'book',
+      w = Math.max(...t.split(/[\s-]+/).map((v) => v.length));
+    const fs = Math.max(
+      8.5,
+      Math.min(t.length < 9 ? 22 : t.length < 18 ? 16.5 : t.length < 32 ? 12.5 : 10.5, 86 / (0.6 * Math.min(w, 13))),
+    );
+    const m = MO[(h >>> 3) % MO.length](h >>> 5);
+    const [bg, tx, mo] = hues(x);
+    return `<span class="cv${film ? ' f' : ''}${src ? ' pic' : ''}" style="--c:${bg};--t:${tx};--m:${mo}" aria-hidden="true"><svg viewBox="0 0 100 150" preserveAspectRatio="none">${film ? `<g transform="translate(0 -72)">${m}</g><rect y="83" width="100" height="67" stroke="none" style="fill:var(--c)"/><path d="M0 83H100" stroke-width=".8"/>` : m}</svg><b lang="de" style="font-size:${fs.toFixed(1)}cqw">${esc(t)}<small>${esc(x.author)}</small></b>${src ? image(src) + (big !== src ? image(big, 'big') : '') : ''}</span>`;
+  }
+  const stars = (r, c = '') =>
+    `<span class="st ${c}" style="--r:${(r || 0) * 20}%" role="img" aria-label="${r ? nf(r, 2) + ' von 5 Sternen' : 'Nicht bewertet'}"></span>`;
+  const epi = (x) => (x.eps?.length ? x.eps.reduce((a, b) => a + b, 0) : x.episodes || 0),
+    total = (x) => (x.type === 'series' ? epi(x) : x.format === 'audio' ? x.minutes : x.pages);
+  const sePos = (x) => {
+    let p = x.pos || 0,
+      t = epi(x);
+    if (!p) return 'Noch keine Folge gesehen';
+    if (!x.eps?.length) return t ? `Folge ${p} von ${t}` : `${p} ${p === 1 ? 'Folge' : 'Folgen'} gesehen`;
+    let i = 0,
+      q = p;
+    while (i < x.eps.length - 1 && q > x.eps[i]) q -= x.eps[i++];
+    return `Staffel ${i + 1}, Folge ${q} (${p} von ${t})`;
+  };
+  const posText = (x) => {
+    if (x.type === 'series') return sePos(x);
+    const t = total(x),
+      p = x.pos || 0;
+    return !t ? `${nf(p)} % geschafft` : x.format === 'audio' ? `${hm(p)} von ${hm(t)}` : `Seite ${nf(p)} von ${nf(t)}`;
+  };
+  const pct = (x) => Math.min(100, ((x.pos || 0) / (total(x) || 100)) * 100);
+  const info = (x) =>
+    [
+      x.year,
+      x.type === 'series'
+        ? [x.seasons && `${x.seasons} ${x.seasons === 1 ? 'Staffel' : 'Staffeln'}`, epi(x) && `${epi(x)} Folgen`]
+            .filter(Boolean)
+            .join(', ')
+        : x.type === 'film' || x.format === 'audio'
+          ? x.minutes && hm(x.minutes)
+          : x.pages && nf(x.pages) + ' Seiten',
+      x.genre,
+    ]
+      .filter(Boolean)
+      .map(esc)
+      .join(' · ');
+  const kindTabs = () =>
+    KS.map((k) => `<button class="big" data-a="kind" data-v="${k}" aria-pressed="${S.kind === k}">${KD[k].many}</button>`).join(
+      '',
+    );
+  const demoNote = () =>
+    S.demo
+      ? `<p class="note">Das sind nur Beispiele, Änderungen daran werden nicht gespeichert. Sie verschwinden mit deinem <button data-a="go" data-v="neu">ersten Titel</button>, oder du kannst <span style="white-space:nowrap"><button data-a="nodemo">alle Beispiele entfernen</button>.</span> Du kommst von Goodreads? <button data-a="gr">So nimmst du deine Liste mit</button></p>`
+      : S.offline
+        ? `<p class="note">Keine Verbindung. Änderungen werden gesendet, sobald du wieder online bist.</p>`
+        : '';
+
+  /* Regal als Cover, Buchrücken oder Stapel */
+  const last = (a) =>
+      String(a || '')
+        .split(',')[0]
+        .trim()
+        .split(' ')
+        .pop(),
+    clamp = (a, v, b) => Math.max(a, Math.min(b, v)),
+    thick = (x) =>
+      x.type === 'series'
+        ? clamp(26, 20 + (x.seasons || 1) * 6, 56)
+        : x.type === 'film'
+          ? 26
+          : x.pages
+            ? clamp(20, x.pages * 0.052, 60)
+            : 28;
+  const vars = (x) => {
+      const [c, t, m] = hues(x);
+      return `--c:${c};--t:${t};--m:${m}`;
+    },
+    tid = (x) => `data-a="go" data-v="t-${x.id}" aria-label="${esc(x.title)}, ${esc(x.author)}"`;
+  function spines(l) {
+    const W = Math.max(260, app.clientWidth - 2 * parseFloat(getComputedStyle(app).paddingLeft)),
+      big = W > 560 ? 1.18 : 1,
+      rows = [[]];
+    let w = 0;
+    for (const x of l) {
+      const t = Math.round(thick(x) * big);
+      if (w + t + 2 > W) {
+        rows.push([]);
+        w = 0;
+      }
+      rows.at(-1).push([x, t]);
+      w += t + 2;
+      rows.at(-1).w = w;
+    }
+    let n = 0;
+    return rows
+      .map(
+        (r) =>
+          `<div class="shelf">${r
+            .map(([x, t], i) => {
+              const h = Math.round((x.type !== 'book' ? 172 : 158 + (hash(x.title) % 5) * 10) * big),
+                av = h - 44,
+                two = t >= (x.title.length > 26 ? 26 : 38) && x.title.length > 16,
+                f = clamp(8.5, Math.min(two ? t * 0.4 : t * 0.56, (av * (two ? 1.7 : 1)) / (x.title.length * 0.6)), 19),
+                lean = i > 2 && i === r.length - 1 && W - r.w > 44;
+              return `<button class="sp" ${tid(x)} style="${vars(x)};--i:${Math.min(n++, 26)};width:${t}px;height:${h}px;${lean ? `rotate:-6deg;margin-left:${Math.round(h * 0.1)}px;transform-origin:0 100%;` : ''}"><b lang="de" style="font-size:${f.toFixed(1)}px;${two ? `max-height:${av}px;text-align:start;hyphens:auto` : `max-height:${av}px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`}">${esc(x.title)}</b></button>`;
+            })
+            .join('')}</div>`,
+      )
+      .join('');
+  }
+  const cm = (l) => Math.round(l.reduce((a, x) => a + (x.pages || 0), 0) * 0.006);
+  const pile = (l, W = 350) =>
+    `<div class="pile">${l
+      .map((x, i) => {
+        const k = hash(x.title + x.author),
+          w = 66 + (k % 6) * 6,
+          h = x.pages ? clamp(26, x.pages * 0.05, 62) : 30,
+          av = (W * w) / 100 - 54,
+          f = clamp(11, Math.min(h * 0.5, av / (x.title.length * 0.56)), 21);
+        return `<button class="bk" ${tid(x)} style="${vars(x)};--i:${Math.min(l.length - 1 - i, 18)};width:${w}%;height:${Math.round(h)}px;margin-left:${clamp(0, (100 - w) / 2 + ((k % 7) - 3) * 1.6, 100 - w).toFixed(1)}%"><b style="font-size:${f.toFixed(1)}px">${esc(x.title)}</b></button>`;
+      })
+      .join('')}</div>`;
+  /* Liste: kleines Cover, Titel, Autor und Jahr, rechts die Sterne */
+  const rowsOf = (l) =>
+    `<div class="rows">${l
+      .map(
+        (x, i) =>
+          `<button ${tid(x)} style="--i:${Math.min(i, 16)}">${cover(x)}<span><b>${esc(x.title)}</b><span class="mut sm num">${esc([x.author, x.year].filter(Boolean).join(', '))}</span></span>${x.rating ? stars(x.rating) : x.status === 'now' && pct(x) ? `<span class="mut sm num">${pct(x)} %</span>` : '<span></span>'}</button>`,
+      )
+      .join('')}</div>`;
+  const look = () => (S.kind === 'book' ? S.look : S.look2);
+  const shelfView = (l) =>
+    look() === 'spine'
+      ? spines(l)
+      : look() === 'list'
+        ? rowsOf(l)
+        : `<div class="grid" id="grid">${l.map((x, i) => `<button style="--i:${Math.min(i, 16)}" data-a="go" data-v="t-${x.id}" aria-label="${esc(x.title)}, ${esc(x.author)}">${cover(x)}${x.rating ? stars(x.rating) : ''}</button>`).join('')}</div>`;
+  /* Szenenbild von TMDB, sonst eine gezeichnete Kulisse */
+  function scene(x) {
+    if (okUrl(x.back)) return `<div class="scn real" style="--a:${tone(x)}" aria-hidden="true">${image(x.back)}</div>`;
+    const c = tone(x),
+      h = hash(x.title),
+      mix = (p, k) => `color-mix(in srgb,${c} ${p}%,${k})`,
+      g = x.genre,
+      q = 's' + (h % 997),
+      f = (v) => `style="fill:${v}"`;
+    const sky = (a, b) =>
+      `<defs><linearGradient id="${q}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${a}"/><stop offset="1" style="stop-color:${b}"/></linearGradient></defs><rect width="400" height="260" fill="url(#${q})"/>`;
+    const hill = (y, a, k, v) => {
+      let d = `M-20 260V${y}`;
+      for (let i = -20; i <= 420; i += 20)
+        d += `L${i} ${(y + Math.sin(i / a + k) * 14 + Math.sin(i / (a * 0.37) + k * 2) * 5).toFixed(1)}`;
+      return `<path d="${d}V260Z" ${f(v)}/>`;
+    };
+    let b;
+    if (g === 'Science-Fiction' || g === 'Fantasy')
+      b =
+        sky('#05060f', mix(75, '#0a0a18')) +
+        Array.from(
+          { length: 46 },
+          (_, i) =>
+            `<circle cx="${(i * 97 + h) % 400}" cy="${(i * 53 + (h % 60)) % 150}" r="${0.5 + (i % 4) * 0.35}" fill="#fff" opacity="${0.35 + (i % 5) * 0.13}"/>`,
+        ).join('') +
+        `<g class="m1"><circle cx="${250 + (h % 60)}" cy="92" r="52" ${f(mix(55, '#fff'))}/><path d="M${198 + (h % 60)} 92a52 52 0 0 0 104 0a70 34 0 0 1-104 0z" ${f(mix(70, '#000'))} opacity=".55"/><ellipse cx="${250 + (h % 60)}" cy="92" rx="86" ry="13" fill="none" style="stroke:${mix(35, '#fff')}" stroke-width="3" transform="rotate(-14 ${250 + (h % 60)} 92)"/></g><g class="m2">${hill(172, 44, h % 6, mix(45, '#000'))}</g>${hill(200, 60, h % 5, '#06060c')}`;
+    else if (/Thriller|Krimi|Action|Horror|Musik|Komödie/.test(g))
+      b =
+        sky(mix(80, '#000'), mix(70, '#fff')) +
+        `<circle class="m1" cx="${90 + (h % 220)}" cy="78" r="32" ${f(mix(18, '#fff'))}/>` +
+        [
+          [17, 120, mix(60, '#000'), 'm2'],
+          [26, 155, '#0b0b0e', ''],
+        ]
+          .map(
+            ([w, y, v, k], j) =>
+              `<g class="${k}">${Array.from({ length: Math.ceil(440 / w) }, (_, i) => {
+                const t = y + ((h >>> (i % 12)) % 7) * 9 - 20;
+                return `<rect x="${i * w - 20}" y="${t}" width="${w - 1}" height="${260 - t}" ${f(v)}/>${j ? Array.from({ length: 6 }, (_, n) => ((h + i * 7 + n * 5) % 4 ? '' : `<rect x="${i * w - 20 + 5 + (n % 3) * 6}" y="${t + 9 + n * 7}" width="3" height="4" ${f(mix(30, '#ffe9a8'))}/>`)).join('') : ''}`;
+              }).join('')}</g>`,
+          )
+          .join('');
+    else
+      b =
+        sky(mix(55, '#fff'), mix(20, '#fff')) +
+        `<circle class="m1" cx="${110 + (h % 190)}" cy="96" r="38" ${f(mix(100, '#fff'))}/><g class="m2">${hill(140, 52, h % 6, mix(75, '#fff'))}</g>${hill(168, 40, h % 4, mix(80, '#000'))}${hill(198, 64, h % 5, mix(45, '#000'))}`;
+    return `<div class="scn" aria-hidden="true"><svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice">${b}</svg></div>`;
+  }
+
+  /* Ansichten */
+  const V = {};
+  V.regal = () => {
+    const all = list().filter((x) => x.type === S.kind),
+      n = (s) => all.filter((x) => x.status === s).length,
+      now = all.filter((x) => x.status === 'now');
+    let sh = all.filter((x) => x.status === S.shelf);
+    const q = (S.find || '').toLowerCase();
+    if (q) sh = all.filter((x) => [x.title, x.titleEn, x.author, x.genre, x.saga?.name].join(' ').toLowerCase().includes(q));
+    const dk = (x) => x.finished || x.quit || x.added || '',
+      k = {
+        date: (a, b) => dk(b).localeCompare(dk(a)),
+        rating: (a, b) => (b.rating || 0) - (a.rating || 0),
+        title: (a, b) => a.title.localeCompare(b.title, 'de'),
+        author: (a, b) => (a.author || '').localeCompare(b.author || '', 'de'),
+      }[S.sort];
+    sh.sort(k);
+    const W = wfOn() && sh.length ? wfilter(sh) : null;
+    if (W) sh = W.list;
+    return `<div class="top">${kindTabs()}<span style="flex:1"></span><button class="ic" data-a="find" aria-label="Im Regal suchen" aria-expanded="${S.find != null}">${ico(S.find != null ? 'x' : 'find')}</button>${Store.cloud ? `<button class="ic${recGroups().length ? ' dot' : ''}" data-a="go" data-v="freunde" aria-label="Freunde${recGroups().length ? ', neue Empfehlungen' : ''}">${ico('people')}</button>` : ''}<button class="ic" data-a="go" data-v="mehr" aria-label="Mehr">${ico('more')}</button></div>${demoNote()}
+  ${
+    S.find != null
+      ? `<input id="find" type="search" placeholder="Titel, Name oder Genre" aria-label="Im Regal suchen" value="${esc(S.find)}">`
+      : `${now.map((x) => `<button class="now" data-a="go" data-v="t-${x.id}">${cover(x)}<span><span class="mut sm">${x.type === 'series' ? 'Schaue ich gerade' : 'Lese ich gerade'}</span><strong>${esc(x.title)}</strong><span class="mut">${esc(x.author)}</span><span class="bar"><i style="width:${pct(x)}%;background:${KD[x.type].c}"></i></span><span class="sm num">${posText(x)}</span></span></button>`).join('')}${goalLine(S.kind)}
+  <div class="chips">${ST[S.kind]
+    .filter((s) => s[0] !== 'now' && (s[0] !== 'quit' || n('quit') || S.shelf === 'quit'))
+    .map(
+      ([s, l]) =>
+        `<button class="chip" data-a="shelf" data-v="${s}" aria-pressed="${S.shelf === s}">${l}<span class="num">${n(s)}</span></button>`,
+    )
+    .join('')}</div>`
+  }
+  ${S.shelf === 'want' && S.find == null ? recView(S.kind) : ''}
+  ${W ? W.bar : ''}
+  ${
+    sh.length
+      ? `<div class="look"><label>${{ date: 'Neueste zuerst', rating: 'Beste zuerst', title: 'Nach Titel', author: 'Nach ' + KD[S.kind].by }[S.sort]} <span class="mut">▾</span><select id="sort" aria-label="Sortieren">${[
+          ['date', 'Neueste zuerst'],
+          ['rating', 'Beste zuerst'],
+          ['title', 'Nach Titel'],
+          ['author', 'Nach ' + KD[S.kind].by],
+        ]
+          .map(([v, l]) => `<option value="${v}"${S.sort === v ? ' selected' : ''}>${l}</option>`)
+          .join('')}</select></label>${(S.kind === 'book'
+          ? [
+              ['cover', 'Als Cover'],
+              ['spine', 'Als Buchrücken'],
+              ['list', 'Als Liste'],
+            ]
+          : [
+              ['cover', 'Als Plakate'],
+              ['list', 'Als Liste'],
+            ]
+        )
+          .map(
+            ([v, l]) =>
+              `<button class="ic" data-a="look" data-v="${v}" aria-label="${l}" title="${l}" aria-pressed="${look() === v}">${ico(v)}</button>`,
+          )
+          .join('')}</div>`
+      : ''
+  }
+  ${sh.length ? `${shelfView(sh.slice(0, S.limit))}${sh.length > S.limit ? `<p style="margin-top:26px"><button class="btn s w" data-a="limit">Mehr anzeigen</button></p>` : ''}${W ? W.note : ''}` : W ? W.empty : `<div class="empty">${q ? 'Dazu ist nichts in deinem Regal.' : S.shelf === 'want' ? 'Hier landet, was du dir für später merkst.' : 'Hier ist noch nichts.'}<br><button class="btn" data-a="go" data-v="${S.shelf === 'want' && !q ? 'entdecken' : 'neu'}">${S.shelf === 'want' && !q ? 'Vorschläge ansehen' : 'Titel hinzufügen'}</button></div>`}`;
+  };
+
+  /* bei Hörbüchern heißt es gehört statt gelesen */
+  const stOf = (x) =>
+    x.format === 'audio' ? ST.book.map(([k, l]) => [k, { done: 'Gehört', now: 'Höre ich' }[k] || l]) : ST[x.type];
+  const label = (x) => (stOf(x).find((s) => s[0] === x.status) || [])[1] || '';
+  const item = (x, i, src, rk) => {
+    const h = has(x);
+    return `<button class="li${rk ? ' rk' : ''}${rk && i > 98 ? ' r3' : ''}" style="--i:${i}" data-a="open" data-v="${src}:${i}">${rk ? `<span class="num">${i + 1}</span>` : ''}${cover(h || x)}<span><strong>${esc(x.title)}</strong>${x.titleEn ? `<span class="mut sm" style="display:block;line-height:1.3">${esc(x.titleEn)}</span>` : ''}<span class="mut sm">${esc([src === 'per' ? '' : x.author, x.year].filter(Boolean).join(', '))}</span>${x.imdb ? `<p class="sm num" style="font-weight:600">IMDb ${nf(x.imdb, 1)}</p>` : x.score ? `<p class="sm num" style="font-weight:600">TMDB ${nf(x.score, 1)}</p>` : x.stars ? `<p style="margin-top:4px">${stars(x.stars)}${x.count ? ` <span class="mut sm num">${nf(x.count)}</span>` : ''}</p>` : ''}${x.reason ? `<p>${esc(x.reason)}</p>` : ''}${h ? `<p class="sm" style="font-weight:600">${label(h)}${h.rating ? ', ' + nf(h.rating, 2) + ' Sterne' : ''}</p>` : ''}</span></button>`;
+  };
+  /* Jahresziel */
+  const GY = () => new Date().getFullYear(),
+    goal = (y, k) => S.goals[y]?.[k] || (S.demo && +y === GY() ? { book: 12, film: 20, series: 6 }[k] : 0),
+    inYear = (y, k) => list().filter((x) => x.type === k && x.status === 'done' && x.finished?.startsWith(String(y))).length;
+  const kn = (k, n) => (n === 1 ? KD[k].one : KD[k].many),
+    knd = (k) => KD[k].dat;
+  const goalBar = (y, k) => {
+    const g = goal(y, k),
+      n = inYear(y, k);
+    return `<span><span>${n} von ${g} ${knd(k)}</span><span class="mut">${plan(y, n, g)}</span></span><span class="bar"><i style="width:${Math.min(100, (n / g) * 100)}%;background:${KD[k].c}"></i></span>`;
+  };
+  const plan = (y, n, g) => {
+    if (n >= g) return 'Geschafft';
+    if (+y !== GY()) return `${g - n} zu wenig`;
+    const d = Math.round(n - (g * ((Date.now() - new Date(y, 0, 1)) / 864e5)) / 365);
+    return d > 0 ? `${d} vor dem Plan` : d < 0 ? `${-d} hinter dem Plan` : 'Genau im Plan';
+  };
+  const goalLine = (k) =>
+    goal(GY(), k)
+      ? `<button class="goal num" data-a="go" data-v="statistik" aria-label="Jahresziel">${goalBar(GY(), k)}</button>`
+      : '';
+  /* Reihen */
+  const nextParts = (k) => {
+    const seen = new Set(),
+      o = [];
+    for (const x of list()) {
+      if (x.type !== k || x.status !== 'done' || !x.saga?.parts) continue;
+      if (seen.has(x.saga.name)) continue;
+      const ps = x.saga.parts,
+        last = Math.max(...ps.map((p, i) => (has({ type: k, ...p })?.status === 'done' ? i : -1))),
+        p = ps[last + 1];
+      seen.add(x.saga.name);
+      if (!p) continue;
+      const h = has({ type: k, ...p });
+      if (h && /now|quit/.test(h.status)) continue;
+      o.push({
+        type: k,
+        tmdb: p.tmdb,
+        img: p.img,
+        back: p.back,
+        title: p.title,
+        titleEn: p.titleEn || '',
+        year: p.year,
+        author: x.author,
+        genre: x.genre,
+        saga: x.saga,
+        reason: `Teil ${p.n} von ${x.saga.name}`,
+      });
+    }
+    return o;
+  };
+  V.neu = () => `<div class="top">${kindTabs()}</div>
+  <form id="sf"><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="${{ book: 'Titel, Autor oder ISBN', film: 'Filmtitel', series: 'Serientitel' }[S.kind]}" aria-label="Suchen" value="${esc(S.q)}"><button class="btn w" style="margin-top:12px">Suchen</button></form>
+  <div aria-live="polite">${S.busy.add && !S.res ? `<p class="load">${S.busy.add}</p>` : S.err.add ? `<p class="note" style="margin:20px 0 0">${esc(S.err.add)}</p>` : S.res ? (S.res.length ? `<div style="margin-top:14px">${S.res.map((x, i) => item(x, i, 'res')).join('')}</div>` : `<p class="empty">Dazu habe ich nichts Sicheres gefunden.</p>`) : ''}</div>
+  <p style="margin-top:10px"><button class="btn s w" data-a="manual">Selbst eintragen</button></p>${S.kind === 'book' && !S.res ? '<p style="margin-top:10px"><button class="btn s w" data-a="gr">Goodreads-Liste mitnehmen</button></p>' : ''}${S.kind === 'film' && !S.res ? '<p style="margin-top:10px"><button class="btn s w" data-a="go" data-v="m-letterboxd">Letterboxd-Liste mitnehmen</button></p>' : ''}
+  <p class="mut sm src" style="margin-top:22px">${S.kind === 'book' ? 'Buchdaten und Cover von der Deutschen Nationalbibliothek, Apple Books und <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>.' : tmdbNote}</p>`;
+  const tmdbNote =
+    'Daten und Bilder von <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>. Diese App nutzt die TMDB-Schnittstelle, wird von TMDB aber weder unterstützt noch geprüft.';
+
+  const CH = {
+    book: [
+      ['pop', 'Gerade beliebt'],
+      ['sp', 'SPIEGEL'],
+    ],
+    film: [['top', 'Top 250']],
+    series: [['tops', 'Top 250']],
+  };
+  const cdef = () => CH[S.kind].find((e) => e[0] === S.ch[S.kind]) || CH[S.kind][0],
+    ckey = () => cdef()[0] + (S.kind !== 'book' && S.cg ? '|' + S.cg : '');
+  const chart = () => S.charts[ckey()];
+  const srcs = (a) =>
+    (a || [])
+      .filter((o) => /^https:\/\//.test(o?.url || ''))
+      .slice(0, 3)
+      .map((o) => {
+        let h = '';
+        try {
+          h = new URL(o.url).hostname.replace(/^www\./, '');
+        } catch {
+          return '';
+        }
+        return `<a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(h)}</a>`;
+      })
+      .filter(Boolean)
+      .join(', ');
+  const chartView = () => {
+    const c = chart(),
+      k = S.kind;
+    return `${k === 'book' ? `<div class="chips">${CH.book.map(([v, l]) => `<button class="chip" data-a="ch" data-v="${v}" aria-pressed="${cdef()[0] === v}">${l}</button>`).join('')}</div>` : `<h2 style="margin-bottom:14px">${(c?.list?.length || 0) < 250 && c ? 'Beste' : 'Top 250'} ${KD[k].many}</h2><label class="lab" for="cg">Genre</label><select id="cg"><option value="">Alle Genres</option>${(k === 'series' ? G.series.filter((g) => Api.tvGenres.includes(g)) : G.film).map((g) => `<option${S.cg === g ? ' selected' : ''}>${g}</option>`).join('')}</select>`}
+  ${
+    cdef()[0] === 'sp'
+      ? `<p style="margin:22px 0 16px">Der SPIEGEL bietet seine Bestsellerliste nicht zum kostenlosen Einbinden an. Du findest sie jede Woche hier und kannst Titel danach über „Neu“ hinzufügen.</p><p class="fl" style="gap:10px"><a class="btn s w" href="https://www.bestsellerliste.de/spiegel-bestseller/" target="_blank" rel="noopener">SPIEGEL-Bestseller öffnen</a></p>`
+      : c?.list?.length
+        ? `${c.stand ? `<p class="mut sm" style="margin-top:16px">Stand ${esc(/^\d{4}-/.test(c.stand) ? dd(c.stand.slice(0, 10)) : c.stand)}</p>` : ''}<div>${c.list
+            .slice(0, c.n || 50)
+            .map((x, i) => item(x, i, 'ch', 1))
+            .join(
+              '',
+            )}</div>${c.list.length > (c.n || 50) ? '<p style="margin-top:18px"><button class="btn s w" data-a="cmore">Mehr anzeigen</button></p>' : ''}<p class="mut sm src" style="margin-top:14px">${c.src || ''}</p>`
+        : ''
+  }
+  <div aria-live="polite">${S.busy.cha ? '<p class="load">Die Liste wird geladen</p>' : S.err.cha ? `<p class="note" style="margin:20px 0 0">${esc(S.err.cha)}</p>` : ''}</div>`;
+  };
+  const bkey = () => [S.kind, S.bf.year, S.kind === 'book' ? S.bf.art : 'all', S.bf.genre].join('|');
+  const recList = () => (S.demo && !S.recs[S.kind] ? DEMOREC[S.kind] : S.recs[S.kind]);
+  V.entdecken = () => {
+    const r = recList(),
+      k = S.kind,
+      me = S.disc === 'me',
+      nx = me ? nextParts(k) : [],
+      b = S.best[bkey()],
+      Y = GY();
+    const gs =
+      k === 'series'
+        ? G.series.filter((g) => Api.tvGenres.includes(g))
+        : k === 'film'
+          ? G.film
+          : G.book.filter((g) => S.bf.art === 'all' || (S.bf.art === 'sach') === SACH.includes(g));
+    return `<div class="top">${kindTabs()}</div><div class="seg" role="group" aria-label="Ansicht" style="margin-bottom:26px;font-size:15px">${[
+      ['me', 'Für dich'],
+      ['best', 'Bestenliste'],
+      ['ch', 'Charts'],
+    ]
+      .map(([v, l]) => `<button data-a="disc" data-v="${v}" aria-pressed="${S.disc === v}">${l}</button>`)
+      .join('')}</div>
+  ${
+    me
+      ? `${nx.length ? `<section style="margin-bottom:30px"><h2 style="margin-bottom:14px">Weiter in der Reihe</h2><div class="row">${nx.map((y, i) => small(y, 'next:' + i)).join('')}</div></section>` : ''}
+  <form id="rf"><button class="btn w"${S.busy.rec ? ' disabled' : ''}>${r ? 'Neue Vorschläge' : 'Vorschläge holen'}</button></form>
+  <div aria-live="polite">${S.busy.rec ? `<p class="load">Ich gehe deine Bewertungen durch</p>` : S.err.rec ? `<p class="note" style="margin:20px 0 0">${esc(S.err.rec)}</p>` : ''}</div>
+  ${r?.list?.length ? `<div style="margin-top:14px">${r.list.map((x, i) => item(x, i, 'rec')).join('')}</div>${S.demo && !S.recs[k] ? '<p class="mut sm" style="margin-top:14px">Beispielvorschläge.</p>' : ''}` : S.busy.rec ? '' : '<p class="empty">Die Vorschläge richten sich nach dem, was du gut und schlecht bewertet hast.</p>'}`
+      : S.disc === 'ch'
+        ? chartView()
+        : `<form id="bf" class="fl" style="gap:12px">${
+            k === 'book'
+              ? `<div class="seg k" role="group" aria-label="Art">${[
+                  ['all', 'Alles'],
+                  ['fikt', 'Romane'],
+                  ['sach', 'Sachbücher'],
+                ]
+                  .map(
+                    ([v, l]) => `<button type="button" data-a="art" data-v="${v}" aria-pressed="${S.bf.art === v}">${l}</button>`,
+                  )
+                  .join('')}</div>`
+              : ''
+          }
+  <div class="two"><div><label class="lab" for="by">Erschienen</label><select id="by"><option value="all"${S.bf.year === 'all' ? ' selected' : ''}>Alle Zeiten</option>${Array.from(
+    { length: 12 },
+    (_, i) => String(Y - i),
+  )
+    .concat(['2010er', '2000er', '1990er', '1980er', '1970er', '1960er', '1950er'])
+    .map((y) => `<option${S.bf.year === y ? ' selected' : ''}>${y}</option>`)
+    .join(
+      '',
+    )}</select></div><div><label class="lab" for="bg">Genre</label><select id="bg"><option value="">Alle Genres</option>${gs.map((g) => `<option${S.bf.genre === g ? ' selected' : ''}>${g}</option>`).join('')}</select></div></div>
+  ${b || S.busy.best ? '' : '<button class="btn w">Bestenliste zeigen</button>'}</form>
+  <div aria-live="polite">${S.busy.best ? `<p class="load">${S.busy.best}</p>` : S.err.best ? `<p class="note" style="margin:20px 0 0">${esc(S.err.best)}</p>` : ''}</div>
+  ${
+    b?.list?.length && !S.busy.best
+      ? `<p class="mut sm" style="margin-top:18px">${nf(b.list.length)} Titel. ${b.stand ? `Sortiert nach Sternen und Zahl der Bewertungen bei Apple Books in Deutschland (Stand ${dd(b.stand)}). Wer nur wenige Bewertungen hat, rutscht nach hinten.` : k === 'book' ? 'Sortiert nach den Bewertungen bei Open Library, mit Titeln, die es auch auf Deutsch gibt.' : 'Sortiert nach den Bewertungen bei TMDB.'}</p><div>${b.list
+          .slice(0, b.n || 20)
+          .map((x, i) => item(x, i, 'best', true))
+          .join(
+            '',
+          )}</div>${b.list.length > (b.n || 20) ? '<p style="margin-top:18px"><button class="btn s w" data-a="bmore">Mehr anzeigen</button></p>' : ''}`
+      : ''
+  }`
+  }`;
+  };
+  const small = (y, v) =>
+    `<button data-a="open" data-v="${v}">${cover(has(y) || y)}<strong>${esc(y.title)}</strong><span class="mut sm" style="display:block;line-height:1.35">${esc(y.reason || y.author)}</span></button>`;
+
+  /* kein Inhaltstext, nur ein kurzer Lexikonsatz oder nur Englisch. Selbst geschriebene Texte haben keine Quelle. */
+  const foreign = (x) => !!x.summary && !!x.sumSrc && !/^Wikipedia/.test(x.sumSrc.name) && !Api.german(x.summary);
+  const thin = (x) => x.type === 'book' && (!x.summary || foreign(x) || /^Wikipedia/.test(x.sumSrc?.name));
+  const txt = (t) =>
+    `<div class="txt">${String(t || '')
+      .split(/\n+/)
+      .filter(Boolean)
+      .map((p) => `<p>${esc(p)}</p>`)
+      .join('')}</div>`;
+  const segs = (a, opts, cur, l, c = '') =>
+    `<div class="seg ${c}" role="group" aria-label="${l}">${opts.map(([s, t]) => `<button data-a="${a}" data-v="${s}" aria-pressed="${cur === s}">${t}</button>`).join('')}</div>`;
+  const dfield = (f, l, x, a = '') =>
+    `<div><label class="lab" for="d-${f}">${l}</label><input id="d-${f}" data-f="${f}" type="date" value="${esc(x[f])}" ${a}></div>`;
+  /* Filme und Serien: nur das Jahr. Gespeichert wird weiter ein ganzes Datum, damit Reihenfolge und Statistik stimmen. */
+  const yfield = (f, l, x) => {
+    const y = (x[f] || '').slice(0, 4),
+      from = Math.min(GY() - 60, +y || 9999);
+    return `<div><label class="lab" for="d-${f}">${l}</label><select id="d-${f}" data-y="${f}"><option value=""${y ? '' : ' selected'}>Weiß ich nicht</option>${Array.from(
+      { length: GY() - from + 1 },
+      (_, i) => GY() - i,
+    )
+      .map((n) => `<option${String(n) === y ? ' selected' : ''}>${n}</option>`)
+      .join('')}</select></div>`;
+  };
+  /* Autoren, Regisseure und Serienschöpfer: Antippen zeigt ihre anderen Titel */
+  const makers = (x) =>
+    String(x.author || '')
+      .split(/,\s+/)
+      .filter(Boolean)
+      .map((n) => `<button class="mk" data-a="person" data-v="${esc(n)}">${esc(n)}</button>`)
+      .join(', ');
+  const pkey = (r) => {
+    try {
+      const m = /^p-(book|screen)-(.+)$/.exec(decodeURIComponent(r));
+      return m && { type: m[1], name: m[2] };
+    } catch {}
+  };
+  function personView(r) {
+    const k = pkey(r),
+      p = S.per[r] || {},
+      l = p.list;
+    if (!k) return null;
+    const own = S.demo
+        ? []
+        : list().filter(
+            (x) =>
+              (x.type === 'book') === (k.type === 'book') &&
+              String(x.author)
+                .split(/,\s+/)
+                .some((n) => kt(n) === kt(k.name)),
+          ),
+      seen = own.filter((x) => x.status === 'done'),
+      rt = seen.filter((x) => x.rating),
+      av = rt.length && rt.reduce((n, x) => n + x.rating, 0) / rt.length;
+    const part = (type, h) => {
+      const e = (l || []).map((x, i) => ({ x, i })).filter((v) => v.x.type === type),
+        n = p['n' + type] || 20;
+      return e.length
+        ? `<section style="margin-top:26px">${h ? `<h2>${h}</h2>` : ''}${e
+            .slice(0, n)
+            .map((v) => item(v.x, v.i, 'per'))
+            .join(
+              '',
+            )}${e.length > n ? `<p style="margin-top:18px"><button class="btn s w" data-a="permore" data-v="${type}">Mehr anzeigen</button></p>` : ''}</section>`
+        : '';
+    };
+    const both = l?.some((x) => x.type === 'film') && l.some((x) => x.type === 'series'),
+      kinds = p.x?.type === 'series' ? ['series', 'film'] : ['film', 'series'];
+    return `<div class="top"><button class="ic" data-a="back" aria-label="Zurück">${ico('back')}</button><h1 style="overflow-wrap:anywhere">${esc(k.name)}</h1></div>${seen.length ? `<p style="font-weight:600">${nf(seen.length)} ${k.type === 'book' ? 'gelesen' : 'gesehen'}${av ? `, im Schnitt ${nf(av, 1)} Sterne` : ''}</p>` : ''}<p class="mut sm">Die beliebtesten zuerst</p>
+  ${l ? (l.length ? (k.type === 'book' ? part('book') : kinds.map((t) => part(t, both || t === 'series' ? KD[t].many : '')).join('')) : '<p class="empty">Dazu habe ich nichts gefunden.</p>') : ''}${S.busy['per' + r] ? '<p class="load">Titel werden gesucht</p>' : S.err['per' + r] ? `<p class="note" style="margin-top:20px">${esc(S.err['per' + r])}</p><button class="btn s" data-a="perload">Noch einmal versuchen</button>` : ''}`;
+  }
+  function perLoad(r) {
+    const k = pkey(r),
+      p = (S.per[r] ??= {});
+    if (!k || p.list || S.busy['per' + r]) return;
+    load(
+      'per' + r,
+      'x',
+      () => Api.by(k.type === 'book' ? 'book' : 'film', k.name, p.x),
+      (l) => (S.per[r].list = l),
+    );
+  }
+  function detail(x, id, draft) {
+    const film = x.type !== 'book',
+      ser = x.type === 'series',
+      own = !draft,
+      au = x.format === 'audio',
+      now = x.status === 'now',
+      ended = x.status === 'done' || x.status === 'quit',
+      a = tone(x);
+    if (S.edit === id) return editForm(x, id, draft);
+    const sim = S.part['sim' + id] || x.similar,
+      ss = 'sum' + id,
+      sg = x.saga?.parts,
+      me = sg ? sg.findIndex((p) => same({ type: x.type, ...p }, x)) : -1;
+    const days =
+      !film && x.started && x.finished && x.status === 'done'
+        ? Math.round((new Date(x.finished) - new Date(x.started)) / 864e5) + 1
+        : 0;
+    return `<div class="${film ? 'film' : ''}"><div class="top${film ? ' ov' : ''}"><button class="ic" data-a="back" aria-label="Zurück">${ico('back')}</button><span style="flex:1"></span><button class="ic" data-a="edit" aria-label="Angaben bearbeiten">${ico('edit')}</button></div>${film ? scene(x) : ''}
+  ${own && S.demo ? '<p class="note">Das ist nur ein Beispiel. Deine Änderungen hier werden nicht gespeichert.</p>' : ''}<div class="det" style="--a:${a}"><div class="hero">${cover(x, true)}${own && !S.demo ? `${coverBox(x, id)}` : ''}</div><div>
+  <h1 lang="de" style="hyphens:auto;overflow-wrap:anywhere">${esc(x.title)}</h1>${x.titleEn ? `<p class="en" lang="en">${esc(x.titleEn)}</p>` : ''}<p style="font-size:18px;margin-top:8px">${makers(x)}</p><p class="meta num">${info(x)}</p>
+  ${x.reason ? `<p style="margin:-6px 0 22px;font-weight:550">${esc(x.reason)}</p>` : ''}
+  ${draft ? recNote(x) : ''}${draft ? '<span class="lab">In dein Regal legen als</span>' : ''}${segs('status', stOf(x), x.status, 'Status', x.type === 'film' ? 'k' : 'q')}
+  ${own && !now ? `<div class="rate"><span class="st" id="rate" role="slider" tabindex="0" aria-label="Bewertung" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${x.rating || 0}" aria-valuetext="${nf(x.rating, 2)} von 5 Sternen" style="--r:${(x.rating || 0) * 20}%"></span><output class="num">${x.rating ? nf(x.rating, 2) : ''}</output></div>${x.rating ? `<div class="fine"><button data-a="rless" aria-label="Viertelstern weniger"${x.rating <= 0.25 ? ' disabled' : ''}>−</button><span class="mut sm">Viertelstern</span><button data-a="rplus" aria-label="Viertelstern mehr"${x.rating >= 5 ? ' disabled' : ''}>+</button><button class="mut sm txt" data-a="unrate">Entfernen</button></div>` : ''}` : ''}
+  ${own && now ? `<div style="margin:22px 0"><label class="lab num" for="pos" id="posl">${posText(x)}</label><input id="pos" type="range" min="0" max="${total(x) || 100}" value="${x.pos || 0}" style="--p:${pct(x)}%">${ser ? `<div class="two" style="margin-top:10px"><button class="btn" data-a="plus">Folge gesehen</button><button class="btn s" data-a="finish">Fertig geschaut</button></div>` : `<button class="btn w" data-a="finish" style="margin-top:10px">${au ? 'Zu Ende gehört' : 'Ausgelesen'}</button>`}</div>` : ''}
+  ${
+    own && x.status !== 'want'
+      ? `<div class="two" style="margin-top:18px">${film ? (ended ? yfield(x.status === 'quit' ? 'quit' : 'finished', x.status === 'quit' ? 'Abgebrochen' : 'Gesehen', x) : '') : dfield('started', 'Begonnen am', x, `max="${x.finished || today()}"`) + (x.status === 'done' ? dfield('finished', au ? 'Gehört bis' : 'Beendet am', x, `max="${today()}"`) : x.status === 'quit' ? dfield('quit', 'Abgebrochen am', x, `max="${today()}"`) : '<div></div>')}
+  ${
+    film
+      ? ''
+      : `<div><span class="lab">Format</span>${segs(
+          'format',
+          [
+            ['read', 'Buch'],
+            ['audio', 'Hörbuch'],
+          ],
+          x.format || 'read',
+          'Format',
+          'k',
+        )}</div>`
+  }<div><span class="lab">Sprache</span>${segs(
+    'lang',
+    [
+      ['de', 'Deutsch'],
+      ['en', 'Englisch'],
+    ],
+    x.lang,
+    'Sprache',
+    'k',
+  )}</div></div>${days > 0 ? `<p class="mut sm" style="margin-top:12px">${days === 1 ? 'An einem Tag' : `In ${nf(days)} Tagen`} ${ser ? 'geschaut' : au ? 'gehört' : 'gelesen'}</p>` : ''}`
+      : ''
+  }
+  ${own && !film && au && !x.minutes ? '<p class="note" style="margin:16px 0 0">' + (heard(x) ? `Hörzeit etwa ${Math.max(1, Math.round(heard(x) / 60))} Stunden, geschätzt. Über den Stift oben kannst du sie genau eintragen.` : 'Trag über den Stift oben die Hörzeit ein, dann zählt das Hörbuch in deiner Statistik mit.') + '</p>' : ''}
+  ${x.rec?.length ? `<p class="rby">${x.rec.map((r) => `<span>Empfohlen von <b>${esc(r.n)}</b>${r.t ? `: „${esc(r.t)}“` : ''}</span>`).join('')}</p>` : ''}
+  ${S.recIn && !(own && S.demo) && x.title ? '<p style="margin-top:24px"><button class="btn s w" data-a="reco">Empfehlen</button></p>' : ''}
+  <section class="sec"><h2>Inhalt</h2>${x.summary && !foreign(x) ? txt(x.summary) + (x.sumSrc ? `<p class="mut sm src" style="margin-top:10px">Quelle: ${okUrl(x.sumSrc.url) ? `<a href="${esc(x.sumSrc.url)}" target="_blank" rel="noopener">${esc(x.sumSrc.name)}</a>` : esc(x.sumSrc.name)}</p>` : '') : S.busy[ss] || x.blurb ? '' : S.txt === id ? '<p class="load">Der Text wird gesucht</p>' : '<p class="mut">Dazu gibt es noch keinen Text. Über den Stift oben kannst du selbst einen eintragen.</p>'}${x.blurb && okUrl(x.blurb) && thin(x) ? `<p style="margin-top:14px"><a class="btn s" href="${esc(x.blurb)}" target="_blank" rel="noopener">Klappentext lesen</a></p><p class="mut sm" style="margin-top:8px">Öffnet die Seite der Deutschen Nationalbibliothek.</p>` : ''}${S.busy[ss] ? '<p class="load">Angaben werden geladen</p>' : S.err[ss] ? `<p class="mut sm" style="margin:8px 0 12px">${esc(S.err[ss])}</p><button class="btn s" data-a="sum">Noch einmal versuchen</button>` : ''}</section>
+  ${film ? watchView(x, id) : ''}
+  ${
+    sg?.length > 1
+      ? `<section class="sec"><h2>Reihe: ${esc(x.saga.name)}</h2>${sg
+          .map((p, i) => {
+            const h = i === me ? null : has({ type: x.type, ...p });
+            return `<button class="part" data-a="part" data-v="${i}"${i === me ? ' aria-current="true"' : ''}><span class="num mut">${esc(p.n)}</span><span><strong style="${i === me ? `text-decoration:underline;text-decoration-color:${a};text-decoration-thickness:3px;text-underline-offset:4px` : ''}">${esc(p.title)}</strong>${p.titleEn ? `<br><em>${esc(p.titleEn)}</em>` : ''}</span><em class="num">${h ? label(h) : i === me ? 'Dieser Teil' : esc(p.year || '')}</em></button>`;
+          })
+          .join('')}</section>`
+      : ''
+  }
+  ${own && Store.cloud ? `<label class="tog"><span>Vor Freunden verbergen</span><input type="checkbox" id="hid" role="switch"${x.hidden ? ' checked' : ''}></label>` : ''}
+  ${
+    own
+      ? `<section class="sec"><h2>Zitate</h2>${(x.quotes || []).map((q, i) => quote(q, `<button data-a="zdel" data-v="${i}">Löschen</button>`)).join('')}${S.zq === id ? `<form id="zf" class="fl" style="gap:12px"><textarea id="zt" aria-label="Zitat" placeholder="Zitat">${esc(S.zt)}</textarea>${film ? '' : `<input id="zp" type="number" inputmode="numeric" min="1" aria-label="Seite" placeholder="Seite" value="${esc(S.zp)}">`}<div class="two"><button class="btn">Sichern</button><button type="button" class="btn s" data-a="zadd">Abbrechen</button></div></form>` : '<button class="btn s" data-a="zadd">Zitat hinzufügen</button>'}</section>
+  <section class="sec"><h2>Deine Notiz</h2><textarea id="note" aria-label="Deine Notiz" placeholder="Was willst du dir merken?">${esc(x.note)}</textarea></section>`
+      : ''
+  }
+  <section class="sec"><h2>Ähnliche ${KD[x.type].many}</h2>${sim?.length ? `<div class="row" id="simr">${sim.map((y, i) => small(y, 'sim:' + i)).join('')}</div>` : ''}${S.busy['sim' + id] ? '<p class="load">Ähnliche Titel werden geladen</p>' : `<button class="btn s" data-a="sim"${sim?.length ? ' style="margin-top:12px"' : ''}>${sim?.length ? 'Andere zeigen' : `Ähnliche ${KD[x.type].many} finden`}</button>`}${S.err['sim' + id] ? `<p class="mut sm" style="margin-top:8px">${esc(S.err['sim' + id])}</p>` : ''}</section>
+  ${own ? `<p class="sec">${S.del === id ? `<span class="lab">${esc(x.title)} mit Bewertung, Zitaten und Notiz löschen?</span><span class="two"><button class="btn" data-a="del2">Löschen</button><button class="btn s" data-a="del0">Behalten</button></span>` : '<button class="mut" data-a="del" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Aus dem Regal löschen</button>'}</p>` : ''}
+  </div></div></div>`;
+  }
+  /* Streamingdienste, benannt nach der Anbieterliste von TMDB für Deutschland. Tarife desselben Dienstes sind zusammengefasst.
+     Kanäle, die man extra bucht („… Amazon Channel“, „… Apple TV Channel“), gehören zu keinem Dienst. */
+  const DIENSTE = [
+      ['netflix', 'Netflix', /^netflix( standard| basic)?( with ads| mit werbung)?$|^netflix kids$/],
+      ['prime', 'Prime Video', /^amazon prime video( free)?( with ads)?$/],
+      ['disney', 'Disney+', /^disney ?(plus|\+)/],
+      ['wow', 'WOW', /^wow$/],
+      ['rtl', 'RTL+', /^rtl ?(\+|plus)( max| premium)?$/],
+      ['joyn', 'Joyn', /^joyn$/],
+      ['appletv', 'Apple TV', /^apple tv( ?\+| plus)?$/],
+      ['paramount', 'Paramount+', /^paramount ?(\+|plus)( premium| basic| standard)?( with ads)?$/],
+      ['hbo', 'HBO Max', /^(hbo )?max$|^hbo max/],
+      ['ard', 'ARD', /^ard mediathek$/],
+      ['zdf', 'ZDF', /^zdf$/],
+      ['arte', 'ARTE', /^arte$/],
+      ['crunchyroll', 'Crunchyroll', /^crunchyroll$/],
+      ['magenta', 'MagentaTV', /^magenta ?tv ?\+?$/],
+      ['skygo', 'Sky Go', /^sky go$/],
+      ['joynplus', 'Joyn PLUS+', /^joyn plus/],
+      ['ardplus', 'ARD Plus', /^ard plus$/],
+      ['discovery', 'Discovery+', /^discovery ?(\+|plus)$/],
+      ['mubi', 'MUBI', /^mubi$/],
+      ['pluto', 'Pluto TV', /^pluto tv$/],
+      ['dreisat', '3sat', /^3sat$/],
+      ['funk', 'funk', /^funk$/],
+      ['kika', 'KiKA', /^kika$/],
+      ['toggo', 'TOGGO', /^toggo$/],
+      ['tele5', 'TELE 5', /^tele 5$/],
+      ['servus', 'ServusTV On', /^servustv/],
+      ['youtube', 'YouTube', /^youtube( free)?$/],
+      ['ytpremium', 'YouTube Premium', /^youtube premium$/],
+      ['rakuten', 'Rakuten TV', /^rakuten tv$/],
+      ['plex', 'Plex', /^plex$/],
+      ['netzkino', 'Netzkino', /^netzkino$/],
+      ['filmfriend', 'filmfriend', /^filmfriend$/],
+      ['arthaus', 'Arthaus+', /^arthaus ?(\+|plus)$/],
+      ['sooner', 'Sooner', /^sooner$/],
+      ['adn', 'ADN', /^animation digital network$/],
+      ['hayu', 'hayu', /^hayu$/],
+      ['curiosity', 'Curiosity Stream', /^curiosity ?stream$/],
+      ['jwtv', 'JustWatch TV', /^justwatch tv( free)?$/],
+    ],
+    DN = Object.fromEntries(DIENSTE.map((d) => [d[0], d[1]])),
+    dkey = {};
+  const dienst = (name) => {
+    const n = String(name).trim().toLowerCase();
+    if (!(n in dkey)) dkey[n] = /channel$/.test(n) ? '' : DIENSTE.find((d) => d[2].test(n))?.[0] || '';
+    return dkey[n];
+  };
+  /* eigene Auswahl, gehört zum Konto. Freunde sehen Einträge mit „meta-“ nie. */
+  const mine = () => {
+    const m = Store.meta('dienste') || {};
+    return DIENSTE.map((d) => d[0]).filter((k) => m[k]);
+  };
+  /* im Abo enthalten oder kostenlos, Leihen und Kaufen zählt nicht */
+  const runs = (x) => new Set([...(x.watch?.flat || []), ...(x.watch?.free || [])].map(dienst).filter(Boolean));
+  const diensteView = () => {
+    const my = mine(),
+      all = S.dall || my.some((k) => DIENSTE.findIndex((d) => d[0] === k) > 13);
+    return `<section id="dienste"><p style="margin:0 0 16px">Wähle deine Streamingdienste, dann kannst du deinen Merkzettel danach filtern. Nur du siehst diese Auswahl.</p><div class="dv">${DIENSTE.slice(
+      0,
+      all ? 99 : 14,
+    )
+      .map(([k, l]) => `<button class="chip" data-a="dienst" data-v="${k}" aria-pressed="${my.includes(k)}">${l}</button>`)
+      .join('')}${all ? '' : '<button class="chip mehr" data-a="dall">Weitere</button>'}</div></section>`;
+  };
+  /* Filter im Merkzettel: alle, alle eigenen Dienste, und jeder Dienst, bei dem gerade etwas läuft */
+  const wfOn = () => S.kind !== 'book' && S.shelf === 'want' && S.find == null;
+  function wfilter(l) {
+    const my = mine(),
+      n = {};
+    for (const x of l) for (const k of runs(x)) if (my.includes(k)) n[k] = (n[k] || 0) + 1;
+    const any = l.filter((x) => [...runs(x)].some((k) => my.includes(k))),
+      keys = my.filter((k) => n[k]).sort((a, b) => n[b] - n[a]),
+      cur = S.wf === 'all' || S.wf === 'mine' || keys.includes(S.wf) ? S.wf : 'mine',
+      open = l.filter((x) => !x.watch).length;
+    const chip = (v, t, c) =>
+      `<button class="chip s" data-a="wf" data-v="${v}" aria-pressed="${cur === v}">${t}${c == null ? '' : `<span class="num">${c}</span>`}</button>`;
+    const bar = `<div class="chips wf" role="group" aria-label="Nach Streamingdienst filtern">${chip('all', 'Alle')}${chip('mine', 'Bei mir verfügbar', my.length ? any.length : null)}${keys.map((k) => chip(k, DN[k], n[k])).join('')}</div>`;
+    const list = cur === 'all' ? l : cur === 'mine' ? any : l.filter((x) => runs(x).has(cur));
+    const wait = open ? ` Bei ${open === 1 ? '1 Titel' : open + ' Titeln'} werden die Angaben noch geladen.` : '';
+    const empty =
+      cur === 'mine' && !my.length
+        ? '<div class="empty">Sag Stapel zuerst, welche Streamingdienste du hast.<br><button class="btn" data-a="todienste">Streamingdienste wählen</button></div>'
+        : `<div class="empty">Von deinem Merkzettel läuft gerade nichts bei deinen Diensten.${wait}</div>`;
+    return {
+      bar,
+      list,
+      empty,
+      note: cur !== 'all' && list.length && open ? `<p class="mut sm" style="margin-top:22px">${wait.trim()}</p>` : '',
+    };
+  }
+  const watchView = (x) => {
+    const w = x.watch;
+    if (!w) return '';
+    const G3 = [
+      ['flat', 'Im Abo'],
+      ['free', 'Kostenlos'],
+      ['rent', 'Leihen oder kaufen'],
+    ];
+    const my = mine();
+    /* gleiche Dienste nur einmal nennen, die eigenen zuerst */
+    const names = (f) => {
+      const m = new Map();
+      for (const p of w[f]) {
+        const k = f === 'rent' ? '' : dienst(p);
+        m.set(k ? DN[k] : p, !!k && my.includes(k));
+      }
+      return [...m].sort((a, b) => b[1] - a[1]);
+    };
+    return `<section class="sec"><h2>Wo läuft das?</h2>${
+      G3.filter(([f]) => w[f]?.length)
+        .map(
+          ([f, l]) =>
+            `<span class="lab">${l}</span><div class="pv">${names(f)
+              .map(([p, me]) => `<span${me ? ' class="me"' : ''}>${esc(p)}</span>`)
+              .join('')}</div>`,
+        )
+        .join('') || '<p style="margin-bottom:12px">Zurzeit bei keinem bekannten Anbieter in Deutschland.</p>'
+    }<p class="mut sm src">Stand ${dd(w.at)}, Deutschland. Quelle: <a href="${esc(okUrl(w.src?.[0]?.url) ? w.src[0].url : 'https://www.justwatch.com/de')}" target="_blank" rel="noopener">JustWatch</a></p></section>`;
+  };
+  /* Cover aussuchen: gefundene zur Auswahl, dazu ein eigenes Bild */
+  const coverBox = (x, id) => {
+    const own = `<label>${S.busy.cov ? 'Wird hochgeladen' : 'Eigenes Bild'}<input id="cov" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0"></label>`;
+    if (x.type !== 'book')
+      return `<div class="covb">${own.replace('Eigenes Bild', picOf(x) ? 'Anderes Cover' : 'Cover hinzufügen')}${x.cover ? '<button data-a="nocov">Zurücksetzen</button>' : ''}</div>`;
+    if (S.cv?.id !== id)
+      return `<div class="covb"><button data-a="covs">${picOf(x) ? 'Anderes Cover' : 'Cover hinzufügen'}</button></div>`;
+    const l = S.cv.l;
+    return `<div class="covs">${l ? (l.length ? `<div class="cvr">${l.map((u, i) => `<button data-a="cset" data-v="${i}" aria-label="Cover ${i + 1}" aria-pressed="${picOf(x) === u}"><img src="${esc(u)}" alt=""${cors(u)}></button>`).join('')}</div>` : '<p>Keine weiteren Cover gefunden.</p>') : '<p class="load">Cover werden gesucht</p>'}</div><div class="covb">${own}${x.cover ? '<button data-a="nocov">Zurücksetzen</button>' : ''}<button data-a="covs">Schließen</button></div>`;
+  };
+  const quote = (q, b = '') =>
+    `<blockquote>${esc(q.t)}<footer><span>${q.p ? 'Seite ' + nf(q.p) : ''}</span>${b}</footer></blockquote>`;
+  /* Freunde */
+  const inviteUrl = (c) => location.href.split('#')[0] + '#einladung-' + c;
+  const fcard = (x, i, src) =>
+    `<button data-a="open" data-v="${src}:${i}" aria-label="${esc(x.title)}">${cover(x)}${x.status === 'now' ? `<strong>${esc(x.title)}</strong><span class="mut sm num" style="display:block;line-height:1.35">${posText(x)}</span>` : x.rating ? `<span style="display:block;margin-top:8px">${stars(x.rating)}</span>` : ''}</button>`;
+  /* zählt nur das laufende Kalenderjahr, die Datenbank beginnt am 1. Januar von selbst neu */
+  const yearLine = (f) => {
+    const l = KS.filter((k) => f.year?.[k] || f.goals?.[k]).map((k) =>
+      f.goals?.[k] ? `${f.year?.[k] || 0} von ${f.goals[k]} ${knd(k)}` : `${f.year[k]} ${kn(k, f.year[k])}`,
+    );
+    return l.length ? `${l.join(', ')} in ${GY()}` : `${GY()} noch nichts beendet`;
+  };
+  /* Avatar: farbiger Kreis mit Anfangsbuchstabe, die Farbe ergibt sich aus dem Namen */
+  const AVC = ['#a9d3ff', '#ffc4d2', '#aee6bd', '#ffe9a3', '#ffc9a8', '#a5e5df', '#d8c8ff', '#c3d0ff', '#f7c6ea', '#d3e6a4'];
+  const avatar = (n, c = '') => {
+    const k = AVC[hash(kt(n)) % AVC.length];
+    return `<span class="av ${c}" style="background:${k};color:${fgOf(k)}" aria-hidden="true">${esc(([...String(n || '').trim()][0] || '?').toUpperCase())}</span>`;
+  };
+  /* Empfehlungen: kommen von Freunden, also nur bekannte Felder in der erwarteten Form übernehmen */
+  const PICS =
+    /^https:\/\/(covers\.openlibrary\.org|image\.tmdb\.org|is\d-ssl\.mzstatic\.com|books\.google\.com|[\w-]+\.supabase\.co)\//;
+  const safeCard = (c) => {
+    const o = { type: KD[c?.type] ? c.type : 'book' };
+    for (const k of ['title', 'titleEn', 'author', 'genre']) o[k] = typeof c?.[k] === 'string' ? c[k].slice(0, 300) : '';
+    for (const k of ['year', 'pages', 'minutes', 'seasons', 'episodes', 'tmdb']) if (+c?.[k] > 0) o[k] = Math.round(+c[k]);
+    for (const k of ['img', 'back']) if (PICS.test(c?.[k] || '')) o[k] = c[k];
+    if (/^#[0-9a-f]{6}$/i.test(c?.tone || '')) o.tone = c.tone;
+    if (/^\/works\/OL\d+W$/.test(c?.ol || '')) o.ol = c.ol;
+    return o;
+  };
+  /* mehrere Freunde, derselbe Titel: ein Eintrag */
+  function recGroups(kind) {
+    const g = [];
+    for (const r of S.recIn || []) {
+      if (kind && r.card.type !== kind) continue;
+      const e = g.find((q) => same(q.x, r.card));
+      if (e) e.by.push(r);
+      else g.push({ x: r.card, by: [r] });
+    }
+    return g;
+  }
+  const recCard = (g) => {
+    const h = has(g.x),
+      v = g.by[0].id;
+    return `<div class="rc"><button data-a="rcopen" data-v="${v}" aria-label="${esc(g.x.title)} ansehen">${cover(h || g.x)}</button><div><button class="rt" data-a="rcopen" data-v="${v}"><strong>${esc(g.x.title)}</strong>${g.x.author ? `<span class="mut sm">${esc(g.x.author)}</span>` : ''}</button>${g.by.map((r) => `<span class="sm">von <b>${esc(r.name)}</b>${r.note ? `: „${esc(r.note)}“` : ''}</span>`).join('')}${h ? `<span class="mut sm">Steht schon bei dir: ${esc(label(h))}</span>` : ''}<span class="rb">${h ? `<button class="btn s" data-a="recyes" data-v="${v}">Alles klar</button>` : `<button class="btn" data-a="recyes" data-v="${v}">Merken</button><button class="btn s" data-a="recno" data-v="${v}">Nein danke</button>`}</span></div></div>`;
+  };
+  /* dieselbe Empfehlung auf der Seite des Titels */
+  const recNote = (x) => {
+    const g = recGroups().find((q) => same(q.x, x));
+    return g
+      ? `<div class="rc one"><div>${g.by.map((r) => `<span class="sm">Empfohlen von <b>${esc(r.name)}</b>${r.note ? `: „${esc(r.note)}“` : ''}</span>`).join('')}<span class="rb"><button class="btn" data-a="recyes" data-v="${g.by[0].id}">Merken</button><button class="btn s" data-a="recno" data-v="${g.by[0].id}">Nein danke</button></span></div></div>`
+      : '';
+  };
+  const recView = (kind) => {
+    const g = recGroups(kind);
+    return g.length
+      ? `<section class="recs${g.length > 1 ? ' more' : ''}"><h2>Für dich empfohlen</h2><div class="rcs" id="rcs">${g.map(recCard).join('')}</div></section>`
+      : '';
+  };
+  /* alle beendeten Titel eines Freundes, erst beim Antippen geladen */
+  function friendAll(f) {
+    const { kind, sort } = S.fa,
+      k = 'fa' + f.id + kind,
+      l = S.fl[f.id + kind]?.list,
+      n = S.fa.n || 100,
+      v = l && [...l].map((x, i) => ({ x, i }));
+    if (v && sort === 'best') v.sort((a, b) => (b.x.rating || 0) - (a.x.rating || 0) || a.i - b.i);
+    return `<div class="top"><button class="ic" data-a="fallx" aria-label="Zurück">${ico('back')}</button>${avatar(f.name, 'l')}<h1>${KD[kind].many}</h1></div>
+  ${v?.length ? `<div class="look"><label>${sort === 'best' ? 'Beste zuerst' : 'Neueste zuerst'} <span class="mut">▾</span><select id="fs" aria-label="Sortieren"><option value="new"${sort === 'new' ? ' selected' : ''}>Neueste zuerst</option><option value="best"${sort === 'best' ? ' selected' : ''}>Beste zuerst</option></select></label><span class="mut sm num">${nf(l.length)} ${kn(kind, l.length)}</span></div>` : ''}
+  ${
+    S.busy[k] || (!l && !S.err[k])
+      ? '<p class="load">Wird geladen</p>'
+      : S.err[k]
+        ? `<p class="note">${esc(S.err[k])}</p><button class="btn s" data-a="fall" data-v="${kind}">Noch einmal versuchen</button>`
+        : v.length
+          ? `<div class="rows">${v
+              .slice(0, n)
+              .map(
+                ({ x, i }) =>
+                  `<button data-a="open" data-v="fall:${i}">${cover(x)}<span><b>${esc(x.title)}</b><span class="mut sm num">${esc([x.author, x.year].filter(Boolean).join(', '))}</span></span>${x.rating ? stars(x.rating) : '<span></span>'}</button>`,
+              )
+              .join(
+                '',
+              )}</div>${v.length > n ? '<p style="margin-top:22px"><button class="btn s w" data-a="fmore">Mehr anzeigen</button></p>' : ''}`
+          : '<p class="empty">Hier ist noch nichts zu sehen.</p>'
+  }`;
+  }
+  V.freunde = () => {
+    const fs = S.friends,
+      f = S.fr && fs?.find((f) => f.id === S.fr);
+    if (f && S.fa) return friendAll(f);
+    if (f)
+      return `<div class="top"><button class="ic" data-a="fback" aria-label="Zurück">${ico('back')}</button>${avatar(f.name, 'l')}<h1>${esc(f.name)}</h1></div><p class="num" style="font-weight:600;margin-bottom:26px">${yearLine(f)}</p>
+  ${f.now.length ? `<section><h2 style="margin-bottom:14px">Gerade dabei</h2><div class="row">${f.now.map((x, i) => fcard(x, i, 'fnow')).join('')}</div></section>` : ''}
+  ${
+    KS.map((k) => {
+      const l = f.done.map((x, i) => ({ x, i })).filter((e) => e.x.type === k);
+      return l.length
+        ? `<section class="sec"><h2>Zuletzt ${k === 'book' ? 'gelesen' : k === 'film' ? 'gesehene Filme' : 'gesehene Serien'}</h2><div class="grid" style="margin-top:0">${l
+            .slice(0, 12)
+            .map((e) => fcard(e.x, e.i, 'fdone'))
+            .join(
+              '',
+            )}</div>${f.count ? `<p style="margin-top:20px"><button class="btn s w" data-a="fall" data-v="${k}">Alle anzeigen</button></p>` : ''}</section>`
+        : '';
+    }).join('') || (f.now.length ? '' : '<p class="empty">Hier ist noch nichts zu sehen.</p>')
+  }
+  <p class="sec">${S.del === 'freund' ? `<span class="lab">${esc(f.name)} entfernen? Ihr seht euch dann gegenseitig nicht mehr.</span><span class="two"><button class="btn" data-a="unf">Entfernen</button><button class="btn s" data-a="del0">Behalten</button></span>` : '<button class="mut" data-a="askunf" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Aus deinen Freunden entfernen</button>'}</p>`;
+    return `<div class="top"><button class="ic" data-a="go" data-v="${S.tab || 'regal'}" aria-label="Zurück">${ico('back')}</button><h1>Freunde</h1></div>
+  ${recView()}
+  ${S.busy.fr && !fs ? '<p class="load">Wird geladen</p>' : S.err.fr ? `<p class="note">${esc(S.err.fr)}</p>` : fs?.length ? fs.map((f) => `<button class="fr" data-a="friend" data-v="${esc(f.id)}">${avatar(f.name)}<span><strong>${esc(f.name)}</strong><span class="mut sm num">${yearLine(f)}</span>${f.now[0] ? `<span class="sm" style="display:block;margin-top:4px">${f.now[0].type === 'book' ? 'Liest' : 'Schaut'} gerade ${esc(f.now[0].title)}</span>` : ''}</span><span class="minis">${[...f.now, ...f.done].slice(0, 3).map(cover).join('')}</span></button>`).join('') : '<p class="empty" style="padding:24px 0">Noch ist niemand dabei. Verschicke einen Einladungslink, dann seht ihr gegenseitig euren Fortschritt.</p>'}
+  <section class="sec"><h2>Freunde einladen</h2><p style="margin:8px 0 16px">Wer den Link öffnet und sich anmeldet, ist mit dir befreundet. Der Link gilt 14 Tage, auch für mehrere Personen. Deine Notizen, Zitate und verborgenen Titel sieht niemand.</p>${S.inv ? `<input id="invl" readonly value="${esc(inviteUrl(S.inv))}" aria-label="Einladungslink"><div class="two" style="margin-top:12px"><button class="btn" data-a="share">Link teilen</button><button class="btn s" data-a="inv">Neuer Link</button></div>` : `<button class="btn w" data-a="inv"${S.busy.inv ? ' disabled' : ''}>Einladungslink erstellen</button>`}</section>
+  <section class="sec"><h2>Einladung einlösen</h2><p style="margin:8px 0 16px">Du hast einen Link bekommen, aber ihr seht euch hier nicht? Füge ihn ein, dann seid ihr verbunden.</p><form id="af"><input id="a-link" autocomplete="off" autocapitalize="off" placeholder="Einladungslink" aria-label="Einladungslink"><button class="btn s w" style="margin-top:12px">Einlösen</button></form></section>`;
+  };
+  /* Hinweis für Safari am iPhone und iPad: So kommt Stapel auf den Home-Bildschirm */
+  const UA = navigator.userAgent,
+    ios = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1),
+    safari = /Version\/\d.*Safari\//.test(UA) && !/CriOS|FxiOS|EdgiOS|OPT\/|OPiOS|GSA\/|DuckDuckGo/.test(UA),
+    android = /Android/.test(UA),
+    canHome = () => (ios || android) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
+  /* Anleitung für beide Systeme. Vorgewählt ist das eigene, umschalten tauscht nur die Schritte aus. */
+  const osNow = () => S.os || (android ? 'and' : 'ios');
+  const homeSteps = () => {
+    const o = osNow();
+    return `<div class="hs">${segs(
+      'os',
+      [
+        ['ios', 'iPhone'],
+        ['and', 'Android'],
+      ],
+      o,
+      'System',
+      'k',
+    )}${
+      o === 'and'
+        ? `${S.bip ? '<button class="btn w" data-a="install">Stapel jetzt installieren</button><p class="mut sm" style="margin:16px 0 0">Oder von Hand:</p>' : ''}${android && !/Chrome\//.test(UA) ? '<p>Öffne diese Seite zuerst in Chrome.</p>' : ''}<ol class="steps"><li>Tippe in Chrome oben rechts auf <b>⋮</b>.</li><li>Tippe ganz unten im Menü auf <b>Installieren</b>. Bei älteren Versionen heißt es <b>Zum Startbildschirm hinzufügen</b>.</li><li>Wähle die obere Möglichkeit, <b>Diese App installieren</b>, nicht „Verknüpfung erstellen“. Danach öffnest du Stapel über das neue Symbol.</li></ol>`
+        : `${ios && !safari ? '<p>Öffne diese Seite zuerst in Safari.</p>' : ''}<ol class="steps"><li>Tippe in Safari auf ${ico('share')} <b>Teilen</b>. Siehst du das Symbol nicht, tippe erst auf <b>•••</b>.</li><li>Wähle <b>Zum Home-Bildschirm</b>. Steht es nicht da, scrolle nach unten oder tippe auf <b>Mehr</b>.</li><li>Tippe auf <b>Hinzufügen</b>, öffne Stapel über das neue Symbol und melde dich dort einmal an.</li></ol>`
+    }</div>`;
+  };
+  /* Chrome auf Android bietet die Installation selbst an, dann reicht ein Knopf */
+  addEventListener('beforeinstallprompt', (e) => {
+    if (!android) return;
+    e.preventDefault();
+    S.bip = e;
+    document.querySelectorAll('.hs').forEach((h) => (h.outerHTML = homeSteps()));
+  });
+  addEventListener('appinstalled', () => {
+    S.bip = null;
+    S.homeOff = true;
+    homeBar();
+  });
+  const homeLogin = () =>
+    !canHome() || (S.auth === 'up' && !pendingInvite)
+      ? ''
+      : `<aside class="home in"><strong>Stapel als App nutzen</strong>${pendingInvite ? '<p>Leg zuerst hier dein Konto an oder melde dich an, damit die Einladung zählt. Danach zeigen wir dir, wie Stapel auf den Home-Bildschirm kommt.</p>' : homeSteps()}</aside>`;
+  function homeBar() {
+    let off = S.homeOff;
+    try {
+      off ||= localStorage.getItem('stapel-home') === 'aus';
+    } catch {}
+    const show = S.ready && !S.view && canHome() && !off && /^(regal|entdecken|neu|statistik)$/.test(route()),
+      e = $('#home');
+    document.body.classList.toggle('hb', show);
+    if (!show) return e?.remove();
+    if (e && e.dataset.o === String(!!S.homeOpen)) return;
+    e?.remove();
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<aside id="home" class="home" data-o="${!!S.homeOpen}"><div class="hh"><img src="icons/icon-180.png" alt=""><span><strong>Stapel als App</strong><span class="sm">Leg dir Stapel auf den Home-Bildschirm.</span></span><button class="ic" data-a="homex" aria-label="Hinweis schließen">${ico('x')}</button></div>${S.homeOpen ? homeSteps() : '<button class="btn w" data-a="homeo">So geht’s</button>'}</aside>`,
+    );
+  }
+  /* Direkt nach dem Anlegen des Kontos: So wird Stapel zur App. Bleibt stehen, bis man weitertippt, auch nach dem Bestätigen der E-Mail. */
+  const isNew = () => {
+    try {
+      return canHome() && localStorage.getItem('stapel-neu') === '1';
+    } catch {}
+    return false;
+  };
+  const startView = () =>
+    `<div class="login start"><img src="icons/icon-180.png" alt="" width="76" height="76"><h2>Mach Stapel zur App</h2><p class="lgt">Dein Konto ist angelegt. Leg dir Stapel jetzt auf den Home-Bildschirm, dann öffnet es sich wie jede andere App.</p>${homeSteps()}<button class="btn s w" data-a="startok">Später, weiter zu Stapel</button></div>`;
+  /* Anmeldung */
+  const loginView = () => {
+    const up = S.auth === 'up';
+    return `<div class="login"><h1>Stapel</h1><p class="lgt">${pendingInvite ? 'Du bist eingeladen. Leg ein Konto an oder melde dich an, dann seid ihr verbunden.' : 'Deine Bücher, Filme und Serien an einem Ort.'}</p>
+  <form id="lf" class="fl" style="gap:14px">${up ? '<div><label class="lab" for="l-name">Dein Name</label><input id="l-name" autocomplete="name" maxlength="40" required></div>' : ''}<div><label class="lab" for="l-mail">E-Mail</label><input id="l-mail" type="email" autocomplete="username" required></div><div><label class="lab" for="l-pw">Passwort</label><input id="l-pw" type="password" minlength="8" autocomplete="${up ? 'new-password' : 'current-password'}" required></div>${S.err.auth ? `<p class="note" style="margin:0">${esc(S.err.auth)}</p>` : ''}<button class="btn w"${S.busy.auth ? ' disabled' : ''}>${S.busy.auth ? 'Einen Moment' : up ? 'Konto anlegen' : 'Anmelden'}</button></form><p style="margin-top:14px;text-align:center"><button data-a="authsw" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">${up ? 'Ich habe schon ein Konto' : 'Neues Konto anlegen'}</button></p>${homeLogin()}</div>`;
+  };
+  V.zitate = () => {
+    const l = list().filter((x) => x.quotes?.length);
+    return `<div class="top"><button class="ic" data-a="go" data-v="mehr" aria-label="Zurück">${ico('back')}</button><h1>Zitate</h1></div>${
+      l.length
+        ? l
+            .map(
+              (x) =>
+                `<section class="sec" style="--a:${tone(x)}"><button data-a="go" data-v="t-${x.id}" style="margin-bottom:12px;min-height:44px"><h2>${esc(x.title)}</h2><span class="mut sm">${esc(x.author)}</span></button>${x.quotes
+                  .map((q, i) => {
+                    const me = x.id + ':' + i;
+                    return `<blockquote><button class="qt" data-a="go" data-v="t-${x.id}">${esc(q.t)}</button><footer><span>${q.p ? 'Seite ' + nf(q.p) : ''}</span><button data-a="qdel" data-v="${me}">${S.qx === me ? 'Wirklich löschen?' : 'Löschen'}</button></footer></blockquote>`;
+                  })
+                  .join('')}</section>`,
+            )
+            .join('')
+        : '<p class="empty">Zitate fügst du auf der Seite eines Titels hinzu. Hier findest du sie alle wieder.</p>'
+    }`;
+  };
+  function editForm(x, id, draft) {
+    const f = { ...x, ...(S.form || {}) },
+      film = x.type !== 'book',
+      ser = x.type === 'series';
+    const inp = (k, l, a = '') =>
+        `<div><label class="lab" for="e-${k}">${l}</label><input id="e-${k}" name="${k}" value="${esc(f[k] || '')}" ${a}></div>`,
+      n = 'type="number" inputmode="numeric" min="0"';
+    return `<div class="top"><button class="ic" data-a="noedit" aria-label="Abbrechen">${ico('x')}</button><h2>${draft && !x.title ? { book: 'Neues Buch', film: 'Neuer Film', series: 'Neue Serie' }[x.type] : 'Bearbeiten'}</h2></div>
+  <form id="ef" class="fl" style="max-width:560px">${inp('title', 'Deutscher Titel', 'required')}${inp('titleEn', 'Englischer Titel')}${inp('author', KD[x.type].by)}
+  <div class="two">${inp('year', 'Jahr', n + ' max="2100"')}<div><label class="lab" for="e-genre">Genre</label><select id="e-genre" name="genre"><option value="">Offen</option>${[...new Set([...G[x.type], f.genre].filter(Boolean))].map((g) => `<option${g === f.genre ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select></div></div>
+  <div class="two">${film ? '' : inp('pages', 'Seiten', n)}${ser ? inp('seasons', 'Staffeln', n) + inp('episodes', 'Folgen insgesamt', n) : ''}${inp('minutes', ser ? 'Minuten pro Folge' : film ? 'Länge in Minuten' : 'Hörzeit in Minuten', n)}</div>
+  <div><label class="lab" for="e-summary">Inhalt</label><textarea id="e-summary" name="summary">${esc(foreign(f) ? '' : f.summary)}</textarea></div>
+  <button class="btn w">${draft ? 'Weiter' : 'Speichern'}</button></form>`;
+  }
+
+  /* Statistik */
+  /* Kein Katalog nennt die Spieldauer zuverlässig. Ohne eigene Angabe wird sie geschätzt: gut 1,8 Minuten Vorlesen je Seite.
+     Goodreads trägt bei Hörbüchern oft die Stunden als Seitenzahl ein, das sind dann sehr kleine Zahlen. */
+  const heard = (x) => x.minutes || (x.pages > 60 ? Math.round(x.pages * 1.8) : (x.pages || 0) * 60);
+  const METR = {
+    pages: ['Seiten', (x) => (x.type === 'book' && x.format !== 'audio' ? x.pages || 0 : 0)],
+    hours: ['Hörstunden', (x) => (x.type === 'book' && x.format === 'audio' ? heard(x) / 60 : 0)],
+    books: ['Bücher', (x) => (x.type === 'book' ? 1 : 0)],
+    films: ['Filme', (x) => (x.type === 'film' ? 1 : 0)],
+    series: ['Serien', (x) => (x.type === 'series' ? 1 : 0)],
+  };
+  /* Pastellfarben nach Rang über alle Jahre, damit ein Genre seine Farbe behält. Der Name steht immer daneben. */
+  const genreTop = (kind) => {
+    const m = {};
+    for (const x of list()) if (x.type === kind && x.status === 'done' && x.genre) m[x.genre] = (m[x.genre] || 0) + 1;
+    return Object.keys(m)
+      .sort((a, b) => m[b] - m[a] || a.localeCompare(b))
+      .slice(0, 8);
+  };
+  const pas = (top, g) => `var(--p${top.indexOf(g) + 1})`;
+  V.statistik = () => {
+    const done = list().filter((x) => x.status === 'done'),
+      Y = new Date().getFullYear(),
+      years = [...new Set([String(Y), ...done.map((x) => x.finished?.slice(0, 4)).filter(Boolean)])].sort().reverse();
+    const all = S.year === 'all',
+      P = all ? done : done.filter((x) => x.finished?.startsWith(S.year)),
+      [lab, fn] = METR[S.metric],
+      sum = (a, f) => a.reduce((s, x) => s + f(x), 0),
+      /* bei Filmen und Serien ist nur das Jahr bekannt, also Balken je Jahr statt je Monat */
+      screen = S.metric === 'films' || S.metric === 'series',
+      byY = all || screen;
+    let keys, names, key;
+    if (byY) {
+      const ys = years.slice(0, 12).reverse();
+      keys = ys;
+      names = ys.map((y) => "'" + y.slice(2));
+      key = (x) => x.finished?.slice(0, 4);
+    } else {
+      keys = MON.map((_, i) => pad(i + 1));
+      names = MON.map((m) => m[0]);
+      key = (x) => x.finished.slice(5, 7);
+    }
+    const vals = keys.map((k) =>
+        sum(
+          (byY ? done : P).filter((x) => key(x) === k),
+          fn,
+        ),
+      ),
+      mx = Math.max(...vals, 1),
+      tot = sum(P, fn),
+      b = byY && !all ? null : S.bar != null && S.bar < keys.length ? S.bar : null,
+      on = byY && !all ? keys.indexOf(S.year) : b;
+    let sub = '';
+    if (b != null) sub = all ? keys[b] : MON[b] + ' ' + S.year;
+    else if (screen && !all) sub = 'im Jahr ' + S.year;
+    else if (!all) {
+      const py = String(S.year - 1),
+        cut = +S.year === Y ? today().slice(5) : '12-31',
+        pv = sum(
+          done.filter((x) => x.finished?.startsWith(py) && x.finished.slice(5) <= cut),
+          fn,
+        ),
+        df = tot - pv;
+      sub = pv
+        ? `${df >= 0 ? '+' : '−'}${nf(Math.abs(df), S.metric === 'hours' ? 1 : 0)} gegenüber ${py}${+S.year === Y ? ' zur gleichen Zeit' : ''}`
+        : 'im Jahr ' + S.year;
+    } else sub = 'insgesamt';
+    const bk = P.filter((x) => x.type === 'book'),
+      fm = P.filter((x) => x.type === 'film'),
+      sr = P.filter((x) => x.type === 'series'),
+      au = bk.filter((x) => x.format === 'audio'),
+      rd = bk.filter((x) => x.format !== 'audio'),
+      avg = (a) => {
+        a = a.filter((x) => x.rating);
+        return a.length ? sum(a, (x) => x.rating) / a.length : 0;
+      };
+    const days =
+        +S.year === Y
+          ? Math.max(1, Math.floor((Date.now() - new Date(Y, 0, 1)) / 864e5) + 1)
+          : new Date(S.year, 1, 29).getMonth() === 1
+            ? 366
+            : 365,
+      pages = sum(rd, (x) => x.pages || 0),
+      mins = sum(au, heard),
+      long = [...rd].sort((a, c) => (c.pages || 0) - (a.pages || 0))[0],
+      best = [...P]
+        .filter((x) => x.rating)
+        .sort((a, c) => c.rating - a.rating || (c.finished || '').localeCompare(a.finished || ''))[0];
+    const qn = list().filter((x) => x.status === 'quit' && (all || x.quit?.startsWith(S.year))).length,
+      de = P.filter((x) => x.lang === 'de').length,
+      en = P.filter((x) => x.lang === 'en').length,
+      gy = S.year,
+      has2 = !all && KS.some((k) => goal(gy, k));
+    const kv = (l, v) => `<div class="kv"><span class="mut">${l}</span><b class="num">${v}</b></div>`,
+      kl = (l, x, v) =>
+        `<button class="kv" data-a="go" data-v="t-${x.id}"><span class="mut">${l}</span><b>${esc(x.title)}${v ? `<span class="mut num" style="font-weight:400">, ${v}</span>` : ''}</b></button>`;
+    const gp = { book: bk, film: fm, series: sr }[S.gk],
+      grp = (f) => {
+        const m = {};
+        for (const x of gp) {
+          const g = f(x);
+          if (g) (m[g] ??= []).push(x);
+        }
+        return Object.entries(m)
+          .map(([g, a]) => ({ g, n: a.length, r: avg(a), rn: a.filter((x) => x.rating).length }))
+          .sort((a, c) => c.n - a.n || c.r - a.r);
+      };
+    const gs = grp((x) => x.genre),
+      as = grp((x) => x.author).slice(0, 5),
+      gb = [...gs].filter((g) => g.rn > 1).sort((a, c) => c.r - a.r)[0],
+      gm = gs[0]?.n || 1;
+    /* Balken in halben Schritten, mit Viertelsternen doppelt so fein */
+    const st = gp.some((x) => (x.rating * 2) % 1) ? 4 : 2,
+      rs = Array.from({ length: 5 * st }, (_, i) => gp.filter((x) => Math.round(x.rating * st) === i + 1).length),
+      rm = Math.max(...rs, 1),
+      no = done.filter((x) => !x.finished).length,
+      np = rd.filter((x) => !x.pages).length,
+      nm = au.filter((x) => !heard(x)).length,
+      ne = au.filter((x) => !x.minutes && heard(x)).length,
+      ng = gp.filter((x) => !x.genre).length;
+    const hint = [
+      !all && no && `${no} Titel ohne Datum zählen nur unter Gesamt.`,
+      np && `${np === 1 ? 'Bei 1 Buch fehlt' : `Bei ${np} Büchern fehlt`} die Seitenzahl.`,
+      nm && `${nm === 1 ? 'Bei 1 Hörbuch fehlt' : `Bei ${nm} Hörbüchern fehlt`} die Hörzeit.`,
+      ne && `Bei ${ne === 1 ? '1 Hörbuch' : ne + ' Hörbüchern'} ist die Hörzeit aus der Seitenzahl geschätzt.`,
+      S.metric === 'hours' &&
+        !au.length &&
+        'Als Hörbuch zählt ein Titel, wenn auf seiner Seite bei Format „Hörbuch“ gewählt ist.',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const one = { books: 'Buch', films: 'Film', series: 'Serie' }[S.metric],
+      hv = b != null ? vals[b] : tot,
+      hl = (hv === 1 && one) || lab;
+    const gl = genreTop(S.gk);
+    return `<div class="top" style="margin-bottom:18px"><h1>Statistik</h1></div>
+  <div class="chips" style="margin-bottom:26px">${[...years, 'all'].map((y) => `<button class="chip num" data-a="year" data-v="${y}" aria-pressed="${S.year === y}">${y === 'all' ? 'Gesamt' : y}</button>`).join('')}</div>
+  <div aria-live="polite"><p style="font-size:18px;font-weight:600">${hl}</p><p class="fig num" data-n="${hv}" data-k="${S.metric === 'hours' ? 1 : 0}">${nf(hv, S.metric === 'hours' ? 1 : 0)}</p><p class="mut" style="margin-top:8px">${sub}</p></div>
+  <div class="bars${on != null && on >= 0 ? ' on' : ''}">${vals
+    .map(
+      (v, i) =>
+        `<button data-a="bar" data-v="${i}" aria-pressed="${on === i}" aria-label="${byY ? keys[i] : MON[i]}: ${nf(v, 2)} ${lab}"><span class="trk"><span class="stk${v ? '' : ' nil'}" style="height:${(v / mx) * 100}%"></span></span>${names[i]}</button>`,
+    )
+    .join('')}</div>
+  <div class="seg" style="margin-top:20px;font-size:14px" role="group" aria-label="Messgröße">${Object.entries(METR)
+    .map(
+      ([k, [l]]) =>
+        `<button data-a="metric" data-v="${k}" aria-pressed="${S.metric === k}">${k === 'hours' ? 'Gehört' : l}</button>`,
+    )
+    .join('')}</div>
+  ${hint ? `<p class="mut sm" style="margin-top:12px">${hint}</p>` : ''}${S.demo ? '<p class="mut sm" style="margin-top:12px">Berechnet aus Beispieldaten.</p>' : ''}
+  ${!all && P.length ? `<button class="wrap" data-a="recap"><span>Dein Jahr ${gy} im Rückblick</span>${ico('next')}</button>` : ''}
+  ${
+    all
+      ? ''
+      : S.ge
+        ? `<section class="sec"><h2>Jahresziel ${gy}</h2><form id="gf" class="fl" style="gap:14px"><div class="two" style="grid-template-columns:repeat(3,minmax(0,1fr))">${KS.map((k) => `<div><label class="lab" for="g-${k}">${KD[k].many}</label><input id="g-${k}" type="number" inputmode="numeric" min="0" max="999" value="${goal(gy, k) || ''}"></div>`).join('')}</div><button class="btn w">Ziel sichern</button></form></section>`
+        : has2
+          ? `<section class="sec"><h2>Jahresziel ${gy}</h2>${KS.filter((k) => goal(gy, k))
+              .map((k) => `<div class="goal num">${goalBar(gy, k)}</div>`)
+              .join('')}<button class="btn s" data-a="ge">Ziel ändern</button></section>`
+          : +gy === Y
+            ? `<section class="sec"><h2>Jahresziel ${gy}</h2><p class="mut" style="margin:-6px 0 14px">Wie viele Bücher, Filme und Serien nimmst du dir vor?</p><button class="btn s" data-a="ge">Ziel setzen</button></section>`
+            : ''
+  }
+  <div class="cols"><section class="sec"><h2>Auf einen Blick</h2><div class="tiles num">${[
+    [bk, 'book'],
+    [fm, 'film'],
+    [sr, 'series'],
+  ]
+    .map(([a, k]) => `<p class="k-${k}"><b>${nf(a.length)}</b>${kn(k, a.length)}</p>`)
+    .join(
+      '',
+    )}</div>${qn ? kv('Abgebrochen', nf(qn)) : ''}${de + en ? kv('Auf Deutsch', nf(de)) + kv('Auf Englisch', nf(en)) : ''}${!all && pages ? kv('Seiten pro Tag', nf(pages / days, 1)) : ''}${rd.length && pages ? kv('Seiten pro Buch', nf(pages / Math.max(1, rd.length - np))) : ''}${mins ? kv('Hörzeit', hm(mins)) : ''}${long?.pages ? kl('Dickstes Buch', long, nf(long.pages) + ' Seiten') : ''}${best ? kl('Bestnote', best, nf(best.rating, 2)) : ''}</section>
+  <section class="sec"><h2>Gelesen oder gehört</h2>${bk.length ? `<div class="split" role="img" aria-label="${rd.length} gelesen, ${au.length} gehört">${rd.length ? `<i style="flex:${rd.length}"></i>` : ''}${au.length ? `<i class="au" style="flex:${au.length}"></i>` : ''}</div><p style="display:flex;justify-content:space-between;margin-top:10px" class="num"><span><b>${rd.length}</b> gelesen</span><span><b>${au.length}</b> gehört</span></p>` : '<p class="mut">Noch keine Bücher in diesem Zeitraum.</p>'}</section></div>
+  <section class="sec"><div class="seg" role="group" aria-label="Auswertung für" style="max-width:360px;margin-bottom:24px">${KS.map(
+    (k) => [k, KD[k].many],
+  )
+    .map(([k, l]) => `<button data-a="gk" data-v="${k}" aria-pressed="${S.gk === k}">${l}</button>`)
+    .join('')}</div>
+  <div class="cols"><div><h2>${gs.length ? `Am liebsten ${esc(gs[0].g)}` : 'Genres'}</h2><p class="mut" style="margin:4px 0 18px">${gs.length ? (gb && gb.g !== gs[0].g ? `Am besten bewertest du ${esc(gb.g)} (im Schnitt ${nf(gb.r, 1)})` : gb ? `Auch am besten bewertet, im Schnitt ${nf(gb.r, 1)}` : 'Mit mehr Bewertungen wird das genauer.') : 'Noch keine Genres in diesem Zeitraum.'}</p>
+  ${gs
+    .slice(0, 8)
+    .map(
+      (g) =>
+        `<div class="g"><span>${esc(g.g)}</span><span class="num"><b>${g.n}</b>${g.r ? ` <span class="mut sm">Ø ${nf(g.r, 1)}</span>` : ''}</span><span class="t"><i style="width:${(g.n / gm) * 100}%;background:${pas(gl, g.g)}"></i></span></div>`,
+    )
+    .join('')}</div>
+  <div><h2>Deine Bewertungen</h2><p class="mut" style="margin:4px 0 18px">${avg(gp) ? `Im Schnitt ${nf(avg(gp), 1)} Sterne` : 'Noch nichts bewertet.'}</p><div class="hist num${st > 2 ? ' q' : ''}">${rs.map((n, i) => `<span aria-label="${nf((i + 1) / st, 2)} Sterne: ${n}">${n || ''}<i style="height:${(n / rm) * 55}%${n ? `;background:${KD[S.gk].c}` : ''}"></i><small>${(i + 1) % st ? (st === 2 ? '½' : '\u00a0') : (i + 1) / st}</small></span>`).join('')}</div>
+  ${as.length ? `<h2 style="margin:34px 0 6px">${{ book: 'Meistgelesen', film: 'Regie', series: 'Von wem' }[S.gk]}</h2>${as.map((a) => kv(esc(a.g), `${a.n} ${a.n === 1 ? KD[S.gk].one : KD[S.gk].many}`)).join('')}` : ''}</div></div></section>`;
+  };
+
+  const recap = (open) => {
+    const y = S.ry || String(GY()),
+      P = list()
+        .filter((x) => x.status === 'done' && x.finished?.startsWith(y) && !(open && x.hidden))
+        .sort((a, b) => (b.rating || 0) - (a.rating || 0)),
+      bk = P.filter((x) => x.type === 'book'),
+      fm = P.filter((x) => x.type === 'film'),
+      sr = P.filter((x) => x.type === 'series'),
+      sum = (a, f) => a.reduce((s, x) => s + (f(x) || 0), 0);
+    const top = (a, f) =>
+      Object.entries(
+        a.reduce((m, x) => {
+          const g = f(x);
+          if (g) m[g] = (m[g] || 0) + 1;
+          return m;
+        }, {}),
+      ).sort((a, b) => b[1] - a[1])[0];
+    const mo = top(bk, (x) => +x.finished.slice(5, 7));
+    return {
+      y,
+      P,
+      bk,
+      fm,
+      sr,
+      bs: sr.find((x) => x.rating),
+      pages: sum(
+        bk.filter((x) => x.format !== 'audio'),
+        (x) => x.pages,
+      ),
+      hear: sum(
+        bk.filter((x) => x.format === 'audio'),
+        heard,
+      ),
+      watch: sum(fm, (x) => x.minutes) + sum(sr, (x) => epi(x) * (x.minutes || 0)),
+      mo,
+      ge: top(P, (x) => x.genre),
+      au: top(bk, (x) => x.author),
+      bb: bk.find((x) => x.rating),
+      bf: fm.find((x) => x.rating),
+      q: P.flatMap((x) => (x.quotes || []).map((q) => ({ ...q, x }))).find((q) => q.t.length < 240),
+    };
+  };
+  V.rueckblick = () => {
+    const R = recap(),
+      { y, P, bk, fm, sr } = R,
+      pal = ['#a9d3ff', '#ffc9a8', '#aee6bd', '#ffc4d2', '#ffe9a3', '#d8c8ff', '#a5e5df'],
+      o = [];
+    let i = 0;
+    const add = (c, h) => o.push(`<section style="--b:${c};--f:${fgOf(c)}">${h}</section>`),
+      nxt = () => pal[i++ % pal.length],
+      mos = (a) => `<div class="mos">${a.slice(0, 9).map(cover).join('')}</div>`;
+    if (!P.length)
+      add(
+        '#111111',
+        `<h2>${esc(y)}</h2><p class="hu">Noch leer</p><p>Trage ein, wann du etwas beendet hast, dann entsteht hier dein Rückblick.</p>`,
+      );
+    else {
+      add(
+        '#111111',
+        `<h2>Dein Jahr</h2><p class="hu num">${esc(y)}</p><p>${[
+          [bk, 'book'],
+          [fm, 'film'],
+          [sr, 'series'],
+        ]
+          .filter((e) => e[0].length)
+          .map(([a, k]) => a.length + ' ' + kn(k, a.length))
+          .join(', ')}</p>${mos(P)}`,
+      );
+      if (R.pages)
+        add(
+          nxt(),
+          `<h2>So viele Seiten hast du gelesen</h2><p class="hu num">${nf(R.pages)}</p><p>${R.hear ? `Dazu kommen ${hm(R.hear)} Hörbuch.` : `Verteilt auf ${bk.length} ${kn('book', bk.length)}.`}</p>`,
+        );
+      else if (R.hear) add(nxt(), `<h2>So lange hast du Hörbücher gehört</h2><p class="hu num">${hm(R.hear)}</p>`);
+      if (bk.length > 2 && cm(bk))
+        add(
+          '#f6f3ee',
+          `<h2>Dein Bücherstapel</h2><p class="hu num">${cm(bk)} cm</p><p>So hoch wäre er ungefähr.</p>${pile(bk.slice(0, 11), 320)}`,
+        );
+      if (R.mo) {
+        const m = bk.filter((x) => +x.finished.slice(5, 7) === +R.mo[0]);
+        add(
+          nxt(),
+          `<h2>Dein stärkster Lesemonat</h2><p class="hu">${MON[R.mo[0] - 1]}</p><p>${m.length} ${kn('book', m.length)} in einem Monat</p>${mos(m.slice(0, 3))}`,
+        );
+      }
+      if (R.ge)
+        add(nxt(), `<h2>Dein Genre</h2><p class="hu" lang="de">${esc(R.ge[0])}</p><p>${R.ge[1]} von ${P.length} Titeln</p>`);
+      if (R.au?.[1] > 1)
+        add(
+          nxt(),
+          `<h2>Am meisten gelesen von</h2><p class="hu">${esc(R.au[0])}</p>${mos(bk.filter((x) => x.author === R.au[0]))}`,
+        );
+      for (const [x, l] of [
+        [R.bb, 'Dein Buch des Jahres'],
+        [R.bf, 'Dein Film des Jahres'],
+        [R.bs, 'Deine Serie des Jahres'],
+      ])
+        if (x)
+          add(
+            nxt(),
+            `<h2>${l}</h2><p class="hu" lang="de" style="font-size:clamp(36px,11vw,64px)">${esc(x.title)}</p><p>${esc(x.author)}, ${nf(x.rating, 2)} Sterne</p><div class="mos" style="grid-template-columns:minmax(0,190px)">${cover(x)}</div>`,
+          );
+      if (R.watch)
+        add(
+          nxt(),
+          `<h2>So lange hast du geschaut</h2><p class="hu num">${nf(R.watch / 60)} Stunden</p><p>${[
+            [fm, 'film'],
+            [sr, 'series'],
+          ]
+            .filter((e) => e[0].length)
+            .map(([a, k]) => a.length + ' ' + kn(k, a.length))
+            .join(' und ')}</p>`,
+        );
+      if (R.q)
+        add(
+          nxt(),
+          `<h2>Aus deinen Zitaten</h2><p style="font-size:clamp(25px,7vw,38px);line-height:1.2;font-weight:600;margin-block:16px;letter-spacing:-.02em">${esc(R.q.t)}</p><p>${esc(R.q.x.title)}</p>`,
+        );
+      add(
+        '#111111',
+        `<h2>Dein ${esc(y)} auf einen Blick</h2><dl class="num">${facts(R)
+          .map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`)
+          .join(
+            '',
+          )}</dl>${1 ? '<button class="btn" data-a="card" style="background:#fff;color:#000">Als Bild teilen</button>' : ''}`,
+      );
+    }
+    return `<div class="story" tabindex="-1">${o.join('')}</div><div class="sbar">${o.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}<button class="ic" data-a="go" data-v="${S.tab || 'statistik'}" aria-label="Schließen">${ico('x')}</button></div><div class="snav"><button class="ic" data-a="slide" data-v="-1" aria-label="Zurück">${ico('back')}</button><button class="ic" data-a="slide" data-v="1" aria-label="Weiter">${ico('next')}</button></div>`;
+  };
+  const facts = (R) =>
+    [
+      ['Bücher', nf(R.bk.length)],
+      ['Seiten', nf(R.pages)],
+      R.hear && ['Hörzeit', hm(R.hear)],
+      ['Filme', nf(R.fm.length)],
+      R.sr.length && ['Serien', nf(R.sr.length)],
+      R.ge && ['Genre', R.ge[0]],
+      R.bb && ['Bestes Buch', R.bb.title],
+      R.bf && ['Bester Film', R.bf.title],
+      R.bs && ['Beste Serie', R.bs.title],
+      goal(R.y, 'book') && ['Ziel', `${R.bk.length} von ${goal(R.y, 'book')} Büchern`],
+    ].filter(Boolean);
+  const marks = () => {
+    const e = $('.story');
+    if (!e) return;
+    const n = Math.round(e.scrollLeft / e.clientWidth);
+    document.querySelectorAll('.sbar i').forEach((m, i) => m.classList.toggle('on', i <= n));
+    const c = e.children[n] && getComputedStyle(e.children[n]).color;
+    for (const q of ['.sbar', '.snav']) if (c) $(q).style.color = c;
+  };
+  /* Menü: eine Zeile je Bereich, der Inhalt liegt auf einer eigenen Seite */
+  /* Hell oder dunkel: gilt nur für dieses Gerät. Ohne eigene Wahl entscheidet das Handy. */
+  const themes = [
+      ['', 'Automatisch'],
+      ['light', 'Hell'],
+      ['dark', 'Dunkel'],
+    ],
+    theme = () => document.documentElement.dataset.theme || '';
+  function setTheme(v) {
+    if (v) document.documentElement.dataset.theme = v;
+    else delete document.documentElement.dataset.theme;
+    document.querySelectorAll('meta[name=theme-color]').forEach((m) => {
+      m.content = (v || (/dark/.test(m.media) ? 'dark' : 'light')) === 'dark' ? '#000000' : '#ffffff';
+    });
+  }
+  try {
+    const v = localStorage.getItem('stapel-farbe');
+    if (/^(light|dark)$/.test(v)) setTheme(v);
+  } catch {}
+  const mpage = (t, h) =>
+    `<div class="top"><button class="ic" data-a="go" data-v="mehr" aria-label="Zurück">${ico('back')}</button><h1>${t}</h1></div><div style="max-width:600px">${h}</div>`;
+  V.mehr = () => {
+    const my = mine(),
+      q = list().reduce((s, x) => s + (x.quotes?.length || 0), 0),
+      row = (v, t, b = '', a = 'go') =>
+        `<button class="kv mn" data-a="${a}" data-v="${v}"><span>${t}</span><b class="num">${b}</b>${ico('next')}</button>`;
+    return `<div class="top"><button class="ic" data-a="go" data-v="${S.tab || 'regal'}" aria-label="Zurück">${ico('back')}</button><h1>Mehr</h1></div><div style="max-width:600px">
+  <div class="mg">${row('', 'Jahresrückblick', GY(), 'recap')}${row('zitate', 'Zitate', q || '')}</div>
+  <div class="mg">${row('m-dienste', 'Meine Streamingdienste', my.length ? (my.length < 3 ? my.map((k) => DN[k]).join(', ') : my.length + ' gewählt') : 'Auswählen')}${miss().length && !S.demo ? row('m-cover', 'Cover und Angaben ergänzen', S.busy.gen ? 'Läuft' : miss().length + ' Titel') : ''}</div>
+  <div class="mg">${row('m-goodreads', 'Goodreads importieren')}${row('m-letterboxd', 'Letterboxd importieren')}${row('m-historie', 'Historie exportieren')}${row('m-sichern', 'Daten sichern')}${canHome() ? row('m-home', 'Auf den Home-Bildschirm') : ''}</div>
+  <div class="mg">${row('m-farbe', 'Erscheinungsbild', themes.find((t) => t[0] === theme())[1])}${row('m-konto', Store.cloud ? 'Dein Konto' : 'Nur auf diesem Gerät', esc(S.name || ''))}${row('m-quellen', 'Quellen')}</div>
+  <p class="mut sm">Version ${VERSION}. Neue Versionen lädt die App von selbst.</p></div>`;
+  };
+  V['m-dienste'] = () => mpage('Meine Streamingdienste', diensteView());
+  V['m-farbe'] = () =>
+    mpage(
+      'Erscheinungsbild',
+      `${segs('farbe', themes, theme(), 'Erscheinungsbild')}<p class="mut sm" style="margin:16px 0 0">„Automatisch“ richtet sich nach deinem Handy. Die Auswahl gilt nur für dieses Gerät.</p>`,
+    );
+  V['m-historie'] = () => {
+    const pdf = S.hf === 'pdf',
+      P = pdf ? hist() : histAll(),
+      ys = [
+        ...new Set(
+          list()
+            .filter((x) => x.status === 'done' && (!S.hk || x.type === S.hk))
+            .map((x) => x.finished?.slice(0, 4))
+            .filter(Boolean),
+        ),
+      ]
+        .sort()
+        .reverse();
+    return mpage(
+      'Historie exportieren',
+      `<p style="margin:0 0 18px">Deine Bücher, Filme und Serien als Datei, so wie bei Goodreads.</p>${segs(
+        'hk',
+        [['', 'Alles'], ...KS.map((k) => [k, KD[k].many])],
+        S.hk || '',
+        'Kategorie',
+      )}<div class="chips" style="margin-top:18px;margin-bottom:18px">${['', ...ys].map((y) => `<button class="chip num" data-a="hy" data-v="${y}" aria-pressed="${(S.hy || '') === y}">${y || 'Gesamt'}</button>`).join('')}</div>${segs(
+        'hf',
+        [
+          ['csv', 'Tabelle'],
+          ['pdf', 'PDF'],
+        ],
+        pdf ? 'pdf' : 'csv',
+        'Format',
+      )}<p class="mut sm" style="margin:12px 0 22px">${
+        pdf
+          ? 'Zum Lesen, Drucken und Verschicken: alles Beendete nach Jahren sortiert, ohne deine Notizen.'
+          : `CSV-Datei mit Bewertungen, Daten und deinen Notizen${S.hy ? '' : ', auch vom Merkzettel'}. Du kannst sie unter „Goodreads importieren“ wieder einlesen. Bücher nimmt auch Goodreads an, wähle dafür oben „Bücher“.`
+      }</p>${
+        S.demo
+          ? '<p class="note">Zurzeit siehst du Beispiele. Sobald du eigene Titel hast, kannst du sie hier exportieren.</p>'
+          : P.length
+            ? `<p style="margin:0 0 14px"><strong class="num">${histSum(P)}</strong></p><button class="btn w" data-a="hexp">Exportieren</button>`
+            : '<p class="empty" style="padding:16px 0">In dieser Auswahl gibt es noch nichts.</p>'
+      }`,
+    );
+  };
+  V['m-home'] = () => mpage('Auf den Home-Bildschirm', homeSteps());
+  V['m-cover'] = () =>
+    mpage(
+      'Cover und Angaben ergänzen',
+      miss().length
+        ? `<p style="margin:0 0 18px">Bei ${miss().length === 1 ? 'einem Titel' : miss().length + ' Titeln'} fehlen Cover, Genre oder Seitenzahl. Die App sucht sie nacheinander heraus.</p><button class="btn w" data-a="fill"${S.busy.gen ? ' disabled' : ''}>${S.busy.gen || 'Jetzt ergänzen'}</button>`
+        : '<p>Alles vollständig. Bei keinem Titel fehlen Angaben.</p>',
+    );
+  const impBox = (pick) => {
+    const I = S.imp;
+    return I?.run
+      ? `<p class="load">${esc(I.run)}</p>`
+      : I
+        ? `<p class="note">${esc(I.text)}</p>${I.rows.length ? `<div class="two"><button class="btn" data-a="imp">Übernehmen</button><button class="btn s" data-a="impx">Abbrechen</button></div>` : `<button class="btn s" data-a="impx">Noch einmal versuchen</button>`}`
+        : pick;
+  };
+  V['m-letterboxd'] = () =>
+    mpage(
+      'Letterboxd importieren',
+      `<p style="margin:0 0 4px">Letterboxd gibt dir alles in einer ZIP-Datei. Die Letterboxd-App kann das nicht, du brauchst die Webseite.</p><ol class="steps"><li>Öffne <a href="https://letterboxd.com/settings/data/" target="_blank" rel="noopener">die Dateneinstellungen von Letterboxd</a> und melde dich an.${ios && !canHome() ? ' Tippe dort auf das <b>Safari-Symbol</b> (Kompass), damit die Seite richtig in Safari aufgeht.' : ''}</li><li>Tippe auf <b>Export your data</b> und bestätige.</li><li>Lade die ZIP-Datei. ${ios ? 'Sie landet in der App „Dateien“ unter „Downloads“.' : 'Sie landet in deinen Downloads.'}</li><li>Wähle sie hier aus. Entpacken musst du sie nicht.</li></ol>
+  ${impBox(`<label class="btn" style="cursor:pointer">Datei auswählen<input id="lbx" type="file" multiple${ios ? '' : ' accept=".zip,.csv,application/zip,text/csv"'} style="position:absolute;width:1px;height:1px;opacity:0"></label>`)}
+  <p class="mut sm" style="margin:18px 0 0">Gesehene Filme, Sterne, Tagebuch, Rezensionen und Watchlist kommen mit. Cover und deutsche Titel sucht die App danach heraus.</p>`,
+    );
+  V['m-goodreads'] = () => {
+    const I = S.imp,
+      pc = S.gw ? S.gw === 'pc' : !(ios || /Android/.test(UA));
+    return mpage(
+      'Goodreads importieren',
+      `<p style="margin:0 0 16px">Goodreads gibt dir deine Bücher als CSV-Datei. Die Goodreads-App kann das nicht, du brauchst die Webseite.</p>${segs(
+        'gw',
+        [
+          ['tel', 'Am Handy'],
+          ['pc', 'Am Computer'],
+        ],
+        pc ? 'pc' : 'tel',
+        'Weg',
+        'k',
+      )}${
+        pc
+          ? `<ol class="steps"><li>Öffne <a href="https://www.goodreads.com/review/import" target="_blank" rel="noopener">Import and export bei Goodreads</a> und melde dich an. Du findest die Seite auch über „My Books“, links unter „Tools“.</li><li>Klicke auf <b>Export Library</b>. Bei vielen Büchern dauert es ein paar Minuten.</li><li>Darunter erscheint ein Link mit Datum. Klicke darauf, dann lädt die CSV-Datei herunter.</li><li>Öffne Stapel am selben Computer und wähle die Datei hier aus. Die Bücher sind danach auch auf deinem Handy.</li></ol>`
+          : `<ol class="steps"><li>Öffne <a href="https://www.goodreads.com/review/import" target="_blank" rel="noopener">Import and export bei Goodreads</a> und melde dich an.${ios && !canHome() ? ' Tippe dort auf das <b>Safari-Symbol</b> (Kompass), damit die Seite richtig in Safari aufgeht.' : ''}</li><li>Tippe auf <b>Export Library</b>. Fehlt der Knopf, wähle im Seitenmenü der Adresszeile <b>Desktop-Website anfordern</b>.</li><li>${
+              android
+                ? 'Warte auf den Link <b>Your export from …</b> und tippe darauf. Die Datei landet in deinen Downloads.'
+                : 'Warte auf den Link <b>Your export from …</b> Tippe ihn nicht an, sondern <b>halte ihn gedrückt</b> und wähle <b>Verknüpfte Datei laden</b>. Die Datei landet in der App „Dateien“ unter „Downloads“.'
+            }</li><li>Komm zurück und wähle sie hier aus.</li></ol>`
+      }
+  ${impBox(`<label class="btn" style="cursor:pointer">Datei auswählen<input id="csv" type="file"${ios ? '' : ' accept=".csv,.json,text/csv,application/json"'} style="position:absolute;width:1px;height:1px;opacity:0"></label>`)}
+  ${I || pc ? '' : `<section class="sec"><h2>Datei lässt sich nicht sichern?</h2>${S.ptx ? `<p style="margin:8px 0 12px">Füge hier den ganzen Text der Datei ein.</p><textarea id="pcsv" rows="5" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Book Id,Title,Author …"></textarea><button class="btn w" data-a="pread" style="margin-top:12px">Einlesen</button>` : `<p style="margin:8px 0 14px">Öffne den Link, halte den Finger auf den Text, tippe auf <b>Alles auswählen</b> und <b>Kopieren</b>. Komm dann hierher zurück.</p><button class="btn s w" data-a="paste">Kopierten Text einfügen</button>`}</section>`}
+  <p class="mut sm" style="margin:18px 0 0">Bewertungen, Lesedaten und deine Rezensionen kommen mit. Eine Sicherung (JSON) oder Historie (CSV) aus Stapel kannst du hier auch einlesen.</p>`,
+    );
+  };
+  V['m-sichern'] = () => {
+    const n = Object.keys(S.items).length;
+    return mpage(
+      'Daten sichern',
+      `<p style="margin:8px 0 16px">${n ? `${nf(n)} Titel. ` : ''}Die JSON-Datei kannst du unter „Goodreads importieren“ wieder einlesen. Die CSV-Datei öffnet Excel.</p>${n ? `<div class="two"><button class="btn s" data-a="exp" data-v="json">JSON sichern</button><button class="btn s" data-a="exp" data-v="csv">CSV sichern</button></div>` : `<p class="mut sm">${n ? 'Hier gerade nicht verfügbar.' : 'Es gibt noch nichts zu sichern.'}</p>`}`,
+    );
+  };
+  V['m-konto'] = () =>
+    mpage(
+      Store.cloud ? 'Dein Konto' : 'Nur auf diesem Gerät',
+      Store.cloud
+        ? `<p class="mut" style="margin:4px 0 14px">${esc(Store.user?.email)}</p><form id="nf"><label class="lab" for="myname">So sehen dich Freunde</label><div style="display:flex;gap:10px"><input id="myname" maxlength="40" value="${esc(S.name)}"><button class="btn s">Sichern</button></div></form><p style="margin-top:14px"><button class="btn s w" data-a="out">Abmelden</button></p>${S.del === 'konto' ? `<div class="note" style="margin-top:16px"><p style="margin-bottom:12px">Dein Konto und alle Titel, Bewertungen, Notizen und Zitate werden endgültig gelöscht. Sichere sie vorher, wenn du sie behalten willst.</p><span class="two"><button class="btn" data-a="delacc" style="text-decoration:none">Endgültig löschen</button><button class="btn s" data-a="del0" style="text-decoration:none">Behalten</button></span></div>` : '<p style="margin-top:8px"><button class="mut" data-a="askacc" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Konto löschen</button></p>'}`
+        : `<p style="margin-top:8px">Deine Daten liegen zurzeit nur in diesem Browser. Sobald in der Datei config.js deine Supabase-Zugänge stehen, kannst du dich anmelden, Geräte abgleichen und Freunde einladen.</p>`,
+    );
+  V['m-quellen'] = () =>
+    mpage(
+      'Quellen',
+      `<p class="src" style="margin-top:8px">Bücher: Deutsche Nationalbibliothek, Apple Books, <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>, Wikipedia (CC BY-SA) und Wikidata. ${tmdbNote} Streaminganbieter von JustWatch.</p><p class="mut sm" style="margin-top:14px">Version ${VERSION}</p>`,
+    );
+
+  /* Nachricht vom Speicher: nicht neu zeichnen, solange getippt oder gedrückt wird */
+  let down = 0,
+    late = false,
+    fx = 0;
+  const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let quiet = 0;
+  function soft() {
+    const wait = quiet - performance.now();
+    if (wait > 0) {
+      clearTimeout(soft.t);
+      soft.t = setTimeout(soft, wait + 20);
+      return;
+    }
+    const ae = document.activeElement;
+    if (down || (cur === route() && ae && app.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && ae.type !== 'range')) {
+      late = true;
+      return;
+    }
+    render();
+  }
+  addEventListener(
+    'pointerdown',
+    () => {
+      clearTimeout(down);
+      down = 1;
+    },
+    true,
+  );
+  for (const t of ['pointerup', 'pointercancel'])
+    addEventListener(
+      t,
+      () => {
+        clearTimeout(down);
+        down = setTimeout(() => {
+          down = 0;
+          if (late) soft();
+        }, 300);
+      },
+      true,
+    );
+  function flush() {
+    const n = $('#note'),
+      id = cur?.slice(2);
+    clearTimeout(nt);
+    if (n?.dataset.d && lib()[id]) {
+      delete n.dataset.d;
+      save(id, strip({ ...lib()[id], note: n.value }));
+    }
+  }
+  let nt;
+  function count() {
+    const e = $('.fig');
+    if (!e || calm() || document.hidden) return;
+    const v = +e.dataset.n,
+      k = +e.dataset.k,
+      t0 = performance.now();
+    if (!(v > 0)) return;
+    const p = e.parentNode;
+    p.setAttribute('aria-busy', 'true');
+    const st = (t) => {
+      const q = Math.min(1, (t - t0) / 700);
+      e.textContent = nf(v * (1 - (1 - q) ** 3), q < 1 && !k ? 0 : k);
+      if (q < 1 && e.isConnected) requestAnimationFrame(st);
+      else p.removeAttribute('aria-busy');
+    };
+    requestAnimationFrame(st);
+  }
+  function burst() {
+    const e = $('#rate');
+    if (!e || calm()) return;
+    const b = e.getBoundingClientRect(),
+      N = 64;
+    for (let i = 0; i < N; i++) {
+      const d = document.createElement('i'),
+        a = -Math.PI / 2 + (Math.random() - 0.5) * 2.7,
+        l = 80 + Math.random() * 220,
+        x = Math.cos(a) * l,
+        y = Math.sin(a) * l,
+        t = Math.random() * 300 - 150;
+      d.className = 'star';
+      d.style.cssText = `left:${b.left + (b.width * (((i * 7) % N) + 0.5)) / N - 9}px;top:${b.top + b.height / 2 - 9}px;background:#f5b301;opacity:0`;
+      document.body.append(d);
+      d.animate(
+        [
+          { transform: 'scale(.2)', opacity: 0 },
+          { opacity: 1, offset: 0.08 },
+          {
+            transform: `translate(${x}px,${y}px) rotate(${t}deg) scale(${0.6 + Math.random() * 1.3})`,
+            opacity: 1,
+            offset: 0.42,
+            easing: 'cubic-bezier(.45,0,.75,.6)',
+          },
+          { transform: `translate(${x * 1.25}px,${y + 170}px) rotate(${t * 2}deg) scale(.6)`, opacity: 0 },
+        ],
+        { duration: 2300 + Math.random() * 700, delay: i * 13, easing: 'cubic-bezier(.15,.8,.35,1)' },
+      )
+        .finished.catch(() => {})
+        .then(() => d.remove());
+    }
+  }
+  /* Ansicht austauschen, vorhandene Bilder dabei weiterverwenden, damit nichts flackert */
+  function swap(h) {
+    const old = {};
+    app.querySelectorAll('img.ok').forEach((i) => (old[i.getAttribute('src')] ??= []).push(i));
+    const t = document.createElement('template');
+    t.innerHTML = h;
+    t.content.querySelectorAll('img').forEach((i) => {
+      const o = old[i.getAttribute('src')]?.pop();
+      if (!o) return;
+      o.className = i.className;
+      o.classList.add('ok');
+      i.replaceWith(o);
+    });
+    app.replaceChildren(t.content);
+  }
+  /* Cover gleitet vom Regal auf die Titelseite. Zurück geht es sofort, ohne Bewegung. */
+  function move() {
+    /* Link geöffnet, während Stapel schon offen war */
+    if (/^einladung-/.test(route())) {
+      keepInvite(inviteIn(route()));
+      S.auth = 'up';
+      history.replaceState(null, '', '#regal');
+      if (Store.user) takeInvite();
+    }
+    const r = route(),
+      isD = (q) => /^[td]-/.test(q || ''),
+      src = isD(r) && !isD(cur) ? S.src : null;
+    S.src = null;
+    if (!document.startViewTransition || calm() || !S.ready || !src?.isConnected || cur === r) {
+      /* wer schnell zurückgeht, soll das Ende der Öffnen-Bewegung nicht mehr sehen */
+      move.t?.skipTransition();
+      render();
+      return;
+    }
+    src.style.viewTransitionName = 'cov';
+    const t = (move.t = document.startViewTransition(() => {
+      render();
+      const el = $('.hero .cv');
+      if (el) el.style.viewTransitionName = 'cov';
+    }));
+    t.ready.catch(() => {});
+    t.finished
+      .catch(() => {})
+      .then(() => {
+        if (move.t === t) move.t = null;
+        document.querySelectorAll('.cv,.sp,.bk').forEach((e) => (e.style.viewTransitionName = ''));
+      });
+  }
+  function render() {
+    const r = route(),
+      ae = document.activeElement;
+    late = false;
+    flush();
+    if (cur !== r) {
+      if (cur) unsheet();
+      if (cur) scr[cur] = scrollY;
+      if (cur) {
+        S.edit = S.form = S.del = S.zq = S.qx = S.cv = null;
+        if (!S.imp?.run) S.imp = null;
+        S.zt = S.zp = '';
+        S.ge = false;
+      }
+    }
+    if (V[r] && !/^(mehr|m-\w+|zitate|rueckblick|freunde)$/.test(r)) S.tab = r;
+    homeBar();
+    if (S.view === 'login') {
+      app.innerHTML = loginView();
+      document.body.classList.add('out');
+      cur = 'login';
+      return;
+    }
+    if (!S.ready) {
+      return;
+    }
+    if (S.view === 'start') {
+      if (cur !== 'start') app.innerHTML = startView();
+      document.body.classList.add('out');
+      cur = 'start';
+      return;
+    }
+    document.body.classList.remove('out');
+    let h,
+      id = r.slice(2);
+    if (r.startsWith('t-')) {
+      const x = lib()[id];
+      h = x ? detail(x, id) : null;
+    } else if (r.startsWith('d-')) {
+      const x = S.drafts[id];
+      if (x && S.edit == null && !x.title) S.edit = id;
+      h = x ? detail(x, id, true) : null;
+    } else if (r.startsWith('p-')) {
+      if (!S.per[r]?.list && !S.err['per' + r]) setTimeout(() => perLoad(r));
+      h = personView(r);
+    } else h = V[r]?.();
+    if (!h) {
+      location.replace('#' + (S.tab || 'regal'));
+      return;
+    }
+    const keep = cur === r ? scrollY : scr[r] || 0,
+      stx = cur === r && $('.story')?.scrollLeft,
+      fid =
+        cur === r &&
+        ae &&
+        app.contains(ae) &&
+        (ae.id
+          ? '#' + CSS.escape(ae.id)
+          : ae.dataset?.a && `[data-a="${ae.dataset.a}"][data-v="${CSS.escape(ae.dataset.v || '')}"]`),
+      rowx = cur === r ? [...app.querySelectorAll('.row,.chips,.rcs')].map((e) => [e.id, e.scrollLeft]) : [];
+    const first = cur !== r;
+    app.classList.toggle('in', first || !!fx);
+    const mv = first || fx;
+    fx = 0;
+    swap(h);
+    cur = r;
+    if (mv) {
+      quiet = performance.now() + 950;
+      clearTimeout(render.t);
+      render.t = setTimeout(() => app.classList.remove('in'), 1700);
+      count();
+    }
+    document
+      .querySelectorAll('nav a')
+      .forEach((a) => (a.hash === '#' + S.tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+    scrollTo(0, first && /^[td]-/.test(r) ? 0 : keep);
+    /* Reihen behalten ihre Position, nur neue ähnliche Titel beginnen links */
+    app.querySelectorAll('.row,.chips,.rcs').forEach((e, i) => {
+      if (rowx[i]?.[1] && rowx[i][0] === e.id && !(simNew && e.id === 'simr')) e.scrollLeft = rowx[i][1];
+    });
+    if (simNew && $('#simr')) simNew = false;
+    if (/^[td]-/.test(r)) setTimeout(autoSim);
+    if (stx) $('.story').scrollLeft = stx;
+    marks();
+    document.documentElement.style.overflow = r === 'rueckblick' ? 'hidden' : '';
+    if (r === 'rueckblick' && first) $('.story').focus();
+    if (first) {
+      autoSum();
+      if (/^t-/.test(r)) setTimeout(() => (titles(), faster()), 50);
+      if (r === 'freunde') loadFriends();
+      if (r === 'entdecken' && S.disc === 'ch') loadChart();
+    }
+    if (fid)
+      try {
+        $(fid)?.focus({ preventScroll: true });
+      } catch {}
+  }
+
+  /* Daten laden */
+  const num = (v, m) => {
+    v = Math.round(Number(v));
+    return v > 0 && v < m ? v : undefined;
+  };
+  const strip2 = (y) => {
+    for (const k in y) if (y[k] === undefined) delete y[k];
+    return y;
+  };
+  const netErr = (e) =>
+    e?.code === 'no_key'
+      ? 'Für Filme und Serien fehlt noch der TMDB-Schlüssel.'
+      : e?.status === 401
+        ? 'Der hinterlegte Schlüssel wird nicht angenommen.'
+        : e?.status === 429
+          ? 'Gerade sind es zu viele Anfragen. Versuche es in ein paar Minuten noch einmal.'
+          : navigator.onLine === false
+            ? 'Du bist offline.'
+            : 'Das hat nicht geklappt. Versuche es noch einmal.';
+  const ctl = {};
+  async function load(key, label, fn, use, bg) {
+    const me = (ctl[key] = Symbol());
+    S.busy[key] = label;
+    S.err[key] = '';
+    bg ? soft() : render();
+    try {
+      const v = await fn();
+      if (ctl[key] !== me) return;
+      use(v);
+    } catch (e) {
+      if (ctl[key] !== me) return;
+      console.warn(key, e);
+      if (!bg) S.err[key] = netErr(e);
+    }
+    delete S.busy[key];
+    const m = S.moved[key.slice(3)];
+    if (m) delete S.busy[key.slice(0, 3) + m];
+    soft();
+  }
+  const taste = (k) =>
+    list()
+      .filter((x) => x.type === k && x.rating)
+      .sort((a, b) => b.rating - a.rating);
+  function search() {
+    const k = S.kind,
+      q = S.q.trim();
+    if (!q) return;
+    S.res = null;
+    $('#q')?.blur();
+    let first = 0;
+    const key = (x) => kt(x.title) + '|' + kt(x.author),
+      me = (S.run = {});
+    /* Die ersten drei Sekunden darf sich die Reihenfolge noch bessern. Danach, oder sobald jemand scrollt,
+       bleibt alles an seinem Platz und nur Cover und Angaben kommen dazu. */
+    const put = (l) => {
+      if (S.run !== me) return;
+      if (first && S.res && (touched > first || Date.now() - first > 3000)) {
+        const by = new Map(l.map((x) => [key(x), x])),
+          have = new Set(S.res.map(key));
+        S.res = S.res.map((x) => ({ ...x, ...by.get(key(x)) })).concat(l.filter((x) => !have.has(key(x))));
+      } else S.res = l;
+      if (l.length) first ||= Date.now();
+      soft();
+    };
+    load('add', 'Suche läuft', () => Api.search(k, q, put), put);
+  }
+  /* Vorschläge: was zu deinen bestbewerteten Titeln passt, häufig Genanntes zuerst */
+  function recs() {
+    const k = S.kind,
+      t = taste(k).filter((x) => x.rating >= 3.5),
+      ready = (x) => x.sq === SQ && x.similar?.length > 5,
+      mix = t
+        .slice(3, 16)
+        .sort(() => Math.random() - 0.5)
+        .sort((a, b) => ready(b) - ready(a)),
+      /* fertige Vorschläge kosten nichts, neu gesucht wird höchstens zu drei Titeln */
+      seeds = [];
+    let fresh = k === 'book' ? 2 : 3;
+    for (const x of [...t.slice(0, 3), ...mix]) if (seeds.length < 9 && (ready(x) || fresh-- > 0)) seeds.push(x);
+    if (!seeds.length) {
+      S.err.rec = `Bewerte zuerst ein paar ${KD[k].many}, dann kann die App etwas vorschlagen.`;
+      render();
+      return;
+    }
+    load(
+      'rec',
+      'x',
+      async () => {
+        const m = new Map(),
+          old = new Set((S.recs[k]?.list || []).map((x) => kt(x.title)));
+        const res = [];
+        for (const g of seeds)
+          res.push([
+            g,
+            ready(g)
+              ? g.similar
+              : await Api.similar(g).catch((e) => {
+                  if (e.code === 'no_key') throw e;
+                  return [];
+                }),
+          ]);
+        /* Genres, die du besser oder schlechter bewertest als deinen Schnitt */
+        const all = taste(k),
+          avg = (l) => l.reduce((s, x) => s + x.rating, 0) / l.length,
+          mean = avg(all),
+          liking = (g) => {
+            const l = all.filter((x) => g && x.genre === g);
+            return l.length < 3 ? 1 : 1 + Math.max(-0.4, Math.min(0.3, (avg(l) - mean) / 2));
+          };
+        for (const [g, l] of res)
+          l.slice(0, 16).forEach((y, i) => {
+            if (has(y)) return;
+            const key = y.tmdb || y.ol || kt(y.title),
+              e = m.get(key) || { y, s: 0, g: [] };
+            e.s += ((g.rating - 2) / (i + 4)) * (old.has(kt(y.title)) ? 0.35 : 1) * liking(y.genre);
+            e.g.push(g);
+            m.set(key, e);
+          });
+        return [...m.values()]
+          .sort((a, b) => b.s - a.s)
+          .slice(0, 12)
+          .map((e) => ({
+            ...strip(e.y),
+            reason: e.g.length > 1 ? `Passt zu ${e.g[0].title} und ${e.g[1].title}` : `Weil dir ${e.g[0].title} gefallen hat`,
+          }));
+      },
+      (l) => {
+        if (!l.length) {
+          S.err.rec = 'Gerade finde ich nichts Neues. Mehr Bewertungen helfen dabei.';
+          return;
+        }
+        S.recs[k] = { list: l, at: today() };
+        if (!S.demo) Store.setMeta('recs', Object.fromEntries(KS.map((k) => [k, S.recs[k] || null])));
+      },
+    );
+  }
+  /* Bestenliste eines Jahres: Wer sie zuerst braucht, holt sie bei Apple und legt sie in den Abgleich, dann haben sie alle Geräte */
+  const oldShelf = (m) => !m || (Date.now() - new Date(m.at)) / 864e5 > 45;
+  async function yearShelf(y) {
+    let m = Store.meta('best-' + y);
+    if (Api.apple && oldShelf(m) && !(await Api.bestFile())) {
+      const b = await Api.harvest(y).catch(() => []);
+      if (b.length > 19) {
+        m = { at: today(), b };
+        Store.setMeta('best-' + y, m);
+      }
+    }
+    return m;
+  }
+  function best() {
+    const k = S.kind,
+      key = bkey();
+    load(
+      'best',
+      'Die Liste wird geladen',
+      async () => Api.best(k, S.bf, k === 'book' && +S.bf.year ? await yearShelf(S.bf.year) : null),
+      (l) => {
+        if (l.length) S.best[key] = { list: l, stand: l.stand, at: Date.now() };
+        else S.err.best = 'Dazu gibt es zu wenige Bewertungen. Probiere einen größeren Zeitraum.';
+      },
+    );
+  }
+  function loadChart() {
+    const k = S.kind,
+      c = ckey(),
+      d = cdef()[0],
+      a = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+    S.err.cha = '';
+    if (d === 'sp' || (S.charts[c] && Date.now() - S.charts[c].at < 36e5 * 6)) return;
+    load(
+      'cha',
+      'x',
+      async () => {
+        if (d === 'pop')
+          return {
+            list: await Api.trendingBooks(),
+            src: 'Diese Woche beliebt bei ' + a('https://openlibrary.org/trending/weekly', 'Open Library'),
+          };
+        return {
+          list: await Api.best(k, { year: 'all', genre: S.cg }),
+          src: 'Bewertungen von ' + a('https://www.themoviedb.org', 'TMDB'),
+        };
+      },
+      (v) => {
+        if (v.list.length) S.charts[c] = { ...v, at: Date.now() };
+        else S.err.cha = 'Dazu gibt es gerade keine Liste.';
+      },
+    );
+  }
+  const kt = Api.kt;
+  const same = (a, b) => {
+    if (a.type !== b.type) return false;
+    if (a.tmdb && b.tmdb) return a.tmdb === b.tmdb;
+    if (a.ol && b.ol && a.ol === b.ol) return true;
+    if (a.type !== 'book' && a.year && b.year && Math.abs(a.year - b.year) > 1) return false;
+    const A = [kt(a.title), kt(a.titleEn)].filter(Boolean);
+    return [kt(b.title), kt(b.titleEn)].some((t) => t && A.includes(t));
+  };
+  const has = (x) => (S.demo && /^(neu$|d-)/.test(route()) ? undefined : list().find((y) => same(x, y)));
+  /* Inhalt, Cover, Reihe, Anbieter und fehlende Angaben */
+  function details(id, draft, x, bg) {
+    load(
+      'sum' + id,
+      'x',
+      () => Api.details(x),
+      (p) => {
+        const cur0 = draft && !S.moved[id] ? S.drafts[id] : lib()[S.moved[id] || id];
+        if (!cur0) return;
+        const q = { full: today() },
+          good = cur0.type === 'book' && cur0.sumSrc && !thin(cur0) && !/^(Apple|Google)/.test(p.sumSrc?.name || '');
+        for (const k in p) {
+          if (good && (k === 'summary' || k === 'sumSrc')) continue;
+          if (k === 'summary' && cur0.summary && !cur0.sumSrc) continue;
+          if (k === 'sumSrc' && cur0.summary && !cur0.sumSrc) continue;
+          q[k] = p[k];
+        }
+        /* Inhaltsangaben gibt es nur auf Deutsch, englische aus früheren Versionen fallen weg */
+        if (foreign(cur0) && !p.summary) q.summary = q.sumSrc = undefined;
+        patchId(id, draft, q);
+        paint(S.moved[id] || id, draft && !S.moved[id]);
+      },
+      bg,
+    );
+  }
+  /* Ähnliche Titel: einmal einen großen Vorrat holen, dann bei jedem Tippen die nächsten acht zeigen */
+  const pool = {};
+  let simNew = false;
+  /* Vorschläge werden seit Update 16 anders ausgewählt. Titel mit älteren Vorschlägen bekommen beim Öffnen neue. */
+  const SQ = 2;
+  function similar(id, draft, x, bg) {
+    const key = (y) => y.ol || y.tmdb,
+      p = (pool[id] ??= { l: null, shown: new Set(x.sq === SQ ? (x.similar || []).map(key) : []) });
+    const next = () => {
+      const part = new Set((x.saga?.parts || []).map((q) => kt(q.title))),
+        all = p.l.filter((y) => !same(y, x) && has(y)?.status !== 'done' && !part.has(kt(y.title)));
+      let n = all.filter((y) => !p.shown.has(key(y)));
+      /* einmal durch: von vorn, aber nicht sofort dieselben */
+      if (!n.length) {
+        const now = new Set((curItem().x?.similar || x.similar || []).map(key));
+        p.shown.clear();
+        n = all.filter((y) => !now.has(key(y)));
+      }
+      n = n.slice(0, 8);
+      n.forEach((y) => p.shown.add(key(y)));
+      if (n.length) {
+        simNew = !bg;
+        patchId(id, draft, { similar: n.map(strip), sq: SQ });
+      } else if (bg) patchId(id, draft, { similar: undefined, sq: SQ });
+      else S.err['sim' + id] = 'Dazu habe ich gerade nichts Neues gefunden.';
+    };
+    if (p.l) {
+      S.err['sim' + id] = '';
+      next();
+      render();
+      return;
+    }
+    load(
+      'sim' + id,
+      'x',
+      () => Api.similar(x),
+      (l) => {
+        p.l = l;
+        next();
+      },
+      bg,
+    );
+  }
+  /* Einmal pro Titel vollständig laden, Streaminganbieter nach einer Woche neu */
+  function autoSum() {
+    const { id, draft, x } = curItem();
+    if (!/^[td]-/.test(route()) || !x?.title || S.edit || S.auto[id] || S.busy['sum' + id]) return;
+    /* am iPhone gemerkte Bücher bekommen auf einem anderen Gerät noch das deutsche Cover */
+    const old =
+      x.type === 'book'
+        ? Api.apple && !x.cover && (!x.img || x.enCover)
+        : foreign(x) || !x.watch?.v || (Date.now() - new Date(x.watch.at)) / 864e5 > 7;
+    if (x.full && !old) return;
+    S.auto[id] = 1;
+    details(id, draft, x);
+  }
+  /* Ähnliche Titel erst, wenn die Angaben geladen sind: Dann kennt die App Autor, Genre und Inhalt, und die Kataloge werden
+     nicht doppelt gefragt */
+  function autoSim() {
+    const { id, draft, x } = curItem();
+    if (!/^[td]-/.test(route()) || !x?.title || S.edit || x.sq === SQ || S.auto['s' + id] || (S.demo && x.similar)) return;
+    if (S.busy['sum' + id] || S.busy['sim' + id] || (!x.full && !S.auto[id]) || (x.type !== 'book' && !Api.keys.tmdb)) return;
+    S.auto['s' + id] = 1;
+    similar(id, draft, x, true);
+  }
+  /* Farbe aus dem Cover ableiten */
+  function toneFrom(im) {
+    const m = document.createElement('canvas');
+    m.width = 20;
+    m.height = 30;
+    const g = m.getContext('2d', { willReadFrequently: true });
+    g.drawImage(im, 0, 0, 20, 30);
+    const d = g.getImageData(0, 0, 20, 30).data,
+      s = [0, 0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) {
+      const w = (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])) ** 2 + 30;
+      for (let j = 0; j < 3; j++) s[j] += d[i + j] * w;
+      s[3] += w;
+    }
+    return (
+      '#' +
+      s
+        .slice(0, 3)
+        .map((v) =>
+          Math.round(v / s[3])
+            .toString(16)
+            .padStart(2, '0'),
+        )
+        .join('')
+    );
+  }
+  function paint(id, draft) {
+    const x = draft ? S.drafts[id] : lib()[id],
+      u = x && picOf(x);
+    if (!u || x.toneOf === u) return;
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => {
+      try {
+        patchId(id, draft, { tone: toneFrom(im), toneOf: u });
+        soft();
+      } catch {}
+    };
+    im.src = u;
+  }
+  const miss = () =>
+    Object.entries(S.items)
+      .map(([id, x]) => ({ id, ...x }))
+      .filter((x) => !x.nf && (x.lb || !picOf(x) || !x.genre || (x.type === 'book' && !x.pages)));
+  async function fill(list, tick) {
+    let n = 0,
+      i = 0;
+    for (const x of list) {
+      tick?.(i++);
+      try {
+        const f = await Api.find(x),
+          y = lib()[x.id];
+        if (!y) continue;
+        if (f) {
+          const p = Api.merge(y, f);
+          /* Letterboxd nennt den internationalen Titel, groß steht bei uns der deutsche */
+          if (y.lb) Object.assign(p, { title: f.title, titleEn: kt(f.title) === kt(y.title) ? '' : y.title, lb: undefined });
+          if (Object.keys(p).length) {
+            save(x.id, { ...y, ...p });
+            n++;
+          } else if (!S.demo) save(x.id, { ...y, nf: 1 });
+          paint(x.id);
+        } else if (!S.demo) save(x.id, { ...y, nf: 1 });
+      } catch (e) {
+        if (e.code === 'no_key' || e.status === 401) continue;
+        if (e.status === 429 || navigator.onLine === false) break;
+      }
+      await new Promise((r) => setTimeout(r, x.type === 'book' ? 250 : 60));
+    }
+    return n;
+  }
+  async function loadFriends() {
+    if (!Store.cloud) return;
+    load(
+      'fr',
+      'x',
+      async () => {
+        S.inv ||= await Store.openInvite().catch(() => null);
+        return Store.friends();
+      },
+      (l) => {
+        S.friends = l;
+        if (S.fr && !l.some((f) => f.id === S.fr)) S.fr = null;
+      },
+      !!S.friends,
+    );
+  }
+  /* offene Empfehlungen holen. S.recIn bleibt leer (null), solange die Datenbank das noch nicht kann. */
+  let recAt = 0;
+  async function loadRecs() {
+    if (!Store.cloud || !Store.user || !S.ready) return;
+    recAt = Date.now();
+    try {
+      const l = await Store.recs(),
+        n =
+          l &&
+          l
+            .map((r) => ({
+              id: r.id,
+              name: String(r.name || '').slice(0, 40),
+              note: String(r.note || '').slice(0, 200),
+              card: safeCard(r.card),
+            }))
+            .filter((r) => r.card.title);
+      if (JSON.stringify(n) === JSON.stringify(S.recIn)) return;
+      S.recIn = n;
+      if (/^(regal|freunde|[td]-)/.test(route())) soft();
+    } catch {}
+  }
+  function answerRec(id, yes) {
+    const g = recGroups().find((q) => q.by.some((r) => r.id === id));
+    if (!g) return;
+    const ids = g.by.map((r) => r.id),
+      h = has(g.x);
+    if (yes) {
+      const rec = g.by.map((r) => strip2({ n: r.name, t: r.note || undefined }));
+      if (h) {
+        if (h.status === 'want')
+          save(h.id, strip({ ...lib()[h.id], rec: [...(h.rec || []).filter((a) => !rec.some((b) => b.n === a.n)), ...rec] }));
+      } else
+        save(nid(), strip({ ...g.x, status: 'want', added: today(), format: g.x.type === 'book' ? 'read' : undefined, rec }));
+    }
+    S.recIn = S.recIn.filter((r) => !ids.includes(r.id));
+    render();
+    Store.answerRec(ids, yes);
+  }
+  async function recoSheet(x) {
+    if (!x) return;
+    S.rx = x;
+    const body = () =>
+      S.friends?.length
+        ? `<h2>Empfehlen</h2><p class="mut" style="margin:4px 0 16px">${esc(x.title)}</p><div class="rto" role="group" aria-label="Freunde auswählen">${S.friends.map((f) => `<button data-a="rto" data-v="${esc(f.id)}" aria-pressed="false">${avatar(f.name)}<span>${esc(f.name)}</span><i>${ico('ok')}</i></button>`).join('')}</div><label class="lab" for="rnote" style="margin-top:18px">Ein Satz dazu, wenn du magst</label><input id="rnote" maxlength="140" autocomplete="off"><p class="sm" id="rerr" role="alert"></p><button class="btn w" id="rgo" data-a="rsend">Senden</button>`
+        : S.friends
+          ? '<h2>Empfehlen</h2><p style="margin:12px 0 20px">Dafür brauchst du erst jemanden hier. Lade einen Freund ein, dann könnt ihr euch Titel empfehlen.</p><button class="btn w" data-a="tofriends">Freunde einladen</button>'
+          : '<h2>Empfehlen</h2><p class="load">Freunde werden geladen</p>';
+    sheet(body());
+    const mine = $('#sheet');
+    try {
+      const l = await Store.friends(),
+        neu = JSON.stringify(l.map((f) => [f.id, f.name])) !== JSON.stringify(S.friends?.map((f) => [f.id, f.name]));
+      S.friends = l;
+      if (neu && mine.isConnected) sheet(body());
+    } catch (e) {
+      if (!S.friends && mine.isConnected) {
+        unsheet();
+        toast(netErr(e));
+      }
+    }
+  }
+  /* Einladungen bleiben gemerkt, bis sie eingelöst sind, auch über eine E-Mail-Bestätigung oder ein Funkloch hinweg */
+  const inviteIn = (t) => (/einladung-([\w-]{10,80})/.exec(t) || /^\s*([\w-]{20,80})\s*$/.exec(t) || [])[1] || '';
+  function keepInvite(c) {
+    pendingInvite = c;
+    try {
+      c ? localStorage.setItem('stapel-inv', c) : localStorage.removeItem('stapel-inv');
+    } catch {}
+  }
+  async function takeInvite() {
+    const c = pendingInvite;
+    if (!c || !Store.user || S.busy.acc) return;
+    S.busy.acc = 1;
+    try {
+      const n = await Store.accept(c);
+      keepInvite('');
+      toast(`Du bist jetzt mit ${n} befreundet.`);
+      S.friends = null;
+      delete S.busy.acc;
+      if (route() === 'freunde') {
+        if ($('#a-link')) $('#a-link').value = '';
+        loadFriends();
+      } else go('freunde');
+    } catch (e) {
+      const m = e.message || '',
+        own = /eigene/.test(m),
+        old = /ung(ue|ü)ltig/.test(m);
+      if (own || old) keepInvite('');
+      toast(
+        own
+          ? 'Das ist dein eigener Link. Schick ihn an deine Freunde.'
+          : old
+            ? 'Dieser Einladungslink gilt nicht mehr. Lass dir einen neuen schicken.'
+            : 'Die Einladung hat noch nicht geklappt. Stapel versucht es beim nächsten Öffnen noch einmal.',
+      );
+    }
+    delete S.busy.acc;
+  }
+  function curItem() {
+    const r = route(),
+      id = r.slice(2),
+      draft = r[0] === 'd';
+    return { id, draft, x: draft ? S.drafts[id] : lib()[id] };
+  }
+  function patch(p) {
+    const { id, draft, x } = curItem();
+    if (!x) return;
+    const y = strip({ ...x, ...p });
+    if (draft) S.drafts[id] = { ...x, ...p };
+    else save(id, y);
+  }
+  function patchId(id, draft, p) {
+    if (draft && S.moved[id]) {
+      draft = false;
+      id = S.moved[id];
+    }
+    if (draft) {
+      if (S.drafts[id]) Object.assign(S.drafts[id], p);
+    } else if (lib()[id]) save(id, strip({ ...lib()[id], ...p }));
+  }
+  function open(x) {
+    const h = S.demo ? null : has(x);
+    if (h) {
+      if (/^p-/.test(route())) S.from = route();
+      go('t-' + h.id);
+      return;
+    }
+    const id = String(++S.dn);
+    S.drafts[id] = { ...x };
+    S.from = route();
+    go('d-' + id);
+  }
+
+  const mineFrom = (x) => {
+    const y = { ...x };
+    for (const k of ['status', 'rating', 'pos', 'finished', 'format']) delete y[k];
+    return y;
+  };
+  const A = {
+    go(v) {
+      if (v.startsWith('t-')) S.from = route();
+      go(v);
+    },
+    kind(v) {
+      S.kind = v;
+      S.limit = 120;
+      S.res = null;
+      S.err.add = '';
+      S.bf.genre = '';
+      S.cg = '';
+      S.err.cha = S.err.best = S.err.rec = '';
+      fx = 1;
+      render();
+      if (route() === 'entdecken' && S.disc === 'ch') loadChart();
+      if (route() === 'entdecken' && S.disc === 'best' && !S.best[bkey()]) best();
+    },
+    shelf(v) {
+      S.shelf = v;
+      S.limit = 120;
+      fx = 1;
+      render();
+    },
+    wf(v) {
+      S.wf = v;
+      S.limit = 120;
+      render();
+    },
+    dienst(k) {
+      const m = { ...Store.meta('dienste') };
+      if (m[k]) delete m[k];
+      else m[k] = 1;
+      Store.setMeta('dienste', m);
+      render();
+    },
+    dall() {
+      S.dall = true;
+      render();
+    },
+    gw(v) {
+      S.gw = v;
+      render();
+    },
+    todienste() {
+      go('m-dienste');
+    },
+    limit() {
+      S.limit += 120;
+      render();
+    },
+    find() {
+      S.find = S.find == null ? '' : null;
+      render();
+      $('#find')?.focus();
+    },
+    person(n) {
+      const { x } = curItem(),
+        r = 'p-' + encodeURIComponent((x.type === 'book' ? 'book-' : 'screen-') + n);
+      S.per[r] = { ...S.per[r], x: { type: x.type, tmdb: x.tmdb, ol: x.ol, author: x.author }, from: route() };
+      delete S.err['per' + r];
+      scr[r] = 0;
+      go(r);
+    },
+    permore(t) {
+      const p = S.per[route()];
+      p['n' + t] = (p['n' + t] || 20) + 20;
+      render();
+    },
+    perload() {
+      perLoad(route());
+      render();
+    },
+    back() {
+      const p = route().startsWith('p-') && S.per[route()]?.from;
+      if (p) return go(p);
+      const b = S.from;
+      S.from = null;
+      go(b && b !== route() ? b : S.tab || 'regal');
+    },
+    open(v) {
+      const [s, i] = v.split(':'),
+        { x } = curItem();
+      const l = {
+        res: S.res,
+        rec: recList()?.list,
+        best: S.best[bkey()]?.list,
+        ch: chart()?.list,
+        fnow: S.friends?.find((f) => f.id === S.fr)?.now,
+        fdone: S.friends?.find((f) => f.id === S.fr)?.done,
+        fall: S.fa && S.fl[S.fr + S.fa.kind]?.list,
+        next: s === 'next' ? nextParts(S.kind) : 0,
+        sim: S.part['sim' + curItem().id] || x?.similar,
+        per: S.per[route()]?.list,
+      }[s];
+      if (l?.[i]) open(s[0] === 'f' ? mineFrom(l[i]) : l[i]);
+    },
+    manual() {
+      open2({ type: S.kind, title: '', author: S.q && S.res ? '' : '' });
+    },
+    edit() {
+      S.edit = curItem().id;
+      S.form = null;
+      render();
+      scrollTo(0, 0);
+    },
+    noedit() {
+      const { x, draft } = curItem();
+      S.edit = S.form = null;
+      if (draft && !x.title) go(S.tab || 'neu');
+      else render();
+    },
+    status(v) {
+      const { id, draft, x } = curItem(),
+        p = { status: v },
+        t = today();
+      if (!draft && x.status === v) return;
+      if (v === 'done') {
+        if (!x.finished) p.finished = t;
+        p.quit = undefined;
+      } else p.finished = '';
+      if (v === 'quit') p.quit = t;
+      if (v === 'now') {
+        if (!x.started && x.type === 'book') p.started = t;
+        if (x.pos == null) p.pos = 0;
+        p.quit = undefined;
+      }
+      if (v === 'want') p.started = p.quit = undefined;
+      if (!draft) {
+        save(id, strip({ ...x, ...p }));
+        render();
+        return;
+      }
+      const n = nid(),
+        y = strip({ format: x.type === 'book' ? 'read' : undefined, ...x, ...p, added: t });
+      if (y.type !== 'book') delete y.format;
+      if (y.type !== 'book') delete y.started;
+      if (y.type === 'film') delete y.pos;
+      S.moved[id] = n;
+      S.auto[n] = S.auto[id];
+      for (const k of ['sum', 'sim'])
+        if (S.busy[k + id]) {
+          S.busy[k + n] = S.busy[k + id];
+        }
+      S.live[n] = S.live[id];
+      save(n, y);
+      delete S.drafts[id];
+      if (v !== 'want') toast('Im Regal');
+      /* dieselbe Seite unter neuer Adresse: Die Knöpfe bleiben unter dem Finger, nichts springt nach oben */
+      const at = () => $('[data-a="status"]')?.getBoundingClientRect().top || 0,
+        was = at();
+      cur = 't-' + n;
+      location.replace('#' + cur);
+      render();
+      scrollBy(0, at() - was);
+      paint(n);
+    },
+    plus() {
+      const { x } = curItem(),
+        t = epi(x),
+        n = Math.min(t || 9999, (x.pos || 0) + 1);
+      patch({ pos: n });
+      render();
+      if (t && n === t) toast('Letzte Folge erreicht. Tippe auf Fertig geschaut.');
+    },
+    lang(v) {
+      patch({ lang: curItem().x.lang === v ? undefined : v });
+      render();
+    },
+    format(v) {
+      patch({ format: v, pos: curItem().x.status === 'now' ? 0 : undefined });
+      render();
+    },
+    disc(v) {
+      S.disc = v;
+      fx = 1;
+      render();
+      if (v === 'ch') loadChart();
+      if (v === 'best' && !S.best[bkey()]) best();
+    },
+    ch(v) {
+      S.ch[S.kind] = v;
+      fx = 1;
+      render();
+      loadChart();
+    },
+    look(v) {
+      const k = S.kind === 'book' ? 'look' : 'look2';
+      S[k] = v;
+      fx = 1;
+      try {
+        localStorage.setItem('regal-' + k, v);
+      } catch {}
+      render();
+    },
+    cmore() {
+      const c = chart();
+      c.n = (c.n || 50) + 50;
+      render();
+    },
+    bmore() {
+      const b = S.best[bkey()];
+      b.n = (b.n || 20) + 20;
+      render();
+    },
+    art(v) {
+      S.bf.art = v;
+      S.bf.genre = '';
+      S.err.best = '';
+      if (S.best[bkey()]) render();
+      else best();
+    },
+    ge() {
+      S.ge = true;
+      render();
+      $('#g-book')?.focus();
+    },
+    recap() {
+      S.ry = S.year !== 'all' && route() === 'statistik' ? S.year : String(GY());
+      go('rueckblick');
+    },
+    slide(v) {
+      const e = $('.story');
+      e.scrollBy({
+        left: +v * e.clientWidth,
+        behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth',
+      });
+    },
+    part(i) {
+      const { x } = curItem(),
+        p = x.saga.parts[i];
+      if (same({ type: x.type, ...p }, x)) return;
+      open({
+        type: x.type,
+        tmdb: p.tmdb,
+        img: p.img,
+        back: p.back,
+        title: p.title,
+        titleEn: p.titleEn || '',
+        year: p.year,
+        author: x.author,
+        genre: x.genre,
+        saga: x.saga,
+      });
+    },
+    zadd() {
+      const { id } = curItem();
+      S.zq = S.zq === id ? null : id;
+      S.zt = S.zp = '';
+      render();
+      $('#zt')?.focus();
+    },
+    qdel(v) {
+      if (S.qx !== v) {
+        S.qx = v;
+        render();
+        return;
+      }
+      const k = v.lastIndexOf(':'),
+        id = v.slice(0, k),
+        x = lib()[id];
+      S.qx = null;
+      if (x?.quotes) patchId(id, false, { quotes: x.quotes.filter((_, j) => j !== +v.slice(k + 1)) });
+      toast('Zitat gelöscht');
+      render();
+    },
+    zdel(i) {
+      const { x } = curItem();
+      patch({ quotes: x.quotes.filter((_, j) => j !== +i) });
+      render();
+    },
+    async card() {
+      const R = recap(true);
+      if (!R.P.length) return toast('Alle Titel aus diesem Jahr sind vor Freunden verborgen.');
+      if (S.busy.card) return;
+      S.busy.card = 1;
+      try {
+        const c = await yearCard(R),
+          data = await new Promise((r) => c.toBlob(r, 'image/png'));
+        if (!data || route() !== 'rueckblick') return;
+        S.card = { data, filename: `stapel-${R.y}.png`, url: URL.createObjectURL(data) };
+        const f = new File([data], S.card.filename, { type: 'image/png' });
+        S.card.share = (ios || /Android/.test(UA)) && navigator.canShare?.({ files: [f] }) ? f : null;
+        sheet(
+          `<h2>So sieht dein Bild aus</h2><img class="shot" src="${S.card.url}" alt="Dein Jahr ${esc(R.y)} als Bild"><button class="btn w" data-a="cardgo">${S.card.share ? 'Teilen' : 'Herunterladen'}</button>`,
+          () => {
+            URL.revokeObjectURL(S.card?.url);
+            S.card = null;
+          },
+        );
+      } catch (e) {
+        console.warn('Bild', e);
+        toast('Das Bild ließ sich nicht erstellen.');
+      } finally {
+        delete S.busy.card;
+      }
+    },
+    async cardgo() {
+      const k = S.card;
+      if (!k) return;
+      if (!k.share) {
+        download(k);
+        unsheet();
+        return;
+      }
+      try {
+        await navigator.share({ files: [k.share] });
+        unsheet();
+      } catch (e) {
+        /* abgebrochen: Vorschau bleibt stehen, keine Meldung */
+        if (e?.name !== 'AbortError') toast('Das Teilen ging gerade nicht. Versuche es noch einmal.');
+      }
+    },
+    unsheet() {
+      unsheet();
+    },
+    rless() {
+      setR(Math.max(0.25, curItem().x.rating - 0.25));
+    },
+    rplus() {
+      setR(Math.min(5, curItem().x.rating + 0.25));
+    },
+    unrate() {
+      patch({ rating: 0 });
+      render();
+    },
+    finish() {
+      patch({ status: 'done', finished: today(), pos: undefined, quit: undefined });
+      toast('Geschafft. Wie war es?');
+      render();
+    },
+    del() {
+      S.del = curItem().id;
+      render();
+    },
+    nodemo() {
+      S.demo = false;
+      Store.setMeta('start', { leer: true });
+      toast('Beispiele entfernt');
+      if (route() === 'regal') render();
+      else location.replace('#regal');
+    },
+    del0() {
+      S.del = null;
+      render();
+    },
+    del2() {
+      const { id } = curItem();
+      if (S.demo) delete DEMO[id];
+      else save(id, null);
+      S.del = null;
+      toast('Gelöscht');
+      location.replace('#' + (S.tab || 'regal'));
+    },
+    async covs() {
+      const { id, x } = curItem();
+      if (S.cv?.id === id) {
+        S.cv = null;
+        render();
+        return;
+      }
+      const me = (S.cv = { id });
+      render();
+      const l = await Api.covers(x).catch(() => []);
+      if (S.cv !== me) return;
+      me.l = l;
+      soft();
+    },
+    cset(i) {
+      const { id } = curItem(),
+        u = S.cv?.l?.[+i];
+      if (!u) return;
+      S.cv = null;
+      patch({ cover: u, tone: undefined, toneOf: undefined });
+      paint(id);
+      render();
+    },
+    /* Export einfügen statt Datei wählen. Safari fragt vor dem Lesen der Zwischenablage nach, ohne Erlaubnis bleibt das Textfeld. */
+    async paste() {
+      S.ptx = true;
+      let t = '';
+      const p = navigator.clipboard?.readText?.();
+      render();
+      try {
+        t = (await p) || '';
+      } catch {}
+      if (!/Exclusive Shelf/.test(t)) return $('#pcsv')?.focus();
+      takeText(t);
+    },
+    pread() {
+      takeText($('#pcsv')?.value || '');
+    },
+    async install() {
+      const p = S.bip;
+      S.bip = null;
+      try {
+        await p?.prompt();
+      } catch {}
+      document.querySelectorAll('.hs').forEach((h) => (h.outerHTML = homeSteps()));
+    },
+    os(v) {
+      S.os = v;
+      document.querySelectorAll('.hs').forEach((e) => (e.outerHTML = homeSteps()));
+      document.querySelector(`.hs [data-v="${v}"]`)?.focus({ preventScroll: true });
+    },
+    farbe(v) {
+      setTheme(v);
+      try {
+        v ? localStorage.setItem('stapel-farbe', v) : localStorage.removeItem('stapel-farbe');
+      } catch {}
+      render();
+    },
+    hk(v) {
+      S.hk = v;
+      S.hy = '';
+      render();
+    },
+    hy(v) {
+      S.hy = v;
+      render();
+    },
+    hf(v) {
+      S.hf = v;
+      render();
+    },
+    async hexp() {
+      const v = S.hf === 'pdf' ? 'pdf' : 'csv',
+        n = ['stapel-historie', S.hk && KD[S.hk].many.toLowerCase().replace('ü', 'ue'), S.hy].filter(Boolean).join('-');
+      try {
+        await saveFile({
+          filename: `${n}.${v}`,
+          data: v === 'pdf' ? histPdf(hist()) : new Blob([histCsv(histAll())], { type: 'text/csv' }),
+        });
+      } catch (e) {
+        console.warn('Historie', e);
+        toast('Die Datei wurde nicht gespeichert.');
+      }
+    },
+    startok() {
+      try {
+        localStorage.removeItem('stapel-neu');
+      } catch {}
+      S.view = null;
+      S.homeOff = true;
+      render();
+      scrollTo(0, 0);
+    },
+    homeo() {
+      S.homeOpen = true;
+      homeBar();
+    },
+    homex() {
+      S.homeOff = true;
+      try {
+        localStorage.setItem('stapel-home', 'aus');
+      } catch {}
+      homeBar();
+      toast('Die Anleitung findest du auch im Menü oben rechts.');
+    },
+    gr() {
+      go('m-goodreads');
+    },
+    nocov() {
+      S.cv = null;
+      patch({ cover: undefined, tone: undefined, toneOf: undefined });
+      paint(curItem().id);
+      render();
+    },
+    sum() {
+      const { id, draft, x } = curItem();
+      details(id, draft, x);
+    },
+    sim() {
+      const { id, draft, x } = curItem();
+      similar(id, draft, x);
+    },
+    year(v) {
+      fx = 1;
+      S.year = v;
+      S.bar = null;
+      S.ge = false;
+      render();
+    },
+    metric(v) {
+      fx = 1;
+      S.metric = v;
+      S.bar = null;
+      S.gk = { films: 'film', series: 'series' }[v] || 'book';
+      render();
+    },
+    bar(v) {
+      if (S.year !== 'all' && /^(films|series)$/.test(S.metric)) {
+        const l = [...document.querySelectorAll('.bars button')];
+        S.year = l[+v].getAttribute('aria-label').slice(0, 4);
+        S.bar = null;
+      } else S.bar = S.bar === +v ? null : +v;
+      render();
+    },
+    gk(v) {
+      S.gk = v;
+      render();
+    },
+    async fill() {
+      const l = miss();
+      S.busy.gen = `0 von ${l.length} erledigt`;
+      render();
+      const n = await fill(l, (i) => {
+        if (i % 3 === 0) {
+          S.busy.gen = `${i} von ${l.length} erledigt`;
+          if (/^m(ehr|-)/.test(route())) soft();
+        }
+      });
+      delete S.busy.gen;
+      toast(`${n} Titel ergänzt`);
+      soft();
+    },
+    authsw() {
+      S.auth = S.auth === 'up' ? 'in' : 'up';
+      S.err.auth = '';
+      render();
+    },
+    async out() {
+      await Store.signOut();
+      reset();
+      S.view = 'login';
+      render();
+    },
+    askacc() {
+      S.del = 'konto';
+      render();
+    },
+    askunf() {
+      S.del = 'freund';
+      render();
+    },
+    async delacc() {
+      try {
+        await Store.deleteAccount();
+        reset();
+        S.view = 'login';
+        render();
+        toast('Dein Konto ist gelöscht.');
+      } catch (e) {
+        toast(netErr(e));
+      }
+    },
+    friend(v) {
+      S.fr = v;
+      scrollTo(0, 0);
+      fx = 1;
+      render();
+    },
+    fall(kind) {
+      if (!S.fa) S.fy = scrollY;
+      S.fa = { kind, sort: S.fa?.sort || 'new' };
+      const id = S.fr,
+        k = id + kind,
+        old = S.fl[k];
+      scrollTo(0, 0);
+      fx = 1;
+      if (old && Date.now() - old.at < 3e5) return render();
+      load(
+        'fa' + k,
+        'x',
+        () => Store.friendTitles(id, kind),
+        (l) => (S.fl[k] = { at: Date.now(), list: l.filter((x) => x?.title) }),
+      );
+    },
+    fmore() {
+      S.fa.n = (S.fa.n || 100) + 100;
+      render();
+    },
+    fallx() {
+      S.fa = null;
+      fx = 1;
+      render();
+      scrollTo(0, S.fy || 0);
+    },
+    /* erst ansehen, worum es geht, dann entscheiden */
+    rcopen(v) {
+      const g = recGroups().find((q) => q.by.some((r) => r.id === v));
+      if (g) open({ ...g.x });
+    },
+    recyes(v) {
+      /* auf der Seite des Titels: dort bleiben, der Titel kommt auf den Merkzettel */
+      if (curItem().draft && /^d-/.test(route())) A.status('want');
+      answerRec(v, true);
+    },
+    recno(v) {
+      const page = /^d-/.test(route());
+      answerRec(v, false);
+      if (page) A.back();
+    },
+    reco() {
+      recoSheet(curItem().x);
+    },
+    rto(id) {
+      const b = document.querySelector(`#sheet [data-v="${CSS.escape(id)}"]`);
+      b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
+      $('#rerr').textContent = '';
+    },
+    async rsend() {
+      const to = [...document.querySelectorAll('#sheet [data-a="rto"][aria-pressed="true"]')].map((b) => b.dataset.v),
+        x = S.rx,
+        b = $('#rgo');
+      if (!to.length) {
+        $('#rerr').textContent = 'Wähle zuerst jemanden aus.';
+        return;
+      }
+      b.disabled = true;
+      b.textContent = 'Wird gesendet';
+      const card = { type: x.type, img: picOf(x).startsWith('https://') ? picOf(x) : undefined };
+      for (const k of [
+        'title',
+        'titleEn',
+        'author',
+        'year',
+        'genre',
+        'pages',
+        'minutes',
+        'seasons',
+        'episodes',
+        'back',
+        'tone',
+        'tmdb',
+        'ol',
+      ])
+        if (x[k]) card[k] = x[k];
+      const key = `${x.type}:${x.tmdb || x.ol || kt(x.title) + '|' + kt(String(x.author || '').split(',')[0])}`.slice(0, 200);
+      try {
+        await Store.recommend(to, key, card, $('#rnote').value.trim().slice(0, 140));
+        const names = S.friends.filter((f) => to.includes(f.id)).map((f) => f.name);
+        unsheet();
+        toast(`Empfohlen an ${names.length > 1 ? names.slice(0, -1).join(', ') + ' und ' + names.at(-1) : names[0]}.`);
+      } catch (e) {
+        if (!b.isConnected) return;
+        b.disabled = false;
+        b.textContent = 'Senden';
+        $('#rerr').textContent = netErr(e);
+      }
+    },
+    tofriends() {
+      unsheet();
+      go('freunde');
+    },
+    fback() {
+      S.fa = null;
+      S.fr = null;
+      S.del = null;
+      fx = 1;
+      render();
+    },
+    async unf() {
+      try {
+        await Store.unfriend(S.fr);
+        S.friends = S.friends.filter((f) => f.id !== S.fr);
+        S.fr = S.del = null;
+        render();
+        loadRecs();
+      } catch (e) {
+        toast(netErr(e));
+      }
+    },
+    async inv() {
+      S.busy.inv = 1;
+      render();
+      try {
+        S.inv = (!S.inv && (await Store.openInvite())) || (await Store.invite());
+      } catch (e) {
+        toast(netErr(e));
+      }
+      delete S.busy.inv;
+      render();
+    },
+    async share() {
+      const u = inviteUrl(S.inv);
+      try {
+        if (navigator.share)
+          await navigator.share({
+            title: 'Stapel',
+            text: 'Schau, was auf meinem Stapel liegt: Bücher, Filme und Serien',
+            url: u,
+          });
+        else {
+          await navigator.clipboard.writeText(u);
+          toast('Link kopiert');
+        }
+      } catch (e) {
+        if (e.name !== 'AbortError') {
+          $('#invl')?.select();
+          toast('Markiere den Link und kopiere ihn.');
+        }
+      }
+    },
+    impx() {
+      S.imp = null;
+      render();
+    },
+    async imp() {
+      const rows = S.imp.rows;
+      let n = 0;
+      S.demo = false;
+      const it = rows[Symbol.iterator]();
+      const work = async () => {
+        for (const [id, x] of it) {
+          save(id, x);
+          n++;
+          if (n % 50 === 0) {
+            await new Promise((r) => setTimeout(r));
+            S.imp = { run: `${n} von ${rows.length} übernommen`, rows };
+            if (/^m(ehr|-)/.test(route())) render();
+          }
+        }
+      };
+      S.imp = { run: 'Es geht los', rows };
+      render();
+      await work();
+      S.imp = null;
+      S.kind = rows.some((r) => r[1].type === 'book') ? 'book' : rows[0][1].type;
+      S.shelf = 'done';
+      toast(`${n} Titel übernommen. Cover werden im Hintergrund geladen.`);
+      go('regal');
+      if (!S.busy.gen) A.fill();
+    },
+    async exp(v) {
+      const d = Object.entries(S.items).map(([id, x]) => ({ id, ...x }));
+      let s;
+      if (v === 'json') s = JSON.stringify({ app: 'regal', version: 1, items: d }, null, 1);
+      else {
+        const c = [
+            'type',
+            'title',
+            'titleEn',
+            'author',
+            'year',
+            'genre',
+            'status',
+            'format',
+            'rating',
+            'lang',
+            'started',
+            'finished',
+            'pages',
+            'seasons',
+            'episodes',
+            'minutes',
+            'note',
+          ],
+          q = (x) =>
+            '"' +
+            String(x ?? '')
+              .replace(/"/g, '""')
+              .replace(/^([=+@-])/, "'$1") +
+            '"';
+        s =
+          '\ufeff' +
+          [
+            c.join(';'),
+            ...d.map((x) =>
+              c
+                .map((k) =>
+                  q(
+                    k === 'rating' && x.rating
+                      ? nf(x.rating, 2)
+                      : k === 'finished' && x.type !== 'book'
+                        ? x[k]?.slice(0, 4)
+                        : x[k],
+                  ),
+                )
+                .join(';'),
+            ),
+          ].join('\r\n');
+      }
+      try {
+        await saveFile({
+          filename: `stapel-${today()}.${v}`,
+          data: new Blob([s], { type: v === 'json' ? 'application/json' : 'text/csv' }),
+        });
+      } catch (e) {
+        toast('Die Datei wurde nicht gespeichert.');
+      }
+    },
+  };
+  /* Historie: alles Beendete, neueste zuerst. Filme und Serien haben nur ein Jahr. */
+  function hist() {
+    return list()
+      .filter((x) => x.status === 'done' && (!S.hk || x.type === S.hk) && (!S.hy || x.finished?.startsWith(S.hy)))
+      .sort((a, b) => (b.finished || '').localeCompare(a.finished || '') || a.title.localeCompare(b.title, 'de'));
+  }
+  const histSum = (P) =>
+      KS.map((k) => [k, P.filter((x) => x.type === k).length])
+        .filter((e) => e[1])
+        .map(([k, n]) => `${nf(n)} ${kn(k, n)}`)
+        .join(', '),
+    histDate = (x) => (!x.finished ? '' : x.type === 'book' ? x.finished.split('-').reverse().join('.') : x.finished.slice(0, 4));
+  /* Aufbau wie der Export von Goodreads, dazu eigene Spalten für Filme, Serien und Viertelsterne. Stapel liest die Datei wieder ein. */
+  const SHELF = { done: 'read', now: 'currently-reading', want: 'to-read', quit: 'did-not-finish' },
+    BIND = { book: 'Book', film: 'Film', series: 'Series' };
+  /* ohne Jahr mit Merkzettel, angefangenen und abgebrochenen Titeln, mit Jahr nur das in diesem Jahr Beendete */
+  const histAll = () =>
+    S.hy
+      ? hist()
+      : list()
+          .filter((x) => !S.hk || x.type === S.hk)
+          .sort((a, b) => (b.finished || b.added || '').localeCompare(a.finished || a.added || ''));
+  function histCsv(P) {
+    const q = (v) => {
+        const t = String(v ?? '').replace(/^([=+@-])/, "'$1");
+        return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+      },
+      d = (v) => (v || '').replace(/-/g, '/'),
+      isbn = (x, n) => (String(x.isbn || '').length === n ? x.isbn : ''),
+      col = {
+        'Book Id': (x) => (/^gr\d+$/.test(x.id) ? x.id.slice(2) : ''),
+        Title: (x) => x.title + (/#/.test(x.series || '') ? ` (${x.series.replace(/[()]/g, '')})` : ''),
+        Author: (x) => x.author,
+        ISBN: (x) => isbn(x, 10),
+        ISBN13: (x) => isbn(x, 13),
+        'My Rating': (x) => (x.rating ? Math.max(1, Math.round(x.rating)) : 0),
+        Binding: (x) => (x.type === 'book' ? (x.format === 'audio' ? 'Audiobook' : '') : BIND[x.type]),
+        'Number of Pages': (x) => (x.type === 'book' ? x.pages || '' : ''),
+        'Original Publication Year': (x) => x.year || '',
+        'Date Read': (x) => (x.status === 'done' ? d(x.finished) : ''),
+        'Date Added': (x) => d(x.added) || d(x.finished) || d(today()),
+        Bookshelves: (x) => SHELF[x.status],
+        'Exclusive Shelf': (x) => SHELF[x.status],
+        'My Review': (x) => x.note,
+        'Read Count': (x) => (x.status === 'done' ? 1 : 0),
+        Type: (x) => BIND[x.type],
+        'Stapel Rating': (x) => x.rating || '',
+        'Original Title': (x) => x.titleEn,
+        Genre: (x) => x.genre,
+        Language: (x) => x.lang,
+        'Date Started': (x) => d(x.started),
+        'Date Stopped': (x) => (x.status === 'quit' ? d(x.quit) : ''),
+        'TMDB Id': (x) => x.tmdb,
+        Hidden: (x) => (x.hidden ? 'yes' : ''),
+      };
+    return (
+      '\ufeff' +
+      [Object.keys(col), ...P.map((x) => Object.values(col).map((f) => f(x)))].map((r) => r.map(q).join(',')).join('\r\n')
+    );
+  }
+  /* PDF ohne fremde Bibliothek: A4, eingebaute Schrift Helvetica, Text bleibt durchsuchbar.
+     Die Schrift kennt nur westeuropäische Zeichen, andere werden vereinfacht. */
+  function histPdf(P) {
+    const W = 595,
+      H = 842,
+      L = 50,
+      R = W - 50,
+      CP = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ',
+      SPE = {
+        ł: 'l',
+        Ł: 'L',
+        đ: 'd',
+        Đ: 'D',
+        ı: 'i',
+        ħ: 'h',
+        '\u2010': '-',
+        '\u2011': '-',
+        '\u2212': '-',
+        '\u2009': ' ',
+        '\u202f': ' ',
+      },
+      one = (c) => {
+        const n = c.codePointAt(0);
+        if ((n >= 32 && n < 127) || (n > 159 && n < 256)) return c;
+        const i = CP.indexOf(c);
+        return i >= 0 ? String.fromCharCode(128 + i) : null;
+      },
+      win = (t) =>
+        [...String(t || '').normalize('NFC')]
+          .map((c) => one(c) ?? SPE[c] ?? [...c.normalize('NFD')].map((d) => one(d) ?? '').join(''))
+          .join('')
+          .replace(/\s+/g, ' ')
+          .trim(),
+      /* Titel in anderer Schrift, zum Beispiel japanisch: dann der englische */
+      name = (x) => win(x.title) || win(x.titleEn) || 'Titel nicht darstellbar',
+      cx = document.createElement('canvas').getContext('2d'),
+      uni = (t) => [...t].map((c) => (c >= '\x80' && c <= '\x9f' ? CP[c.charCodeAt(0) - 128] : c)).join(''),
+      wide = (t, s, b) => {
+        cx.font = `${b ? 'bold ' : ''}${s}px Helvetica, Arial, "Liberation Sans", sans-serif`;
+        return cx.measureText(uni(t)).width;
+      },
+      fit = (t, s, b, w) => {
+        if (wide(t, s, b) <= w) return t;
+        while (t && wide(t + '\x85', s, b) > w) t = t.slice(0, -1);
+        return t.trimEnd() + '\x85';
+      },
+      n2 = (v) => +v.toFixed(2),
+      pages = [];
+    let o,
+      y = 0;
+    const text = (t, x, s, b, g = 0) =>
+        o.push(`BT ${g} g /F${b ? 2 : 1} ${s} Tf ${n2(x)} ${n2(y)} Td (${t.replace(/[\\()]/g, '\\$&')}) Tj ET`),
+      page = () => {
+        pages.push((o = []));
+        y = H - 62;
+      },
+      /* reicht der Platz nicht, beginnt eine neue Seite */
+      need = (h) => {
+        if (y - h < 54) page();
+      },
+      stars = (r, x) => {
+        for (let i = 0; i < 5; i++) {
+          const f = Math.max(0, Math.min(1, r - i)),
+            a = n2(x + i * 11);
+          o.push(`q 0.86 g 1 0 0 1 ${a} ${n2(y - 1)} cm /S Do Q`);
+          if (f) o.push(`q ${a} ${n2(y - 2)} ${n2(10 * f)} 12 re W n 0 g 1 0 0 1 ${a} ${n2(y - 1)} cm /S Do Q`);
+        }
+      },
+      TINT = { book: '0.75 0.87 1', film: '1 0.82 0.86', series: '0.76 0.93 0.8' };
+    page();
+    text(win(S.name ? `Historie von ${S.name}` : 'Meine Historie'), L, 24, 1);
+    y -= 20;
+    text(win(`${S.hy ? S.hy + ': ' : ''}${histSum(P)}`), L, 11, 0, 0.4);
+    y -= 14;
+    const by = {};
+    for (const x of P) (by[x.finished?.slice(0, 4) || ''] ||= []).push(x);
+    for (const yr of Object.keys(by).sort((a, b) => b.localeCompare(a))) {
+      need(100);
+      y -= 30;
+      text(win(yr || 'Ohne Datum'), L, 18, 1);
+      y -= 8;
+      for (const k of KS) {
+        const l = by[yr].filter((x) => x.type === k);
+        if (!l.length) continue;
+        need(72);
+        y -= 26;
+        o.push(`${TINT[k]} rg ${L} ${n2(y - 7)} ${R - L} 21 re f`);
+        text(win(`${nf(l.length)} ${kn(k, l.length)}`), L + 8, 11, 1);
+        y -= 10;
+        for (const x of l) {
+          const book = k === 'book',
+            tx = book ? L + 74 : L + 8,
+            tw = R - 72 - tx,
+            sub = win([x.author, x.format === 'audio' && book && 'Hörbuch'].filter(Boolean).join(', '));
+          need(34);
+          y -= 18;
+          if (book) text(win(histDate(x)), L + 8, 9, 0, 0.4);
+          if (x.rating) stars(x.rating, R - 54);
+          text(fit(name(x), 11, 1, tw), tx, 11, 1);
+          y -= 12;
+          if (sub) text(fit(sub, 9, 0, tw), tx, 9, 0, 0.4);
+          else y += 6;
+          o.push(`0.9 G 0.5 w ${L} ${n2(y - 7)} m ${R} ${n2(y - 7)} l S`);
+          y -= 5;
+        }
+      }
+    }
+    pages.forEach((p, i) => {
+      o = p;
+      y = 30;
+      text('Stapel', L, 9, 0, 0.5);
+      const t = `Seite ${i + 1} von ${pages.length}`;
+      text(t, R - wide(t, 9), 9, 0, 0.5);
+    });
+    /* Stern als wiederverwendbare Form, 10 x 10 Punkte */
+    const star =
+        Array.from({ length: 10 }, (_, i) => {
+          const a = Math.PI / 2 + (i * Math.PI) / 5,
+            r = i % 2 ? 2.2 : 5;
+          return `${n2(5 + r * Math.cos(a))} ${n2(5 + r * Math.sin(a))} ${i ? 'l' : 'm'}`;
+        }).join(' ') + ' h f',
+      stream = (d, s) => `<< ${d}/Length ${s.length} >>\nstream\n${s}\nendstream`,
+      hex = (t) =>
+        '<FEFF' +
+        [...Array(t.length)]
+          .map((_, i) => t.charCodeAt(i).toString(16).padStart(4, '0'))
+          .join('')
+          .toUpperCase() +
+        '>',
+      first = 7,
+      obj = [
+        '<< /Type /Catalog /Pages 2 0 R /Lang (de-DE) >>',
+        `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${first + i * 2} 0 R`).join(' ')}] >>`,
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+        stream('/Type /XObject /Subtype /Form /BBox [0 0 10 10] ', star),
+        `<< /Title ${hex('Historie')} /Creator ${hex('Stapel')} >>`,
+      ];
+    pages.forEach((p, i) => {
+      obj.push(
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /S 5 0 R >> >> /Contents ${first + 1 + i * 2} 0 R >>`,
+        stream('', p.join('\n')),
+      );
+    });
+    let s = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';
+    const at = obj.map((b, i) => {
+        const p = s.length;
+        s += `${i + 1} 0 obj\n${b}\nendobj\n`;
+        return p;
+      }),
+      xref = s.length;
+    s += `xref\n0 ${obj.length + 1}\n0000000000 65535 f \n${at.map((p) => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${obj.length + 1} /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    return new Blob([Uint8Array.from(s, (c) => c.charCodeAt(0))], { type: 'application/pdf' });
+  }
+  function saveFile({ filename, data }) {
+    const f = new File([data], filename, { type: data.type });
+    if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [f] }))
+      return navigator.share({ files: [f] }).catch((e) => {
+        if (e?.name !== 'AbortError') throw e;
+      });
+    download({ filename, data });
+  }
+  function download({ filename, data }) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(data);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  /* Fenster von unten, zum Beispiel für die Bildvorschau */
+  let sheetEnd = null,
+    sheetBack = null;
+  function sheet(html, end) {
+    unsheet();
+    sheetBack = document.activeElement;
+    sheetEnd = end || null;
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div class="sheet" id="sheet"><div class="sbox" role="dialog" aria-modal="true" tabindex="-1"><button class="ic" data-a="unsheet" aria-label="Schließen">${ico('x')}</button>${html}</div></div>`,
+    );
+    $('#sheet .sbox').focus({ preventScroll: true });
+    $('#sheet').addEventListener('click', (e) => {
+      if (e.target.id === 'sheet') unsheet();
+    });
+  }
+  function unsheet() {
+    if (!$('#sheet')) return;
+    $('#sheet').remove();
+    const f = sheetEnd;
+    sheetEnd = null;
+    f?.();
+    if (sheetBack?.isConnected) sheetBack.focus({ preventScroll: true });
+  }
+  /* Bild zum Jahr, 1080 x 1920: Zahlen, Bücherstapel, bestbewertete Titel. Was fehlt, fällt weg, der Rest rückt zusammen. */
+  async function picture(u) {
+    if (!u) return null;
+    const ctl = new AbortController(),
+      t = setTimeout(() => ctl.abort(), 6000);
+    try {
+      const r = await fetch(u, { signal: ctl.signal, mode: 'cors' });
+      if (!r.ok) return null;
+      const o = URL.createObjectURL(await r.blob()),
+        i = new Image();
+      i.src = o;
+      await i.decode();
+      return i;
+    } catch {
+      return null; // gesperrt oder nicht erreichbar, dann wird gezeichnet
+    } finally {
+      clearTimeout(t);
+    }
+  }
+  async function yearCard(R) {
+    const W = 1080,
+      H = 1920,
+      M = 84,
+      c = document.createElement('canvas'),
+      g = c.getContext('2d'),
+      F = '"Hanken Grotesk",system-ui,sans-serif',
+      font = (w, z) => (g.font = `${w} ${z}px ${F}`),
+      wide = (t) => g.measureText(t).width;
+    await Promise.all([400, 600, 700].map((w) => document.fonts?.load(`${w} 40px "Hanken Grotesk"`).catch(() => {})));
+    c.width = W;
+    c.height = H;
+    const cut = (t, w) => {
+      if (wide(t) <= w) return t;
+      while (t.length > 1 && wide(t + '…') > w) t = t.slice(0, -1);
+      return t.trimEnd() + '…';
+    };
+    const lines = (t, w, n) => {
+      const o = [''];
+      for (const v of t.split(' ')) {
+        const k = o.length - 1,
+          a = o[k] ? o[k] + ' ' + v : v;
+        if (wide(a) <= w || !o[k]) o[k] = a;
+        else if (o.length < n) o.push(v);
+        else {
+          o[k] = cut(a + ' ' + v, w);
+          return o;
+        }
+      }
+      return o.map((l) => cut(l, w));
+    };
+    const box = (x, y, w, h, r) => {
+      g.beginPath();
+      g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h);
+    };
+    const paper = (x) => hues(x).map((k, i) => (i === 0 && /^#(111|0b0b0b|000)/.test(k) ? '#2b2b2e' : k));
+
+    /* Zahlen */
+    const nums = [
+      [R.bk.length, kn('book', R.bk.length)],
+      [R.pages, R.pages === 1 ? 'Seite' : 'Seiten'],
+      [Math.round(R.hear / 60), Math.round(R.hear / 60) === 1 ? 'Hörstunde' : 'Hörstunden'],
+      [R.fm.length, kn('film', R.fm.length)],
+      [R.sr.length, kn('series', R.sr.length)],
+    ].filter((e) => e[0] > 0);
+    const numH = nums.length ? 112 : 0;
+
+    /* Stapel: ein Turm, ab 10 Büchern zwei, höchstens 20 Rücken. Wenige Bücher werden dicker gezeichnet. */
+    const MAX = 20,
+      bk = R.bk.slice(0, MAX),
+      two = bk.length > 9,
+      cols = two ? [bk.filter((_, i) => i % 2 === 0), bk.filter((_, i) => i % 2)] : [bk],
+      more = R.bk.length - bk.length,
+      raw = (x) => clamp(46, (x.pages || 280) * 0.17, 92),
+      tall = Math.max(...cols.map((l) => l.reduce((a, x) => a + raw(x), 0)), 1);
+    const best = R.P.filter((x) => x.rating > 0),
+      first = [R.bb, R.bf, R.bs].filter(Boolean),
+      tops = [...first, ...best.filter((x) => !first.includes(x))]
+        .slice(0, bk.length ? 3 : 6)
+        .sort((a, b) => b.rating - a.rating);
+    const trows = Math.ceil(tops.length / 3),
+      ncol = Math.min(3, tops.length),
+      hTop = (cw) => (tops.length ? 74 + trows * (cw * 1.5 + 104) + (trows - 1) * 30 : 0),
+      free = H - 420 - 120 - numH - (1 + !!bk.length + !!tops.length) * 62 - (more ? 60 : 0),
+      want = bk.length ? Math.min(tall * (bk.length < 4 ? 1.7 : bk.length < 7 ? 1.3 : 1), 640) : 0;
+    /* Cover so groß, wie der Stapel es zulässt */
+    let cw = [0, 430, 430, 290][ncol];
+    while (cw > 190 && hTop(cw) + want > free) cw -= 5;
+    const ch = cw * 1.5,
+      topH = hTop(cw),
+      zoom = Math.min(want, free - topH) / tall,
+      pileH = bk.length ? tall * zoom + 8 + (more ? 60 : 0) : 0;
+    /* übrigen Platz gleichmäßig verteilen */
+    const parts = [numH, pileH, topH].filter(Boolean),
+      spare = H - 420 - 120 - parts.reduce((a, b) => a + b, 0),
+      gap = clamp(56, spare / (parts.length + 0.4), 200),
+      lead = Math.min(gap, 110) + Math.max(0, spare - gap * (parts.length - 1) - Math.min(gap, 110) - 80) / 2;
+
+    const imgs = await Promise.all(tops.map((x) => picture(picOf(x))));
+
+    g.fillStyle = '#111111';
+    g.fillRect(0, 0, W, H);
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = '#fff';
+    font(600, 50);
+    g.fillText('Mein Jahr', M, 168);
+    font(700, 236);
+    g.fillText(R.y, M - 12, 372);
+    let y = 420 + lead;
+
+    /* so breit wie nötig, mit gleichem Abstand dazwischen */
+    const zl = nums.length > 4 ? 28 : 34;
+    let zn = 88,
+      ws = [];
+    do {
+      zn -= 2;
+      ws = nums.map(([n, l]) => {
+        font(700, zn);
+        const a = wide(nf(n));
+        font(500, zl);
+        return Math.max(a, wide(l));
+      });
+    } while (ws.reduce((a, b) => a + b, 0) + (nums.length - 1) * 40 > W - 2 * M && zn > 40);
+    const air = Math.min(130, (W - 2 * M - ws.reduce((a, b) => a + b, 0)) / Math.max(1, nums.length - 1));
+    let nx = M;
+    nums.forEach(([n, l], i) => {
+      g.fillStyle = '#fff';
+      font(700, zn);
+      g.fillText(nf(n), nx, y + 66);
+      g.fillStyle = '#a6a6a6';
+      font(500, zl);
+      g.fillText(l, nx + 2, y + 110);
+      nx += ws[i] + air;
+    });
+    if (nums.length) y += numH + gap;
+
+    if (bk.length) {
+      const floor = y + pileH - 8 - (more ? 60 : 0),
+        cwid = two ? (W - 2 * M - 36) / 2 : W - 2 * M;
+      cols.forEach((l, k) => {
+        const x0 = M + k * (cwid + 36);
+        let b = floor;
+        /* das beste Buch liegt oben */
+        for (const x of [...l].reverse()) {
+          const h = raw(x) * zoom,
+            [bg, ink, band] = paper(x),
+            v = hash(x.title + x.author),
+            w = cwid * (0.76 + (v % 6) * 0.044),
+            px = x0 + clamp(0, (cwid - w) / 2 + ((v % 7) - 3) * (two ? 9 : 16), cwid - w);
+          b -= h;
+          g.save();
+          box(px, b, w, h - 3, 6);
+          g.clip();
+          g.fillStyle = bg;
+          g.fillRect(px, b, w, h);
+          g.fillStyle = band;
+          g.globalAlpha = 0.85;
+          g.fillRect(px + 18, b, 7, h);
+          g.fillRect(px + w - 25, b, 7, h);
+          g.globalAlpha = 0.16;
+          g.fillStyle = '#fff';
+          g.fillRect(px, b, w, 3);
+          g.globalAlpha = 1;
+          g.fillStyle = ink;
+          let z = Math.min(Math.floor((h - 3) * 0.56), two ? 31 : 46);
+          font(700, z);
+          while (wide(x.title) > w - 92 && z > (two ? 17 : 24)) font(700, --z);
+          g.textBaseline = 'middle';
+          g.fillText(cut(x.title, w - 92), px + 46, b + (h - 3) / 2 + z * 0.05);
+          g.restore();
+        }
+        g.fillStyle = '#4a4a4d';
+        g.fillRect(x0, floor, cwid, 8);
+      });
+      if (more) {
+        g.fillStyle = '#a6a6a6';
+        font(500, 32);
+        g.fillText(`und ${more} weitere${more === 1 ? 's' : ''}`, M, floor + 58);
+      }
+      y += pileH + gap;
+    }
+
+    if (tops.length) {
+      g.fillStyle = '#fff';
+      font(600, 42);
+      g.fillText('Am besten bewertet', M, y + 34);
+      const step = ncol > 2 ? (W - 2 * M - cw) / 2 : cw + 52;
+      tops.forEach((x, i) => {
+        const px = M + (i % 3) * step,
+          py = y + 74 + Math.floor(i / 3) * (ch + 134),
+          im = imgs[i];
+        g.save();
+        box(px, py, cw, ch, 12);
+        g.clip();
+        if (im) {
+          const k = Math.max(cw / im.naturalWidth, ch / im.naturalHeight),
+            iw = im.naturalWidth * k,
+            ih = im.naturalHeight * k;
+          g.drawImage(im, px + (cw - iw) / 2, py + (ch - ih) / 2, iw, ih);
+        } else {
+          const [bg, ink, band] = paper(x);
+          g.fillStyle = bg;
+          g.fillRect(px, py, cw, ch);
+          g.fillStyle = band;
+          g.fillRect(px, py + ch - 74, cw, 10);
+          g.fillRect(px, py + ch - 50, cw, 10);
+          g.fillStyle = ink;
+          let z = 32;
+          do font(700, z--);
+          while (z > 18 && x.title.split(' ').some((v) => wide(v) > cw - 44));
+          lines(x.title, cw - 44, 5).forEach((t, k) => g.fillText(t, px + 22, py + 54 + k * 38));
+        }
+        g.restore();
+        g.fillStyle = '#fff';
+        font(600, 28);
+        g.fillText(cut(x.title, step - 26 > cw ? Math.min(step - 26, cw + 30) : cw), px, py + ch + 44);
+        /* Sterne, auch mit Viertelschritten */
+        const st = (col, part) => {
+          g.save();
+          g.beginPath();
+          g.rect(px, py + ch + 54, 164 * part, 40);
+          g.clip();
+          g.fillStyle = col;
+          for (let k = 0; k < 5; k++) {
+            g.beginPath();
+            for (let a = 0; a < 10; a++) {
+              const r = a % 2 ? 6.4 : 14.5,
+                q = (Math.PI * a) / 5 - Math.PI / 2;
+              g.lineTo(px + 15 + k * 33 + r * Math.cos(q), py + ch + 76 + r * Math.sin(q));
+            }
+            g.fill();
+          }
+          g.restore();
+        };
+        st('#4a4a4d', 1);
+        st('#ffc62e', x.rating / 5);
+      });
+    }
+    imgs.forEach((i) => i && URL.revokeObjectURL(i.src));
+    g.fillStyle = '#8a8a8a';
+    font(600, 32);
+    g.textAlign = 'center';
+    g.fillText('Stapel', W / 2, H - 56);
+    return c;
+  }
+  function reset() {
+    for (const k of ['items', 'drafts', 'recs', 'best', 'goals', 'part', 'moved', 'auto', 'err', 'busy']) S[k] = {};
+    S.friends = S.fr = S.inv = S.fa = S.recIn = null;
+    S.fl = {};
+    S.demo = false;
+    S.ready = false;
+    S.del = null;
+    cur = null;
+    history.replaceState(null, '', '#regal');
+  }
+  function open2(x) {
+    const id = String(++S.dn);
+    S.drafts[id] = x;
+    S.from = null;
+    S.manual = id;
+    go('d-' + id);
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('#home [data-a],#sheet [data-a]');
+    if (b && !b.disabled) A[b.dataset.a]?.(b.dataset.v);
+  });
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]');
+    const ae = document.activeElement;
+    if (b && !b.closest('form') && /^(INPUT|TEXTAREA|SELECT)$/.test(ae?.tagName)) ae.blur();
+    if (b) S.src = b.querySelector('.cv') || (b.matches('.sp,.bk') ? b : null);
+    if (b && !b.disabled) A[b.dataset.a]?.(b.dataset.v);
+  });
+  app.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target;
+    document.activeElement?.blur();
+    if (f.id === 'sf') {
+      S.q = $('#q').value;
+      search();
+    }
+    if (f.id === 'af') {
+      const c = inviteIn($('#a-link').value);
+      if (!c) return toast('Das ist kein Einladungslink von Stapel.');
+      keepInvite(c);
+      takeInvite();
+    }
+    if (f.id === 'rf') recs();
+    if (f.id === 'nf') {
+      const n = $('#myname').value.trim();
+      if (n)
+        Store.profile(n)
+          .then(() => {
+            S.name = n;
+            toast('Gespeichert');
+          })
+          .catch((e) => toast(netErr(e)));
+    }
+    if (f.id === 'lf') login($('#l-mail').value.trim(), $('#l-pw').value, $('#l-name')?.value.trim());
+    if (f.id === 'bf') best();
+    if (f.id === 'zf') {
+      const t = S.zt.trim(),
+        { x } = curItem();
+      if (!t) return;
+      const q = strip2({ t, p: num(S.zp, 20000), d: today() });
+      S.zq = null;
+      S.zt = S.zp = '';
+      patch({ quotes: [...(x.quotes || []), q] });
+      render();
+    }
+    if (f.id === 'gf') {
+      const y = S.year;
+      S.goals = {
+        ...S.goals,
+        [y]: {
+          book: num($('#g-book').value, 1000) || 0,
+          film: num($('#g-film').value, 1000) || 0,
+          series: num($('#g-series').value, 1000) || 0,
+        },
+      };
+      S.ge = false;
+      Store.setMeta('goals', { years: S.goals });
+      render();
+    }
+    if (f.id === 'ef') {
+      const { id, draft, x } = curItem(),
+        d = Object.fromEntries(new FormData(f)),
+        p = {
+          title: d.title.trim(),
+          titleEn: d.titleEn.trim(),
+          author: d.author.trim(),
+          genre: d.genre,
+          summary: d.summary.trim(),
+          year: num(d.year, 2101),
+          minutes: num(d.minutes, 20000),
+        };
+      if (x.type === 'book') p.pages = num(d.pages, 20000);
+      if (x.type === 'series') {
+        p.seasons = num(d.seasons, 100);
+        p.episodes = num(d.episodes, 20000);
+        if (p.seasons !== x.seasons || p.episodes !== epi(x)) p.eps = undefined;
+      }
+      if (p.summary !== (x.summary || '')) p.sumSrc = undefined;
+      if (p.title !== x.title || p.titleEn !== (x.titleEn || '')) p.dt = 1; // selbst geschrieben: nicht mehr nachschlagen
+      if (p.genre !== x.genre) p.gx = 1;
+      if (!p.title) return;
+      S.edit = S.form = null;
+      if (draft) S.drafts[id] = { ...x, ...p };
+      else save(id, strip({ ...x, ...p }));
+      render();
+      scrollTo(0, 0);
+    }
+  });
+  app.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.id === 'find') {
+      S.find = t.value;
+      S.limit = 120;
+      const p = t.selectionStart;
+      render();
+      const n = $('#find');
+      n.focus();
+      n.setSelectionRange(p, p);
+    }
+    if (t.id === 'zt') S.zt = t.value;
+    if (t.id === 'zp') S.zp = t.value;
+    if (t.id === 'q') S.q = t.value;
+    if (t.id === 'pos') {
+      const x = { ...curItem().x, pos: +t.value };
+      t.style.setProperty('--p', pct(x) + '%');
+      $('#posl').textContent = posText(x);
+    }
+    if (t.id === 'note') {
+      t.dataset.d = 1;
+      clearTimeout(nt);
+      nt = setTimeout(flush, 900);
+    }
+    if (t.form?.id === 'ef' && t.name) S.form = { ...S.form, [t.name]: t.value };
+  });
+  app.addEventListener('change', async (e) => {
+    const t = e.target;
+    if (t.id === 'sort') {
+      S.sort = t.value;
+      t.blur();
+      render();
+    }
+    if (t.id === 'pos') {
+      patch({ pos: +t.value });
+    }
+    if (t.dataset.y) {
+      const f = t.dataset.y,
+        v = t.value,
+        old = curItem().x[f] || '';
+      patch({ [f]: !v ? '' : old.startsWith(v) ? old : +v === GY() ? today() : v + '-12-31' });
+      t.blur();
+      render();
+    }
+    if (t.dataset.f) {
+      patch({ [t.dataset.f]: t.value });
+    }
+    if (t.id === 'fs') {
+      S.fa.sort = t.value;
+      t.blur();
+      render();
+    }
+    if (t.id === 'cg') {
+      S.cg = t.value;
+      fx = 1;
+      t.blur();
+      render();
+      loadChart();
+    }
+    if (t.id === 'by' || t.id === 'bg') {
+      S.bf[t.id === 'by' ? 'year' : 'genre'] = t.value;
+      S.err.best = '';
+      t.blur();
+      if (S.best[bkey()]) render();
+      else best();
+    }
+    if (t.id === 'note') flush();
+    if (t.id === 'cov' && t.files[0]) setCover(t.files[0]);
+    if (t.id === 'hid') {
+      patch({ hidden: t.checked || undefined });
+    }
+    if (t.id === 'lbx' && t.files[0]) {
+      try {
+        S.imp = readBoxd(await boxdFiles([...t.files]));
+      } catch (err) {
+        S.imp = {
+          rows: [],
+          text:
+            err?.message === 'alt'
+              ? 'Dieser Browser kann ZIP-Dateien nicht öffnen. Entpacke sie und wähle die CSV-Dateien darin aus.'
+              : 'Das kann ich nicht lesen. Erwartet wird die ZIP-Datei von Letterboxd oder CSV-Dateien daraus.',
+        };
+      }
+      render();
+    }
+    if (t.id === 'csv' && t.files[0]) {
+      takeText(await t.files[0].text());
+    }
+  });
+  async function setCover(f) {
+    const { id, draft, x } = curItem();
+    if (draft || !x || S.demo) return;
+    S.busy.cov = 1;
+    render();
+    try {
+      const u = URL.createObjectURL(f),
+        im = new Image();
+      im.src = u;
+      await im.decode();
+      const c = document.createElement('canvas'),
+        k = Math.min(1, (Store.cloud ? 600 : 240) / im.width);
+      c.width = im.width * k;
+      c.height = im.height * k;
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const tn = toneFrom(im);
+      URL.revokeObjectURL(u);
+      const url = await Store.uploadCover(await new Promise((r) => c.toBlob(r, 'image/jpeg', Store.cloud ? 0.85 : 0.7)));
+      patchId(id, false, { cover: url, tone: tn, toneOf: url });
+      toast('Cover gespeichert');
+    } catch (err) {
+      toast('Das Bild konnte nicht verwendet werden. Versuche es mit JPG oder PNG.');
+    }
+    delete S.busy.cov;
+    render();
+  }
+  addEventListener('paste', (e) => {
+    const f = [...(e.clipboardData?.files || [])].find((f) => f.type.startsWith('image/'));
+    if (f && route().startsWith('t-')) {
+      e.preventDefault();
+      setCover(f);
+    }
+  });
+  app.addEventListener('scroll', marks, true);
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && $('#sheet')) return unsheet();
+    if (route() !== 'rueckblick' || $('#sheet')) return;
+    if (e.key === 'ArrowRight') A.slide(1);
+    else if (e.key === 'ArrowLeft') A.slide(-1);
+    else if (e.key === 'Escape') go(S.tab || 'statistik');
+    else return;
+    e.preventDefault();
+  });
+  app.addEventListener('focusout', () =>
+    setTimeout(() => {
+      if (late) soft();
+    }, 0),
+  );
+  /* Sterne: tippen, ziehen, Pfeiltasten */
+  const setR = (v) => {
+    const { x } = curItem();
+    if (!x) return;
+    const p = { rating: v };
+    if (v && x.status === 'want') {
+      p.status = 'done';
+      p.finished = today();
+    }
+    patch(p);
+    render();
+    if (v === 5) burst();
+  };
+  const show = (el, v) => {
+    el.style.setProperty('--r', v * 20 + '%');
+    el.parentNode.querySelector('output').textContent = v ? nf(v, 2) : '';
+  };
+  app.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('#rate');
+    if (!el) return;
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    const val = (ev) => {
+      const r = el.getBoundingClientRect();
+      return Math.min(5, Math.max(0.25, Math.ceil(((ev.clientX - r.left) / r.width) * 20) / 4));
+    };
+    let v = val(e);
+    show(el, v);
+    el.onpointermove = (ev) => {
+      v = val(ev);
+      show(el, v);
+    };
+    el.onpointerup = () => {
+      el.onpointermove = el.onpointerup = null;
+      setR(v);
+    };
+    el.onpointercancel = () => {
+      el.onpointermove = el.onpointerup = null;
+      render();
+    };
+  });
+  app.addEventListener('keydown', (e) => {
+    if (e.target.id !== 'rate') return;
+    const d = { ArrowRight: 0.25, ArrowUp: 0.25, ArrowLeft: -0.25, ArrowDown: -0.25 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    setR(Math.min(5, Math.max(0, (curItem().x.rating || 0) + d)));
+  });
+
+  /* Import */
+  function takeText(t) {
+    try {
+      S.imp = readFile(t.trim());
+      S.ptx = false;
+    } catch {
+      S.imp = {
+        rows: [],
+        text: 'Das kann ich nicht lesen. Erwartet wird der CSV-Export von Goodreads, eine Historie oder eine Sicherung aus Stapel.',
+      };
+    }
+    render();
+  }
+  function csv(t) {
+    /* aus einer Tabelle kopiert: Tabulator oder Semikolon statt Komma */
+    const head = t.slice(0, t.indexOf('\n') + 1 || 400),
+      sep = [',', '\t', ';'].sort((a, b) => head.split(b).length - head.split(a).length)[0];
+    const o = [];
+    let r = [],
+      f = '',
+      q = false;
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (q) {
+        if (c === '"') {
+          if (t[i + 1] === '"') {
+            f += '"';
+            i++;
+          } else q = false;
+        } else f += c;
+      } else if (c === '"') q = true;
+      else if (c === sep) {
+        r.push(f);
+        f = '';
+      } else if (c === '\n') {
+        r.push(f);
+        o.push(r);
+        r = [];
+        f = '';
+      } else if (c !== '\r') f += c;
+    }
+    if (f || r.length) {
+      r.push(f);
+      o.push(r);
+    }
+    return o;
+  }
+  /* Letterboxd: ZIP im Browser öffnen, ohne fremde Bibliothek. Gebraucht werden nur die CSV-Dateien der obersten Ebene. */
+  async function boxdFiles(files) {
+    const out = [];
+    for (const f of files) {
+      const b = new Uint8Array(await f.arrayBuffer()),
+        d = new DataView(b.buffer);
+      if (b[0] !== 0x50 || b[1] !== 0x4b) {
+        out.push([f.name, new TextDecoder().decode(b)]);
+        continue;
+      }
+      let e = b.length - 22;
+      while (e >= 0 && d.getUint32(e, true) !== 0x06054b50) e--;
+      if (e < 0) throw Error('zip');
+      let p = d.getUint32(e + 16, true);
+      for (let n = d.getUint16(e + 10, true); n > 0; n--) {
+        const how = d.getUint16(p + 10, true),
+          size = d.getUint32(p + 20, true),
+          full = d.getUint32(p + 24, true),
+          len = d.getUint16(p + 28, true),
+          at = d.getUint32(p + 42, true),
+          name = new TextDecoder().decode(b.subarray(p + 46, p + 46 + len));
+        p += 46 + len + d.getUint16(p + 30, true) + d.getUint16(p + 32, true);
+        if (
+          !/(^|\/)(watched|ratings|diary|reviews|watchlist)\.csv$/i.test(name) ||
+          /(^|\/)(deleted|orphaned|likes|lists|__macosx)\//i.test(name) ||
+          full > 3e7
+        )
+          continue;
+        const from = at + 30 + d.getUint16(at + 26, true) + d.getUint16(at + 28, true),
+          raw = b.subarray(from, from + size);
+        if (how === 0) out.push([name, new TextDecoder().decode(raw)]);
+        else {
+          if (typeof DecompressionStream === 'undefined') throw Error('alt');
+          out.push([
+            name,
+            await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(),
+          ]);
+        }
+      }
+    }
+    return out;
+  }
+  function readBoxd(files) {
+    const all = new Map();
+    let good = 0;
+    for (const [name, t] of files) {
+      const [h, ...rows] = csv(t.replace(/^\ufeff/, '')),
+        at = (n) => h.indexOf(n);
+      if (at('Name') < 0 || at('Year') < 0) continue;
+      good++;
+      const want = /watchlist/i.test(name);
+      for (const r of rows) {
+        const g = (k) => (at(k) < 0 ? '' : (r[at(k)] || '').trim()),
+          n = g('Name'),
+          day = (s) => (/^\d{4}-\d\d-\d\d$/.test(s) ? s : '');
+        if (!n) continue;
+        const key = kt(n) + '|' + g('Year'),
+          e = all.get(key) || all.set(key, { n, y: +g('Year') || undefined, day: '', add: '', note: '' }).get(key),
+          rt = Math.min(5, Math.round((+g('Rating') || 0) * 4) / 4),
+          seen = day(g('Watched Date'));
+        if (!want) e.done = 1;
+        /* ratings.csv ist der aktuelle Stand, im Tagebuch können ältere Bewertungen stehen */
+        if (rt && (/ratings/i.test(name) || !e.rt)) e.rt = rt;
+        if (seen > e.day) e.day = seen;
+        if (day(g('Date')) && (!e.add || g('Date') < e.add)) e.add = g('Date');
+        if (g('Review'))
+          e.note = g('Review')
+            .replace(/<br\s*\/?>/gi, '\n')
+            .replace(/<[^>]+>/g, '');
+      }
+    }
+    if (!good) throw Error('csv');
+    const old = list().filter((x) => x.type === 'film' && !S.demo),
+      rows = [];
+    let dup = 0,
+      stars = 0,
+      seen = 0,
+      blank = 0;
+    for (const e of all.values()) {
+      if (
+        old.some(
+          (x) => [x.title, x.titleEn].some((t) => t && kt(t) === kt(e.n)) && (!x.year || !e.y || Math.abs(x.year - e.y) < 2),
+        )
+      ) {
+        dup++;
+        continue;
+      }
+      if (e.rt) stars++;
+      if (e.done) seen++;
+      if (e.done && !e.day) blank++;
+      rows.push([
+        nid(),
+        strip2({
+          type: 'film',
+          title: e.n,
+          titleEn: '',
+          author: '',
+          year: e.y,
+          genre: '',
+          status: e.done ? 'done' : 'want',
+          rating: e.done ? e.rt || 0 : 0,
+          finished: e.done ? e.day : '',
+          added: e.add || today(),
+          note: e.note || undefined,
+          lb: 1,
+        }),
+      ]);
+    }
+    return {
+      rows,
+      text: rows.length
+        ? `${nf(rows.length)} ${kn('film', rows.length)} gefunden: ${nf(seen)} gesehen, ${nf(rows.length - seen)} auf der Watchlist, ${nf(stars)} mit Sternen.${blank ? ` ${blank === 1 ? 'Einer hat' : nf(blank) + ' haben'} kein Datum im Tagebuch und ${blank === 1 ? 'zählt' : 'zählen'} deshalb zu keinem Jahr.` : ''}${dup ? ` ${nf(dup)} hast du schon.` : ''}`
+        : `Nichts Neues in der Datei.${dup ? ` Alle ${nf(dup)} Filme hast du schon.` : ''}`,
+    };
+  }
+  function readFile(t) {
+    t = t.replace(/^\ufeff/, '');
+    if (/^\s*\{/.test(t)) {
+      const j = JSON.parse(t);
+      if (j.app !== 'regal') throw 0;
+      const rows = j.items
+        .filter((x) => x.title && /^(book|film|series)$/.test(x.type) && /^[\w-]+$/.test(x.id))
+        .map((x) => {
+          const y = strip(x);
+          if (y.cover && !okUrl(y.cover)) delete y.cover;
+          delete y.sv;
+          return [x.id, y];
+        });
+      return { rows, text: `Sicherung mit ${rows.length} Titeln. Gleiche Einträge werden überschrieben.` };
+    }
+    const [h, ...d] = csv(t),
+      at = (n) => h.indexOf(n);
+    if (at('Title') < 0 || at('Exclusive Shelf') < 0) throw 0;
+    /* eigene Historie: gleiche Spalten wie bei Goodreads und ein paar dazu */
+    const own = at('Type') >= 0,
+      have = new Set(
+        Object.values(S.items)
+          .filter((x) => x.type)
+          .flatMap((x) => [x.title, x.titleEn].filter(Boolean).map((t) => x.type + t.toLowerCase())),
+      ),
+      rows = [],
+      n = { done: 0, now: 0, want: 0, quit: 0 },
+      kinds = { book: 0, film: 0, series: 0 };
+    let dup = 0;
+    for (const r of d) {
+      const g = (k) => {
+          const v = (r[at(k)] || '').trim();
+          return own ? v.replace(/^'(?=[=+@-])/, '') : v;
+        },
+        type = { Film: 'film', Series: 'series' }[g('Type')] || 'book',
+        book = type === 'book';
+      let title = g('Title');
+      if (!title) continue;
+      const m = title.match(/^(.*?)\s*\(([^()]*#[^()]*)\)$/);
+      if (m) title = m[1];
+      if (have.has(type + title.toLowerCase())) {
+        dup++;
+        continue;
+      }
+      have.add(type + title.toLowerCase());
+      const dt = (s) => (/^\d{4}\/\d\d\/\d\d$/.test(s) ? s.replace(/\//g, '-') : ''),
+        s = g('Exclusive Shelf'),
+        rt = Math.min(5, Math.round((+(g('Stapel Rating') || g('My Rating')).replace(',', '.') || 0) * 4) / 4),
+        fin = dt(g('Date Read')),
+        status =
+          s === 'read'
+            ? 'done'
+            : s === 'currently-reading'
+              ? 'now'
+              : s === 'to-read'
+                ? 'want'
+                : s === 'did-not-finish'
+                  ? 'quit'
+                  : rt || fin
+                    ? 'done'
+                    : 'want';
+      n[status]++;
+      kinds[type]++;
+      const id = /^\d+$/.test(g('Book Id')) ? 'gr' + g('Book Id') : nid();
+      rows.push([
+        id,
+        strip2({
+          type,
+          title,
+          titleEn: g('Original Title') || undefined,
+          author: g('Author').replace(/\s+/g, ' '),
+          year: num(g('Original Publication Year') || g('Year Published'), 2101),
+          pages: num(g('Number of Pages'), 20000),
+          genre: g('Genre'),
+          status,
+          rating: rt,
+          format: !book ? undefined : /audio|audible/i.test(g('Binding')) ? 'audio' : 'read',
+          lang: /^(de|en)$/.test(g('Language')) ? g('Language') : undefined,
+          started: dt(g('Date Started')) || undefined,
+          quit: status === 'quit' ? dt(g('Date Stopped')) || undefined : undefined,
+          tmdb: (!book && num(g('TMDB Id'), 1e9)) || undefined,
+          hidden: g('Hidden') === 'yes' || undefined,
+          finished: status === 'done' ? fin : '',
+          added: dt(g('Date Added')) || today(),
+          note:
+            (own
+              ? g('My Review')
+              : g('My Review')
+                  .replace(/<br\s*\/?>/gi, '\n')
+                  .replace(/<[^>]+>/g, '')) || undefined,
+          series: m ? m[2] : undefined,
+          isbn: (g('ISBN13') || g('ISBN')).replace(/[^\dX]/g, '') || undefined,
+          pos: status === 'now' ? 0 : undefined,
+        }),
+      ]);
+    }
+    return {
+      rows,
+      text: rows.length
+        ? `${KS.filter((k) => kinds[k])
+            .map((k) => `${nf(kinds[k])} ${kn(k, kinds[k])}`)
+            .join(
+              ', ',
+            )} gefunden: ${n.done} ${own ? 'beendet' : 'gelesen'}, ${n.now} aktuell, ${n.want} gemerkt${n.quit ? `, ${n.quit} abgebrochen` : ''}.${dup ? ` ${dup} hast du schon.` : ''}`
+        : `Nichts Neues in der Datei.${dup ? ` Alle ${dup} ${own ? 'Titel' : 'Bücher'} hast du schon.` : ''}`,
+    };
+  }
+
+  /* Start */
+  addEventListener('hashchange', move);
+  let rz,
+    rw = innerWidth;
+  addEventListener('resize', () => {
+    if (innerWidth === rw) return;
+    rw = innerWidth;
+    clearTimeout(rz);
+    rz = setTimeout(() => {
+      if (route() === 'regal' && look() !== 'cover') soft();
+    }, 200);
+  });
+  /* fehlende Bilder: das gezeichnete Cover darunter bleibt stehen */
+  app.addEventListener(
+    'error',
+    (e) => {
+      if (e.target.tagName === 'IMG') {
+        if (e.target.classList.contains('big')) return e.target.remove();
+        const c = e.target.closest('.cv');
+        c?.classList.remove('pic');
+        const sc = e.target.closest('.scn');
+        if (sc) sc.outerHTML = scene({ ...curItem().x, back: '' });
+        else e.target.remove();
+      }
+    },
+    true,
+  );
+  app.addEventListener(
+    'load',
+    (e) => {
+      if (e.target.tagName === 'IMG') {
+        if (e.target.naturalWidth < 10) {
+          if (e.target.classList.contains('big')) return e.target.remove();
+          e.target.closest('.cv')?.classList.remove('pic');
+          e.target.remove();
+        } else {
+          seen.add(e.target.getAttribute('src'));
+          e.target.classList.add('ok');
+        }
+      }
+    },
+    true,
+  );
+  async function login(mail, pw, name) {
+    S.busy.auth = 1;
+    S.err.auth = '';
+    const b = $('#lf .btn');
+    b.disabled = true;
+    b.textContent = 'Einen Moment';
+    try {
+      const ok =
+        S.auth === 'up' ? await Store.signUp(mail, pw, name || mail.split('@')[0]) : (await Store.signIn(mail, pw), true);
+      delete S.busy.auth;
+      if (S.auth === 'up')
+        try {
+          localStorage.setItem('stapel-neu', '1');
+        } catch {}
+      if (!ok) {
+        S.auth = 'in';
+        S.err.auth = 'Fast fertig: Bestätige die E-Mail, die wir dir geschickt haben, und melde dich dann an.';
+        render();
+        return;
+      }
+      S.view = isNew() ? 'start' : null;
+      S.ready = true;
+      cur = null;
+      afterLogin();
+    } catch (e) {
+      delete S.busy.auth;
+      const m = e.message || '';
+      S.err.auth = /provider.*disabled|logins are disabled|signups are disabled/i.test(m)
+        ? 'In Supabase ist die Anmeldung per E-Mail ausgeschaltet. Schalte sie unter Authentication, Sign In / Providers, Email ein.'
+        : /signups? not allowed/i.test(m)
+          ? 'Neue Konten sind in Supabase gerade ausgeschaltet.'
+          : /already|registered|exists/i.test(e.message)
+            ? 'Zu dieser E-Mail gibt es schon ein Konto. Melde dich an.'
+            : /invalid.*credentials/i.test(e.message)
+              ? 'E-Mail oder Passwort stimmt nicht.'
+              : /confirm/i.test(e.message)
+                ? 'Bestätige zuerst die E-Mail, die wir dir geschickt haben.'
+                : /password/i.test(e.message)
+                  ? 'Das Passwort ist zu kurz oder zu einfach.'
+                  : /rate|429/i.test(e.message)
+                    ? 'Zu viele Versuche. Warte einen Moment.'
+                    : /fetch|network|load failed/i.test(m)
+                      ? 'Keine Verbindung. Prüfe dein Internet und versuch es noch einmal.'
+                      : 'Das hat nicht geklappt. Meldung von Supabase: ' + (m || 'keine');
+      render();
+      if ($('#l-mail')) $('#l-mail').value = mail;
+      if ($('#l-name')) $('#l-name').value = name || '';
+    }
+  }
+  async function afterLogin() {
+    render();
+    Store.profile()
+      .then((n) => {
+        S.name = n;
+        if (/^m(ehr|-)/.test(route())) soft();
+      })
+      .catch(() => {});
+    loadRecs();
+    relayOn();
+    await takeInvite();
+  }
+  /* iPhone: Zwischenstelle für Apple einschalten, sobald sie antwortet. Die Probe ist gemerkt und kostet Apple nichts. */
+  let relayAt = 0;
+  async function relayOn() {
+    if (!Api.needRelay || Api.apple || !Store.cloud || !Store.user || Date.now() < relayAt) return;
+    relayAt = Date.now() + 6e5;
+    try {
+      await Store.apple('roman', 1);
+      Api.setRelay(Store.apple);
+      if (route() === 'entdecken') soft();
+    } catch {}
+  }
+  setInterval(() => {
+    if (!document.hidden && S.ready) relayOn();
+  }, 3e4);
+  function takeData(d) {
+    if (d.signedOut) {
+      reset();
+      S.view = 'login';
+      render();
+      return;
+    }
+    if (d.recovery) return;
+    S.items = d.items;
+    S.offline = d.offline;
+    S.demo = !Object.keys(d.items).length && !S.imp?.run && !Store.meta('start')?.leer;
+    const m = (k) => Store.meta(k);
+    if (m('goals')?.years) S.goals = m('goals').years;
+    const rc = m('recs');
+    if (rc) for (const k of KS) if (rc[k] && !S.recs[k]) S.recs[k] = rc[k];
+    S.ready = true;
+    soft();
+    if (S.demo) demoCovers();
+  }
+  /* Beispiele bekommen echte Cover, einmal geladen und auf dem Gerät gemerkt */
+  let demoRun = 0;
+  async function demoCovers() {
+    if (demoRun++) return;
+    let c = {};
+    try {
+      c = JSON.parse(localStorage.getItem('regal-demo')) || {};
+    } catch {}
+    for (const id in c) if (DEMO[id]) DEMO[id] = { ...DEMO[id], ...c[id] };
+    soft();
+    const l = Object.entries(DEMO)
+      .map(([id, x]) => ({ id, ...x }))
+      .filter((x) => !picOf(x) && (x.type === 'book' || Api.keys.tmdb));
+    for (const x of l) {
+      if (!S.demo) return;
+      try {
+        const f = await Api.find(x);
+        if (f && DEMO[x.id]) {
+          const p = strip2({ img: f.img, back: f.back, ol: f.ol, tmdb: f.tmdb });
+          DEMO[x.id] = { ...DEMO[x.id], ...p };
+          c[x.id] = p;
+          soft();
+        }
+      } catch (e) {
+        if (e.status === 429) break;
+      }
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    try {
+      localStorage.setItem('regal-demo', JSON.stringify(c));
+    } catch {}
+  }
+  async function boot() {
+    try {
+      const l = localStorage.getItem('regal-look');
+      if (/^(cover|spine|list)$/.test(l)) S.look = l;
+      if (l === 'stack') S.look = 'list';
+      if (/^(list|scene)$/.test(localStorage.getItem('regal-look2'))) S.look2 = 'list';
+      pendingInvite = localStorage.getItem('stapel-inv') || '';
+      if (pendingInvite) S.auth = 'up';
+    } catch {}
+    const inv = /^#einladung-([\w-]{10,80})$/.exec(location.hash);
+    if (inv) {
+      keepInvite(inv[1]);
+      S.auth = 'up';
+      history.replaceState(null, '', '#regal');
+    }
+    if (await Store.init(takeData)) {
+      S.ready = true;
+      if (isNew()) S.view = 'start';
+      afterLogin0();
+    } else {
+      S.view = 'login';
+      render();
+    }
+  }
+  /* kein Zoomen: Safari beachtet dafür nur diese Gesten */
+  for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+
+  /* Cover aller eigenen Titel im Hintergrund auf dem Gerät ablegen, dann sind sie überall sofort da */
+  const warmed = new Set();
+  let warming = false;
+  async function warm() {
+    if (
+      warming ||
+      S.demo ||
+      !S.ready ||
+      document.hidden ||
+      !navigator.serviceWorker?.controller ||
+      navigator.connection?.saveData
+    )
+      return;
+    warming = true;
+    try {
+      const c = await caches.open('stapel-bilder-v1'),
+        rest = list()
+          .sort((a, b) => (b.finished || b.added || '').localeCompare(a.finished || a.added || ''))
+          .map(picOf)
+          .filter((u) => u && cors(u) && !warmed.has(u));
+      const next = async () => {
+        for (let u; !document.hidden && (u = rest.shift());) {
+          warmed.add(u);
+          if (!(await c.match(u))) await fetch(u).catch(() => {});
+        }
+      };
+      await Promise.all([next(), next(), next(), next()]);
+    } catch {}
+    warming = false;
+  }
+  /* Open Library liefert Cover langsam und manchmal Scans aus Bibliotheken. Wo Apple antwortet, bekommt jedes Buch
+     nach und nach das schnelle deutsche Cover. Bücher ohne Cover und solche, deren deutscher Titel erst nachgeschlagen
+     wurde, versucht jedes Gerät. Das gerade geöffnete Buch kommt immer zuerst dran. */
+  let swapAt = 0;
+  const openId = () => (/^t-/.test(route()) ? route().slice(2) : ''),
+    pick = (l) => l.find((y) => y.id === openId()) || l[0];
+  async function faster() {
+    if (S.demo || !S.ready || document.hidden || S.imp || S.busy.gen || S.busy.add || Date.now() < swapAt) return;
+    const slow = (y) => !y.img || /covers\.openlibrary\.org|books\.google\.com/.test(y.img),
+      open = list().filter((y) => y.type === 'book' && !y.cover && y.author && slow(y)),
+      shop = Api.apple ? open.filter((y) => !y.ac && y.lang !== 'en') : [],
+      rest = open.filter((y) => !y.gc && (!y.img || (y.dt && y.titleEn && y.lang !== 'en')));
+    const x = pick(shop.concat(rest));
+    if (!x) return;
+    swapAt = Date.now() + 6e4;
+    const put = (p) => {
+      const c0 = S.items[x.id];
+      if (!c0 || c0.cover) return;
+      patchId(x.id, false, p);
+      if (p.img) {
+        paint(x.id);
+        soft();
+      }
+    };
+    const slowly = shop.includes(x) && Api.viaRelay ? 12000 : 0;
+    try {
+      if (shop.includes(x)) {
+        const f = await Api.shop(x);
+        put({
+          ...(f?.lang === 'de' && f.img ? { img: f.img, enCover: undefined } : {}),
+          ...(f?.lang === 'de' && f.summary && S.items[x.id] && thin(S.items[x.id])
+            ? { summary: f.summary, sumSrc: f.sumSrc, tc: 2 }
+            : {}),
+          ac: 1,
+        });
+      } else {
+        const l = await Api.covers(x, true);
+        put(l[0] ? { img: l[0], enCover: undefined, gc: 1 } : { gc: 1 });
+      }
+      swapAt = slowly && Date.now() + slowly;
+    } catch {
+      swapAt = Date.now() + 3e5;
+    }
+  }
+  /* Titel, die nicht deutsch aussehen, einmal nachschlagen: deutscher Titel groß, englischer klein darunter */
+  const GERMAN =
+    /[äöüß]|(^|\s)(der|die|das|den|dem|des|ein|eine|einer|und|im|am|vom|zum|zur|von|für|mit|wie|auf|aus|ist|nicht|ich|wir|wenn)(\s|$)/i;
+  let titleAt = 0;
+  const looking = new Set();
+  async function title1(x) {
+    looking.add(x.id);
+    try {
+      const f = await Api.deTitle(x),
+        c0 = S.items[x.id];
+      if (c0 && c0.title === x.title) {
+        /* mit dem deutschen Titel noch einmal nach dem deutschen Cover suchen */
+        patchId(x.id, false, f ? { ...f, dt: 1, ac: undefined, gc: undefined, tc: undefined } : { dt: 1 });
+        if (f) soft();
+        if (f && x.id === openId()) faster();
+      }
+    } catch {
+      titleAt = Date.now() + 6e4;
+    }
+    looking.delete(x.id);
+  }
+  function titles() {
+    if (S.demo || !S.ready || document.hidden || S.imp || S.busy.gen || S.busy.add || S.edit || Date.now() < titleAt) return;
+    /* einmalig: Klassiker, die beim Import falsch eingeordnet wurden */
+    for (const y of list())
+      if (y.type === 'book' && !y.gx && y.genre !== 'Klassiker' && Api.classic(y.genre, y.year))
+        patchId(y.id, false, { genre: 'Klassiker', gx: 1 });
+    const l = list().filter((y) => y.type === 'book' && !y.dt && y.author && !looking.has(y.id) && !GERMAN.test(y.title));
+    l.sort((a, b) => (b.id === openId()) - (a.id === openId()));
+    /* drei gleichzeitig, das geöffnete Buch sofort */
+    for (const y of l.slice(0, Math.max(0, 3 - looking.size) || (l[0]?.id === openId() ? 1 : 0))) title1(y);
+  }
+  setInterval(titles, 1500);
+  setTimeout(warm, 2500);
+  setInterval(warm, 30000);
+  setInterval(faster, 6000);
+
+  /* Fehlende Inhaltstexte. Apple hat die besten. Am iPhone ohne Zwischenstelle wird nur das geöffnete Buch
+     nachgeschlagen, sonst nach und nach jedes. Merker tc: 1 ohne Apple geprüft, 2 mit Apple. */
+  let textAt = 0,
+    textBg = 0;
+  async function texts() {
+    if (S.demo || !S.ready || document.hidden || S.imp || S.busy.gen || S.busy.add || S.edit || S.txt || Date.now() < textAt)
+      return;
+    const lv = Api.apple ? 2 : 1,
+      o = openId(),
+      l = list().filter(
+        (y) => y.author && (y.tc || 0) < lv && thin(y) && (y.dt || GERMAN.test(y.title)) && !S.busy['sum' + y.id],
+      );
+    const x = l.find((y) => y.id === o && y.full) || (Api.apple && Date.now() > textBg ? l.find((y) => y.id !== o) : null);
+    if (!x) return;
+    textBg = Date.now() + (Api.viaRelay ? 2e4 : 8000);
+    S.txt = x.id;
+    if (x.id === o && (!x.summary || foreign(x))) soft();
+    try {
+      const { again, summary, sumSrc, ...p } = await Api.text(x),
+        c0 = S.items[x.id];
+      if (c0 && c0.title === x.title && thin(c0)) {
+        const q = { ...p, tc: again ? 1 : lv };
+        if (summary && (!c0.summary || foreign(c0) || !/^Wikipedia/.test(sumSrc.name))) Object.assign(q, { summary, sumSrc });
+        else if (foreign(c0)) q.summary = q.sumSrc = undefined;
+        patchId(x.id, false, q);
+      }
+      if (again) textAt = Date.now() + 3e5;
+    } catch {
+      textAt = Date.now() + 6e4;
+    }
+    S.txt = '';
+    if (x.id === openId()) soft();
+  }
+  setInterval(texts, 1500);
+  /* Merkzettel für Filme und Serien: Streamingdaten etwa einmal pro Woche auffrischen, ein Titel nach dem anderen.
+     Titel ohne Daten zuerst, dann die ältesten. */
+  let streamAt = Date.now() + 5000;
+  async function streams() {
+    if (
+      S.demo ||
+      !S.ready ||
+      document.hidden ||
+      S.imp ||
+      S.busy.gen ||
+      S.busy.add ||
+      S.edit ||
+      !Api.keys.tmdb ||
+      Date.now() < streamAt
+    )
+      return;
+    const age = (x) => (x.watch?.v ? new Date(x.watch.at).getTime() || 0 : x.watch ? 1 : 0),
+      x = list()
+        .filter((y) => y.type !== 'book' && y.status === 'want' && !S.busy['sum' + y.id] && Date.now() - age(y) > 7 * 864e5)
+        .sort((a, b) => age(a) - age(b))[0];
+    if (!x) {
+      streamAt = Date.now() + 6e4;
+      return;
+    }
+    streamAt = Date.now() + 6e4;
+    try {
+      const p = await Api.streams(x);
+      if (S.items[x.id]) patchId(x.id, false, p);
+      streamAt = Date.now() + 2500;
+      if (route() === 'regal' && wfOn() && S.wf !== 'all') soft();
+    } catch {
+      streamAt = Date.now() + 3e5;
+    }
+  }
+  setInterval(streams, 1000);
+  /* Ähnliche Titel zu den bestbewerteten Titeln vorbereiten, damit „Für dich“ schnell und treffend ist. Einer pro Minute. */
+  let likeAt = Date.now() + 4e4;
+  setInterval(async () => {
+    if (S.demo || !S.ready || document.hidden || S.imp || S.edit || S.txt || Object.keys(S.busy).length || Date.now() < likeAt)
+      return;
+    const x = KS.filter((k) => k === 'book' || Api.keys.tmdb)
+      .flatMap((k) =>
+        taste(k)
+          .filter((y) => y.rating >= 3.5)
+          .slice(0, 14),
+      )
+      .find((y) => y.sq !== SQ && y.full && !S.auto['s' + y.id]);
+    likeAt = Date.now() + 6e4;
+    if (!x) return;
+    S.auto['s' + x.id] = 1;
+    try {
+      const l = (await Api.similar(x)).filter((y) => !same(y, x) && has(y)?.status !== 'done').slice(0, 8);
+      if (S.items[x.id] && S.items[x.id].sq !== SQ)
+        patchId(x.id, false, { similar: l.length ? l.map(strip) : undefined, sq: SQ });
+    } catch {
+      likeAt = Date.now() + 3e5;
+    }
+  }, 5000);
+  /* Große Letterboxd-Importe: beim nächsten Öffnen dort weitermachen, wo die App geschlossen wurde */
+  setTimeout(function more() {
+    if (!S.ready || S.demo || S.busy.gen || S.imp) return void setTimeout(more, 2e4);
+    if (Api.keys.tmdb && Object.values(S.items).some((x) => x.lb && !x.nf)) A.fill();
+  }, 15000);
+  /* Empfehlungen: beim Öffnen und sonst alle drei Minuten nachsehen */
+  setInterval(() => {
+    if (!document.hidden && Date.now() - recAt > 18e4) loadRecs();
+  }, 15000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Date.now() - recAt > 2e4) loadRecs();
+  });
+  /* Bestenlisten der letzten Jahre nach und nach vorbereiten, alle vier Minuten ein Jahr */
+  let shelfAt = Date.now() + 6e4;
+  setInterval(async () => {
+    if (!Api.apple || S.demo || !S.ready || document.hidden || S.imp || S.busy.best || S.busy.add || Date.now() < shelfAt) return;
+    shelfAt = Date.now() + 24e4;
+    const y = Array.from({ length: 12 }, (_, i) => String(GY() - i)).find((v) => oldShelf(Store.meta('best-' + v)));
+    if (y) await yearShelf(y);
+  }, 10000);
+
+  /* Neue Version selbst holen: beim Zurückkommen in die App und alle fünf Minuten nachsehen.
+     Neu geladen wird nur, wenn gerade nichts eingegeben, gesucht oder importiert wird. */
+  let fresh = '',
+    touched = Date.now();
+  const calmNow = () => {
+    const e = document.activeElement,
+      typing = e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName);
+    const filled = S.view === 'login' && [...app.querySelectorAll('input')].some((i) => i.value);
+    return (
+      !typing &&
+      !filled &&
+      !S.edit &&
+      !S.zq &&
+      !S.ge &&
+      !S.del &&
+      !S.imp &&
+      !S.inv &&
+      !$('#sheet') &&
+      !Object.keys(S.busy).length &&
+      !/^(d-|rueckblick)/.test(route()) &&
+      !(route() === 'neu' && S.q)
+    );
+  };
+  async function look4new() {
+    try {
+      if (!fresh) {
+        const r = await fetch('app.js', { cache: 'no-cache' });
+        const v = r.ok && /const VERSION = '([^']+)'/.exec(await r.text())?.[1];
+        /* jede Version nur einmal versuchen, sonst könnte die App endlos neu laden */
+        if (v && v !== VERSION && sessionStorage.getItem('regal-neu') !== v) fresh = v;
+      }
+      return !!fresh;
+    } catch {
+      return false;
+    }
+  }
+  async function renew() {
+    const v = fresh;
+    flush();
+    try {
+      await Promise.all(
+        ['./', 'style.css', 'config.js', 'api.js', 'store.js', 'app.js'].map((f) => fetch(f, { cache: 'reload' })),
+      );
+      if (!calmNow()) return;
+      sessionStorage.setItem('regal-neu', v);
+      sessionStorage.setItem('regal-wo', JSON.stringify([route(), scrollY]));
+      location.reload();
+    } catch {}
+  }
+  if (location.protocol === 'https:' || location.hostname === '127.0.0.1') {
+    for (const t of ['pointerdown', 'keydown', 'wheel', 'touchmove'])
+      addEventListener(t, () => (touched = Date.now()), { passive: true });
+    document.addEventListener('visibilitychange', async () => {
+      if (document.hidden) return;
+      const back = Date.now();
+      if ((await look4new()) && touched < back && calmNow()) renew();
+    });
+    let n = 0;
+    setInterval(async () => {
+      if (document.hidden) return;
+      if (++n % 20 === 0) await look4new();
+      if (fresh && Date.now() - touched > 20000 && calmNow()) renew();
+    }, 15000);
+  }
+  /* nach dem Neuladen an derselben Stelle weitermachen */
+  try {
+    const w = JSON.parse(sessionStorage.getItem('regal-wo') || 'null');
+    sessionStorage.removeItem('regal-wo');
+    if (w) {
+      if (w[0] === route()) scr[w[0]] = w[1];
+      if (sessionStorage.getItem('regal-neu') === VERSION) setTimeout(() => toast('Neue Version geladen'), 900);
+    }
+  } catch {}
+  const afterLogin0 = () => (Store.cloud ? afterLogin() : render());
+  boot();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}

@@ -1,0 +1,142 @@
+/* Speicher: Kopie auf dem Gerät, dazu Supabase, sobald in config.js Zugänge stehen. Offline wird gesammelt und später gesendet. */
+window.Store = (() => {
+  const cfg = window.REGAL_CONFIG || {}, cloud = !!(cfg.supabaseUrl && cfg.supabaseKey && window.supabase);
+  const sb = cloud ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey) : null;
+  let user = null, items = {}, queue = {}, base = {}, since = '', listen = () => {}, busy = false, timer = 0, failed = 0, epoch = 0;
+  const key = k => `regal:${user?.id || 'lokal'}:${k}`;
+  const read = (k, d) => { try { return JSON.parse(localStorage.getItem(key(k))) ?? d; } catch { return d; } };
+  const put = (k, v) => { try { localStorage.setItem(key(k), JSON.stringify(v)); return true; } catch { return false; } };
+  const isMeta = id => id.startsWith('meta-');
+  const emit = () => listen({ items: Object.fromEntries(Object.entries(items).filter(([id]) => !isMeta(id))), pending: Object.keys(queue).length, offline: failed > 0 });
+
+  function load() { items = read('items', {}); queue = read('queue', {}); base = read('base', {}); since = read('since', ''); }
+  /* Zwei Geräte ändern denselben Titel: jede Angabe einzeln vergleichen, damit keins das andere überschreibt.
+     base ist der letzte Stand vom Server, bevor hier etwas geändert wurde. */
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  function mix(old, mine, theirs) {
+    const out = { ...theirs };
+    for (const k of new Set([...Object.keys(old), ...Object.keys(mine)])) if (!eq(old[k], mine[k])) { if (mine[k] === undefined) delete out[k]; else out[k] = mine[k]; }
+    return out;
+  }
+  function save(id, x) {
+    if (cloud && !queue[id]) { base[id] = items[id] || null; put('base', base); }
+    if (x) items[id] = x; else delete items[id];
+    const ok = put('items', items);
+    if (cloud) { queue[id] = (queue[id] || 0) + 1; put('queue', queue); clearTimeout(timer); timer = setTimeout(sync, 500); }
+    return ok;
+  }
+  async function push(e) {
+    for (;;) {
+      const ids = Object.keys(queue).slice(0, 100); if (!ids.length) return;
+      const seen = Object.fromEntries(ids.map(id => [id, queue[id]])), sent = Object.fromEntries(ids.map(id => [id, items[id] || null]));
+      const { error } = await sb.from('items').upsert(ids.map(id => ({ user_id: user.id, id, data: items[id] || {}, deleted: !items[id] })));
+      if (error) throw error; if (e !== epoch) return;
+      for (const id of ids) if (queue[id] === seen[id]) { delete queue[id]; delete base[id]; } else base[id] = sent[id];
+      put('queue', queue); put('base', base);
+    }
+  }
+  async function pull(e) {
+    let changed = false, from = since && new Date(new Date(since) - 5000).toISOString(), page = 0;
+    for (;;) {
+      let q = sb.from('items').select('id,data,deleted,updated_at').order('updated_at').order('id').range(page * 500, page * 500 + 499);
+      if (from) q = q.gt('updated_at', from);
+      const { data, error } = await q; if (error) throw error; if (e !== epoch) return;
+      for (const r of data) {
+        if (r.updated_at > since) since = r.updated_at;
+        if (queue[r.id]) {
+          if (!items[r.id]) continue; // hier gelöscht bleibt gelöscht
+          if (r.deleted) { if (base[r.id]) { delete items[r.id]; delete queue[r.id]; delete base[r.id]; changed = true; } continue; }
+          const m = mix(base[r.id] || {}, items[r.id], r.data); base[r.id] = r.data;
+          if (!eq(m, items[r.id])) { items[r.id] = m; changed = true; }
+          continue;
+        }
+        if (r.deleted) { if (items[r.id]) { delete items[r.id]; changed = true; } } else if (JSON.stringify(items[r.id]) !== JSON.stringify(r.data)) { items[r.id] = r.data; changed = true; }
+      }
+      if (data.length < 500) break; page++;
+    }
+    put('since', since); put('queue', queue); put('base', base); if (changed) put('items', items); return changed;
+  }
+  async function sync() {
+    if (!cloud || !user || busy) return; busy = true; const e = epoch, was = failed; let changed = false;
+    try { changed = await pull(e); await push(e); failed = 0; } catch (err) { failed++; console.warn('Sync', err?.message || err); clearTimeout(timer); timer = setTimeout(sync, Math.min(60000, 3000 * 2 ** failed)); }
+    busy = false; if (e !== epoch) return sync();
+    if (changed || !!was !== !!failed) emit();
+    if (!failed && Object.keys(queue).length) { clearTimeout(timer); timer = setTimeout(sync, 300); }
+  }
+  async function appKeys() {
+    Object.assign(window.Api.keys, read('keys', {}), Object.fromEntries(['tmdb', 'google'].filter(k => cfg[k]).map(k => [k, cfg[k]])));
+    if (!cloud || !user) return;
+    const { data } = await sb.from('app_config').select('key,value');
+    if (data && user) { const o = Object.fromEntries(data.map(r => [r.key, r.value.trim()])); put('keys', o); Object.assign(window.Api.keys, o); }
+  }
+  async function start(u) {
+    epoch++; user = u; items = {}; queue = {}; base = {}; since = ''; failed = 0; load();
+    const k = appKeys().catch(() => {});
+    if (cloud && u && !since) { await Promise.race([sync(), new Promise(r => setTimeout(r, 8000))]); await Promise.race([k, new Promise(r => setTimeout(r, 3000))]); } else sync();
+    emit();
+  }
+  /* Abmelden: alles von diesem Gerät entfernen */
+  function wipe() { for (const k of ['items', 'queue', 'base', 'since', 'keys', 'antworten']) localStorage.removeItem(key(k)); clearTimeout(timer); user = null; epoch++; items = {}; queue = {}; base = {}; since = ''; }
+  const fail = e => { throw Object.assign(new Error(e.message), { code: e.code || e.name, status: e.status }); };
+
+  addEventListener('online', () => sync());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden || Object.keys(queue).length) sync(); });
+  addEventListener('focus', () => sync()); addEventListener('pageshow', () => sync());
+  setInterval(() => { if (!document.hidden) sync(); }, 20000);
+
+  return {
+    cloud, get user() { return user; }, save, sync,
+    async init(fn) {
+      listen = fn;
+      if (!cloud) { user = null; await start(null); return true; }
+      const { data } = await sb.auth.getSession();
+      sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT' && user) { user = null; epoch++; fn({ signedOut: true }); } if (ev === 'PASSWORD_RECOVERY') fn({ recovery: true }); });
+      if (!data.session) return false;
+      await start(data.session.user); return true;
+    },
+    meta: id => items['meta-' + id], setMeta: (id, v) => save('meta-' + id, v),
+    async signIn(email, password) { const { data, error } = await sb.auth.signInWithPassword({ email, password }); if (error) fail(error); await start(data.user); },
+    async signUp(email, password, name) {
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name } } }); if (error) fail(error);
+      if (!data.session) return false;
+      await sb.from('profiles').upsert({ user_id: data.user.id, name }); await start(data.user); return true;
+    },
+    async signOut() { await sync(); for (let i = 0; busy && i < 40; i++) await new Promise(r => setTimeout(r, 100)); wipe(); await sb.auth.signOut({ scope: 'local' }); },
+    async deleteAccount() { const { error } = await sb.rpc('delete_account'); if (error) fail(error); wipe(); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); },
+    async profile(name) { if (name) { const { error } = await sb.from('profiles').upsert({ user_id: user.id, name }); if (error) fail(error); return name; } const { data } = await sb.from('profiles').select('name').maybeSingle(); if (data) return data.name; const n = (user.user_metadata?.name || user.email.split('@')[0]).slice(0, 40); await sb.from('profiles').upsert({ user_id: user.id, name: n }); return n; },
+    /* der noch gültige Link. Ein neuer macht den alten ungültig, deshalb nur auf ausdrücklichen Wunsch. */
+    async openInvite() { const { data } = await sb.from('invites').select('code,expires_at').eq('user_id', user.id).gt('expires_at', new Date().toISOString()).order('expires_at', { ascending: false }).limit(1); return data?.[0]?.code || null; },
+    async invite() { const { data, error } = await sb.rpc('create_invite'); if (error) fail(error); return data; },
+    async accept(code) { const { data, error } = await sb.rpc('accept_invite', { invite: code }); if (error) fail(error); return data; },
+    async friends() { const { data, error } = await sb.rpc('friends_overview'); if (error) fail(error); return data || []; },
+    /* Zwischenstelle für Apples Buchkatalog, gibt es erst nach dem SQL zu Update 15 */
+    async apple(q, n) {
+      if (!cloud || !user) throw Object.assign(new Error('nicht angemeldet'), { status: 401 });
+      const { data, error } = await sb.rpc('apple_books', { q, n });
+      if (error) fail(error);
+      if (data?.error) throw Object.assign(new Error('Apple ' + data.error), { status: data.error });
+      return data;
+    },
+    /* Empfehlungen und ganze Listen gibt es erst, wenn das SQL zu Update 12 ausgeführt ist. null heißt: noch nicht vorhanden. */
+    async recs() {
+      if (!cloud || !user) return null;
+      const late = read('antworten', []);
+      for (const a of late) { const { error } = await sb.rpc('answer_recommendations', a); if (error) break; put('antworten', read('antworten', []).filter(b => b.ids[0] !== a.ids[0])); }
+      const { data, error } = await sb.rpc('open_recommendations');
+      if (error) { if (error.code === 'PGRST202' || error.code === '42883') return null; fail(error); }
+      const done = new Set(read('antworten', []).flatMap(a => a.ids)); return (data || []).filter(r => !done.has(r.id));
+    },
+    async recommend(to, key, item, message) { const { data, error } = await sb.rpc('send_recommendation', { to_ids: to, item_key: key, item, message }); if (error) fail(error); return data; },
+    /* ohne Netz gemerkt und beim nächsten Laden nachgeholt */
+    async answerRec(ids, accepted) { const a = { ids, accepted }; put('antworten', [...read('antworten', []), a]); const { error } = await sb.rpc('answer_recommendations', a); if (!error) put('antworten', read('antworten', []).filter(b => b.ids[0] !== ids[0])); },
+    async friendTitles(friend, kind) { const { data, error } = await sb.rpc('friend_titles', { friend, kind }); if (error) fail(error); return data || []; },
+    async unfriend(id) { const { error } = await sb.rpc('remove_friend', { friend: id }); if (error) fail(error); },
+    async chart(id) { if (!cloud || !user) return null; const { data } = await sb.from('charts').select('data,updated_at').eq('id', id).maybeSingle(); return data; },
+    /* eigenes Cover: ohne Konto als kleines Bild auf dem Gerät, sonst im Online-Speicher */
+    async uploadCover(blob) {
+      if (!cloud || !user) return new Promise((r, j) => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = j; f.readAsDataURL(blob); });
+      const path = `${user.id}/${crypto.randomUUID()}.jpg`, { error } = await sb.storage.from('covers').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }); if (error) fail(error);
+      return sb.storage.from('covers').getPublicUrl(path).data.publicUrl;
+    },
+  };
+})();
