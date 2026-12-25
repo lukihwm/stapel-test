@@ -162,3 +162,6 @@ window.Store = (() => {
     },
   };
 })();
+
+/* Englisch gewählt: Übersetzung laden, bevor app.js startet. Fehlt die Datei, bleibt Stapel deutsch. */
+try { if (localStorage.getItem('stapel-sprache') === 'en') document.write('<script src="en.js"><\/script>'); } catch {}

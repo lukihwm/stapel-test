@@ -1191,7 +1191,8 @@ blockquote footer button {
   gap: 8px;
   margin: 6px 0 16px;
 }
-.pv span {
+.pv span,
+.pv a {
   background: var(--field);
   border-radius: 99px;
   padding: 8px 15px;
@@ -2011,4 +2012,21 @@ a.btn {
   .top:has(.big) {
     transition: none;
   }
+}
+
+.pv a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.pv a:active {
+  opacity: 0.6;
+}
+.pv a svg {
+  width: 13px;
+  height: 13px;
+  opacity: 0.7;
 }
