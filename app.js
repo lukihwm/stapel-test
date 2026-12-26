@@ -9,7 +9,9 @@
     MARK = /[\u0001\u0002]/g,
     KEEP = (s) => '\u0001' + String(s ?? '').replace(MARK, '') + '\u0002',
     TX = (s) => (LG ? LG.text(String(s ?? '')) : String(s ?? '')).replace(MARK, ''),
-    HTML = (h) => (LG ? LG.html(h) : h).replace(MARK, '');
+    /* fertige Texte in beiden Sprachen aus datenschutz.html, gehen nicht durch die Übersetzung */
+    RAW = '<i data-raw></i>',
+    HTML = (h) => (LG ? LG.html(h) : h).replace(MARK, '').replace(RAW, () => S.ds || '');
   const esc = (s) => {
     const t = String(s ?? '')
       .replace(MARK, '')
@@ -526,11 +528,19 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '25.12.2026, 23:58 Uhr';
+  const VERSION = '26.12.2026, 12:44 Uhr';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 24,
+      d: '2026-12-26',
+      l: [
+        ['lock', 'Kontakt und Datenschutz', 'Was Stapel speichert und wer es sieht.'],
+        ['turn', 'Passwort vergessen', 'Auf der Anmeldeseite, mit Code per Mail.'],
+      ],
+    },
     {
       n: 23,
       d: '2026-12-25',
@@ -1704,10 +1714,12 @@
     return `<div class="login"><h1>Passwort vergessen</h1><p class="lgt">Du bekommst einen Code per Mail und legst damit ein neues Passwort fest.</p><form id="pf" class="fl" style="gap:14px"><div><label class="lab" for="p-mail">E-Mail</label><input id="p-mail" type="email" autocomplete="username" value="${m}" required></div>${err}${btn('Code anfordern')}</form>${uline('pwback', 'Zurück zur Anmeldung', 14)}</div>`;
   };
   const loginView = () => {
+    if (S.auth === 'info')
+      return `<div class="top"><button class="ic" data-a="infoback" aria-label="Zurück">${ico('back')}</button><h1>Kontakt und Datenschutz</h1></div><div style="max-width:600px">${dsView()}</div>`;
     if (/^(pw|code|link)$/.test(S.auth)) return pwView();
     const up = S.auth === 'up';
     return `<div class="login"><h1>Stapel</h1><p class="lgt">${pendingInvite ? 'Du bist eingeladen. Leg ein Konto an oder melde dich an, dann seid ihr verbunden.' : 'Deine Bücher, Filme und Serien an einem Ort.'}</p>
-  <form id="lf" class="fl" style="gap:14px">${up ? '<div><label class="lab" for="l-name">Dein Name</label><input id="l-name" autocomplete="name" maxlength="40" required></div>' : ''}<div><label class="lab" for="l-mail">E-Mail</label><input id="l-mail" type="email" autocomplete="username" required></div><div><label class="lab" for="l-pw">Passwort</label><input id="l-pw" type="password" minlength="8" autocomplete="${up ? 'new-password' : 'current-password'}" required></div>${S.err.auth ? `<p class="note" style="margin:0">${esc(TX(S.err.auth))}</p>` : ''}<button class="btn w"${S.busy.auth ? ' disabled' : ''}>${S.busy.auth ? 'Einen Moment' : up ? 'Konto anlegen' : 'Anmelden'}</button></form>${up ? '' : uline('pwmail', 'Passwort vergessen?', 14)}<p style="margin-top:${up ? 14 : 0}px;text-align:center"><button data-a="authsw" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">${up ? 'Ich habe schon ein Konto' : 'Neues Konto anlegen'}</button></p>${langLine()}${homeLogin()}</div>`;
+  <form id="lf" class="fl" style="gap:14px">${up ? '<div><label class="lab" for="l-name">Dein Name</label><input id="l-name" autocomplete="name" maxlength="40" required></div>' : ''}<div><label class="lab" for="l-mail">E-Mail</label><input id="l-mail" type="email" autocomplete="username" required></div><div><label class="lab" for="l-pw">Passwort</label><input id="l-pw" type="password" minlength="8" autocomplete="${up ? 'new-password' : 'current-password'}" required></div>${S.err.auth ? `<p class="note" style="margin:0">${esc(TX(S.err.auth))}</p>` : ''}<button class="btn w"${S.busy.auth ? ' disabled' : ''}>${S.busy.auth ? 'Einen Moment' : up ? 'Konto anlegen' : 'Anmelden'}</button></form>${up ? '' : uline('pwmail', 'Passwort vergessen?', 14)}<p style="margin-top:${up ? 14 : 0}px;text-align:center"><button data-a="authsw" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">${up ? 'Ich habe schon ein Konto' : 'Neues Konto anlegen'}</button></p>${langLine()}${uline('info', 'Kontakt und Datenschutz', 0)}${homeLogin()}</div>`;
   };
   V.zitate = () => {
     const l = list().filter((x) => x.quotes?.length);
@@ -2119,7 +2131,7 @@
   <div class="mg">${row('', 'Jahresrückblick', GY(), 'recap')}${row('zitate', 'Zitate', q || '')}</div>
   <div class="mg">${row('m-dienste', 'Meine Streamingdienste', my.length ? (my.length < 3 ? my.map((k) => DN[k]).join(', ') : my.length + ' gewählt') : 'Auswählen')}${miss().length && !S.demo ? row('m-cover', 'Cover und Angaben ergänzen', S.busy.gen ? 'Läuft' : miss().length + ' Titel') : ''}</div>
   <div class="mg">${row('m-goodreads', 'Goodreads importieren')}${row('m-letterboxd', 'Letterboxd importieren')}${row('m-historie', 'Historie exportieren')}${row('m-sichern', 'Daten sichern')}${canHome() ? row('m-home', 'Auf den Home-Bildschirm') : ''}</div>
-  <div class="mg">${row('m-farbe', 'Erscheinungsbild', themes.find((t) => t[0] === theme())[1])}${row('m-sprache', 'Sprache', KEEP(LG ? 'English' : 'Deutsch'))}${row('m-konto', Store.cloud ? 'Dein Konto' : 'Nur auf diesem Gerät', esc(S.name || ''))}${row('m-neues', 'Was ist neu')}${S.fb ? row('m-feedback', 'Feedback senden') : ''}${S.fb?.owner ? row('m-eingang', 'Feedback lesen', fbOpen().length || '') : ''}${row('m-quellen', 'Quellen')}</div>
+  <div class="mg">${row('m-farbe', 'Erscheinungsbild', themes.find((t) => t[0] === theme())[1])}${row('m-sprache', 'Sprache', KEEP(LG ? 'English' : 'Deutsch'))}${row('m-konto', Store.cloud ? 'Dein Konto' : 'Nur auf diesem Gerät', esc(S.name || ''))}${row('m-neues', 'Was ist neu')}${S.fb ? row('m-feedback', 'Feedback senden') : ''}${S.fb?.owner ? row('m-eingang', 'Feedback lesen', fbOpen().length || '') : ''}${row('m-quellen', 'Quellen')}${row('m-kontakt', 'Kontakt und Datenschutz')}</div>
   <p class="mut sm">Version ${VERSION}. Neue Versionen lädt die App von selbst.</p></div>`;
   };
   const newsList = (l) =>
@@ -2296,6 +2308,35 @@
         ? `<p class="mut" style="margin:4px 0 14px">${esc(Store.user?.email)}</p><form id="nf"><label class="lab" for="myname">So sehen dich Freunde</label><div style="display:flex;gap:10px"><input id="myname" maxlength="40" value="${esc(S.name)}"><button class="btn s">Sichern</button></div></form>${S.pwo ? `<form id="pwf" style="margin-top:18px"><input type="email" autocomplete="username" value="${esc(Store.user?.email)}" hidden><label class="lab" for="my-pw">Neues Passwort</label><div style="display:flex;gap:10px"><input id="my-pw" type="password" minlength="8" autocomplete="new-password" required><button class="btn s">Sichern</button></div></form>` : '<p style="margin-top:14px"><button class="btn s w" data-a="pwopen">Passwort ändern</button></p>'}<p style="margin-top:14px"><button class="btn s w" data-a="out">Abmelden</button></p>${S.del === 'konto' ? `<div class="note" style="margin-top:16px"><p style="margin-bottom:12px">Dein Konto und alle Titel, Bewertungen, Notizen und Zitate werden endgültig gelöscht. Sichere sie vorher, wenn du sie behalten willst.</p><span class="two"><button class="btn" data-a="delacc" style="text-decoration:none">Endgültig löschen</button><button class="btn s" data-a="del0" style="text-decoration:none">Behalten</button></span></div>` : '<p style="margin-top:8px"><button class="mut" data-a="askacc" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Konto löschen</button></p>'}`
         : `<p style="margin-top:8px">Deine Daten liegen zurzeit nur in diesem Browser. Sobald in der Datei config.js deine Supabase-Zugänge stehen, kannst du dich anmelden, Geräte abgleichen und Freunde einladen.</p>`,
     );
+  /* Kontakt und Datenschutz steht in datenschutz.html, damit es auch eine Adresse zum Verlinken gibt. Das Impressum erscheint, sobald dort eine Anschrift steht. */
+  async function loadDs() {
+    if (S.ds || S.busy.ds) return;
+    S.busy.ds = true;
+    S.err.ds = '';
+    try {
+      const r = await fetch('datenschutz.html');
+      if (!r.ok) throw 0;
+      const d = new DOMParser().parseFromString(await r.text(), 'text/html'),
+        [a, b] = ['#stapel', '#allgemein'].map((q) => d.querySelector(q)),
+        imp = a.querySelector('.imp');
+      imp.hidden = !imp.querySelector('.adr').textContent.trim();
+      b.open = false;
+      S.ds = a.outerHTML + b.outerHTML;
+    } catch {
+      S.err.ds = 1;
+    }
+    S.busy.ds = false;
+    if (route() === 'm-kontakt' || S.auth === 'info') render();
+  }
+  const dsView = () => {
+    if (!S.ds && !S.err.ds) setTimeout(loadDs);
+    return S.ds
+      ? RAW
+      : S.err.ds
+        ? `<p style="margin:8px 0 16px">Die Seite lässt sich gerade nicht laden.</p><button class="btn s" data-a="dsagain">Noch einmal versuchen</button><p style="margin-top:18px">${KEEP('<a href="mailto:stapel.app.mail@gmail.com" style="color:inherit">stapel.app.mail@gmail.com</a>')}</p>`
+        : '<p class="load">Einen Moment</p>';
+  };
+  V['m-kontakt'] = () => mpage('Kontakt und Datenschutz', dsView());
   V['m-quellen'] = () =>
     mpage(
       'Quellen',
@@ -3829,6 +3870,21 @@
       render();
       if (S.pwo) $('#my-pw')?.focus();
     },
+    info() {
+      S.was = S.auth === 'up' ? 'up' : 'in';
+      S.auth = 'info';
+      render();
+      scrollTo(0, 0);
+    },
+    infoback() {
+      S.auth = S.was || 'in';
+      render();
+      scrollTo(0, 0);
+    },
+    dsagain() {
+      S.err.ds = '';
+      render();
+    },
     authsw() {
       S.auth = S.auth === 'up' ? 'in' : 'up';
       S.err.auth = '';
@@ -4654,6 +4710,13 @@
     if (b && !b.disabled) A[b.dataset.a]?.(b.dataset.v);
   });
   app.addEventListener('click', (e) => {
+    /* Sprungmarken im Datenschutztext sind keine Seiten der App */
+    const j = e.target.closest('.ds a[href^="#"]');
+    if (j) {
+      e.preventDefault();
+      document.getElementById(j.hash.slice(1))?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' });
+      return;
+    }
     const b = e.target.closest('[data-a]');
     const ae = document.activeElement;
     if (b && !b.closest('form') && /^(INPUT|TEXTAREA|SELECT)$/.test(ae?.tagName)) ae.blur();

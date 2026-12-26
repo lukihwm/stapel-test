@@ -121,7 +121,15 @@ window.Store = (() => {
     /* dasselbe Passwort wie vorher ist kein Fehler */
     async newPw(password) { const { error } = await sb.auth.updateUser({ password }); if (error && error.code !== 'same_password') fail(error); },
     async signOut() { await sync(); for (let i = 0; busy && i < 40; i++) await new Promise(r => setTimeout(r, 100)); wipe(); await sb.auth.signOut({ scope: 'local' }); },
-    async deleteAccount() { const { error } = await sb.rpc('delete_account'); if (error) fail(error); wipe(); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); },
+    /* eigene Cover liegen getrennt von der Datenbank, deshalb zuerst einzeln löschen */
+    async deleteAccount() {
+      const box = sb.storage.from('covers');
+      for (let i = 0; i < 30; i++) {
+        const { data, error } = await box.list(user.id, { limit: 100 }); if (error) fail(error);
+        if (!data?.length) break;
+        const { error: e2 } = await box.remove(data.map(f => `${user.id}/${f.name}`)); if (e2) fail(e2);
+      }
+      const { error } = await sb.rpc('delete_account'); if (error) fail(error); wipe(); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); },
     async profile(name) { if (name) { const { error } = await sb.from('profiles').upsert({ user_id: user.id, name }); if (error) fail(error); return name; } const { data } = await sb.from('profiles').select('name').maybeSingle(); if (data) return data.name; const n = (user.user_metadata?.name || user.email.split('@')[0]).slice(0, 40); await sb.from('profiles').upsert({ user_id: user.id, name: n }); return n; },
     /* der noch gültige Link. Ein neuer macht den alten ungültig, deshalb nur auf ausdrücklichen Wunsch. */
     async openInvite() { const { data } = await sb.from('invites').select('code,expires_at').eq('user_id', user.id).gt('expires_at', new Date().toISOString()).order('expires_at', { ascending: false }).limit(1); return data?.[0]?.code || null; },
