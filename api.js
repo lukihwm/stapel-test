@@ -141,9 +141,17 @@ window.Api = (() => {
   const shopGet = (term, n, timeout) => APPLE
     ? get(`https://itunes.apple.com/search?country=de&media=ebook&limit=${n}&term=${encodeURIComponent(term)}`, { timeout })
     : relay(term, n);
+  /* dieselbe Suche kurz hintereinander (Inhalt, Bewertung) fragt Apple nur einmal */
+  const shopMemo = new Map();
+  function shopOnce(term) {
+    const old = shopMemo.get(term); if (old && Date.now() - old.at < 3e5) return old.p;
+    const p = shopGet(term, 25, 7000); shopMemo.set(term, { at: Date.now(), p }); p.catch(() => shopMemo.delete(term));
+    if (shopMemo.size > 40) shopMemo.delete(shopMemo.keys().next().value);
+    return p;
+  }
   async function apple(q) {
     if (!shopOn()) return [];
-    const b = await shopGet(String(q).slice(0, 110), 25, 7000);
+    const b = await shopOnce(String(q).slice(0, 110));
     return (b.results || []).filter(d => d.trackName && d.artistName).map((d, i) => {
       const text = plain(d.description), names = d.artistName.split(/\s*,\s*|\s+&\s+/).filter(Boolean);
       return drop({
@@ -762,6 +770,25 @@ window.Api = (() => {
     const l = tv ? tv.map(c => ({ ...c, character: [...(c.roles || [])].sort((p, q) => (q.episode_count || 0) - (p.episode_count || 0))[0]?.character })).sort((p, q) => (q.total_episode_count || 0) - (p.total_episode_count || 0) || p.order - q.order) : [...(d.credits?.cast || [])].sort((p, q) => p.order - q.order);
     return l.filter(c => c.id && c.name && !seen.has(c.id) && seen.add(c.id)).slice(0, 12).map(c => drop({ id: c.id, n: c.name, r: (c.character || '').slice(0, 80) || undefined, p: c.profile_path || undefined }));
   }
+  /* Durchschnitt aller Nutzer eines Dienstes auf 5 Sterne: r Wert, n Zahl der Bewertungen, s Dienst. Unter drei Bewertungen sagt er nichts, dann ist n 0. */
+  const crowdOf = (r, n, s) => r > 0 && n > 2 ? { r: Math.round(Math.min(r, 5) * 100) / 100, n, s } : { n: 0 };
+  const screenCrowd = d => crowdOf(d.vote_average / 2, d.vote_count, 'TMDB');
+  /* Bücher: Apple Books in Deutschland. Hat dort kaum jemand bewertet, zählt Open Library mit, der mit mehr Bewertungen gewinnt.
+     Der Titel muss genau passen, sonst stünde bei Band 1 die Bewertung des Sammelbands. */
+  async function crowd(x) {
+    if (x.type !== 'book') { const id = x.tmdb || (await findScreen(x))?.tmdb; return id ? screenCrowd(await tmdb(`${kind(x.type)}/${id}`)) : { n: 0 }; }
+    const main = headOf(x.title), last = lastName(x.author), t = [x.title, main].map(fold); let err;
+    const a = (await apple(`${main} ${last}`).catch(e => { err = e; return []; }))
+      .filter(y => y.votes && y.stars && [y.title, headOf(y.title)].some(v => t.includes(fold(v))) && y.names.some(n => lastName(n) === last)).sort((p, q) => q.votes - p.votes)[0];
+    const A = a ? crowdOf(a.stars, a.votes, 'Apple Books') : { n: 0 }; if (A.n > 4) return A;
+    const O = await (async () => {
+      const k = x.ol || (await findBook(x))?.ol; if (!k) return { n: 0 };
+      const d = (await get(`${OL}/search.json?q=${encodeURIComponent(`key:"${k}"`)}&limit=1&fields=key,ratings_average,ratings_count`)).docs?.[0];
+      return d ? crowdOf(d.ratings_average, d.ratings_count, 'Open Library') : { n: 0 };
+    })().catch(e => { err = e; return { n: 0 }; });
+    const best = O.n > A.n ? O : A; if (!best.n && err) throw err;
+    return best;
+  }
   const castQ = k => k === 'tv' ? 'aggregate_credits' : 'credits';
   async function cast(x) {
     const id = x.tmdb || (await findScreen(x))?.tmdb; if (!id) return [];
@@ -798,7 +825,7 @@ window.Api = (() => {
     if (!id) { const f = await findScreen(x); if (!f) return {}; p = merge(x, f); id = f.tmdb; }
     const d = await tmdb(`${k}/${id}`, { append_to_response: castQ(k) + ',translations,watch/providers' });
     const c = card(d, x.type), en = d.translations?.translations?.find(t => t.iso_639_1 === 'en')?.data || {}, enT = en.title || en.name;
-    Object.assign(p, { tmdb: id, img: c.img, back: c.back, watch: watch(d), cast: castOf(d) });
+    Object.assign(p, { tmdb: id, img: c.img, back: c.back, watch: watch(d), cast: castOf(d), pub: { ...screenCrowd(d), d: TODAY().toLocaleDateString('sv') } });
     if (!x.year && c.year) p.year = c.year;
     if (!x.genre && c.genre) p.genre = c.genre;
     if (!x.titleEn && !p.titleEn) { const e = c.titleEn || enT; p.titleEn = e && kt(e) !== kt(p.title || x.title) ? e : ''; }
@@ -885,7 +912,7 @@ window.Api = (() => {
     similar: x => x.type === 'book' ? similarBooks(x) : similarScreen(x),
     best: (type, f, own) => type === 'book' ? bestBooks(f, own) : bestScreen(type, f),
     harvest, bestFile, streams, englishText, goto, goQuery, goLinks,
-    trendingBooks, get apple() { return shopOn(); }, get viaRelay() { return !APPLE && !!relay; }, needRelay: !APPLE, setRelay: (f, g) => { relay = f; relayNew = g; }, soldBooks, newBooks, newFilms, newSeason, inDays, shop: appleOne, covers: coverChoices, text: bookText, german, by: (type, name, x) => type === 'book' ? byAuthor(name, x?.author === name ? x.ol : '') : byMaker(name, x), deTitle, classic,
+    trendingBooks, crowd, get apple() { return shopOn(); }, get viaRelay() { return !APPLE && !!relay; }, needRelay: !APPLE, setRelay: (f, g) => { relay = f; relayNew = g; }, soldBooks, newBooks, newFilms, newSeason, inDays, shop: appleOne, covers: coverChoices, text: bookText, german, by: (type, name, x) => type === 'book' ? byAuthor(name, x?.author === name ? x.ol : '') : byMaker(name, x), deTitle, classic,
     /* große Bilder für die Titelseite */
     large: u => String(u || '').replace(/-M\.jpg$/, '-L.jpg').replace('/t/p/w342/', '/t/p/w500/').replace(/(mzstatic\.com\/.*)\/\d+x\d+bb/, '$1/1000x1000bb'),
   };

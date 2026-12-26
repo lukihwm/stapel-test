@@ -2304,3 +2304,54 @@ html:not([lang='en']) :is(.ds, .dsp) .en {
 .ds .imp h2 {
   margin-top: 34px;
 }
+/* Bewertung der anderen */
+.crowd {
+  margin: -12px 0 22px;
+  min-height: 24px;
+}
+.crowd .st {
+  font-size: 17px;
+}
+.crowd b {
+  font-size: 17px;
+  margin: 0 4px 0 2px;
+}
+/* Freunde von Freunden */
+.fofr {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  margin: -14px 0 26px;
+  font-weight: 600;
+}
+.avs {
+  display: flex;
+}
+.avs .av {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.avs .av + .av {
+  margin-left: -10px;
+}
+.fr.fof {
+  padding: 12px 0;
+}
+.fr.fof strong {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.fof .btn,
+.rq .btn {
+  min-height: 44px;
+  padding: 0 18px;
+}
+.rq {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.rq + .rq {
+  margin-top: 12px;
+}

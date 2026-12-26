@@ -505,6 +505,9 @@
     gm: false,
     fl: {},
     recIn: null,
+    rq: null,
+    fof: {},
+    showfr: null,
     per: {},
     ch: { book: 'sold', film: 'top', series: 'tops' },
     cg: '',
@@ -528,11 +531,20 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '26.12.2026, 12:44 Uhr';
+  const VERSION = '26.12.2026, 23:24 Uhr';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 25,
+      d: '2026-12-26',
+      l: [
+        ['people', 'Freunde von Freunden', 'Ansehen und anfragen. Abschalten: „Dein Konto“.'],
+        ['star', 'Bewertung der anderen', 'Steht jetzt auf der Seite jedes Titels.'],
+        ['ok', 'Merkzettel ohne Sterne', 'Bewerten kannst du, sobald du fertig bist.'],
+      ],
+    },
     {
       n: 24,
       d: '2026-12-26',
@@ -678,6 +690,18 @@
   }
   const stars = (r, c = '') =>
     `<span class="st ${c}" style="--r:${(r || 0) * 20}%" role="img" aria-label="${r ? nf(r, 2) + ' von 5 Sternen' : 'Nicht bewertet'}"></span>`;
+  /* Auf dem Merkzettel zählt keine Bewertung. Eine frühere bleibt gespeichert und kommt mit „Gelesen“ zurück. */
+  const rat = (x) => (x.status === 'want' ? 0 : x.rating || 0);
+  /* Durchschnitt der anderen: Sterne und dahinter die Zahl mit einer Stelle */
+  const nf1 = (n) => Number(n).toLocaleString(LG ? 'en-US' : 'de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+    crowdStars = (r) => `${stars(r)} <b class="num">${nf1(r)}</b>`;
+  const crowdOld = (x) => !x.pub?.d || Date.now() - new Date(x.pub.d) > 30 * 864e5;
+  const crowdLine = (x, id) =>
+    x.pub?.n
+      ? `<p class="crowd">${crowdStars(x.pub.r)} <span class="mut sm num">${nf(x.pub.n)} Bewertungen, ${esc(x.pub.s)}</span></p>`
+      : S.busy['pub' + id]
+        ? '<p class="crowd" aria-hidden="true">&nbsp;</p>'
+        : '';
   const epi = (x) => (x.eps?.length ? x.eps.reduce((a, b) => a + b, 0) : x.episodes || 0),
     total = (x) => (x.type === 'series' ? epi(x) : x.format === 'audio' ? x.minutes : x.pages);
   const sePos = (x) => {
@@ -793,7 +817,7 @@
     `<div class="rows">${l
       .map(
         (x, i) =>
-          `<button ${tid(x)} style="--i:${Math.min(i, 16)}">${cover(x)}<span><b>${tt(x)}</b><span class="mut sm num">${esc([x.author, x.year].filter(Boolean).join(', '))}</span></span>${x.rating ? stars(x.rating) : x.status === 'now' && pct(x) ? `<span class="mut sm num">${pct(x)} %</span>` : gotOf(x) ? `<i class="got in" role="img" aria-label="Besitze ich">${ico('ok')}</i>` : '<span></span>'}</button>`,
+          `<button ${tid(x)} style="--i:${Math.min(i, 16)}">${cover(x)}<span><b>${tt(x)}</b><span class="mut sm num">${esc([x.author, x.year].filter(Boolean).join(', '))}</span></span>${rat(x) ? stars(x.rating) : x.status === 'now' && pct(x) ? `<span class="mut sm num">${pct(x)} %</span>` : gotOf(x) ? `<i class="got in" role="img" aria-label="Besitze ich">${ico('ok')}</i>` : '<span></span>'}</button>`,
       )
       .join('')}</div>`;
   const look = () => (S.kind === 'book' ? S.look : S.look2);
@@ -804,7 +828,7 @@
       ? spines(l)
       : look() === 'list' && !gmOn()
         ? rowsOf(l)
-        : `<div class="grid" id="grid">${l.map((x, i) => `<button style="--i:${Math.min(i, 16)}" ${gmOn() ? `data-a="gotit" data-v="${x.id}" aria-pressed="${gotOf(x)}"` : `data-a="go" data-v="t-${x.id}"`} aria-label="${tt(x)}, ${esc(x.author)}${gotOf(x) && !gmOn() ? ', besitze ich' : ''}">${cover(x)}${gotOf(x) || gmOn() ? `<i class="got${gotOf(x) ? '' : ' no'}">${gotOf(x) ? ico('ok') : ''}</i>` : ''}${x.rating ? stars(x.rating) : ''}</button>`).join('')}</div>`;
+        : `<div class="grid" id="grid">${l.map((x, i) => `<button style="--i:${Math.min(i, 16)}" ${gmOn() ? `data-a="gotit" data-v="${x.id}" aria-pressed="${gotOf(x)}"` : `data-a="go" data-v="t-${x.id}"`} aria-label="${tt(x)}, ${esc(x.author)}${gotOf(x) && !gmOn() ? ', besitze ich' : ''}">${cover(x)}${gotOf(x) || gmOn() ? `<i class="got${gotOf(x) ? '' : ' no'}">${gotOf(x) ? ico('ok') : ''}</i>` : ''}${rat(x) ? stars(x.rating) : ''}</button>`).join('')}</div>`;
   /* Szenenbild von TMDB, sonst eine gezeichnete Kulisse */
   function scene(x) {
     if (okUrl(x.back)) return `<div class="scn real" style="--a:${tone(x)}" aria-hidden="true">${image(x.back)}</div>`;
@@ -867,14 +891,14 @@
     const dk = (x) => x.finished || x.quit || x.added || '',
       k = {
         date: (a, b) => dk(b).localeCompare(dk(a)),
-        rating: (a, b) => (b.rating || 0) - (a.rating || 0),
+        rating: (a, b) => rat(b) - rat(a),
         title: (a, b) => tn(a).localeCompare(tn(b), LG ? 'en' : 'de'),
         author: (a, b) => (a.author || '').localeCompare(b.author || '', 'de'),
       }[S.sort];
     sh.sort(k);
     const W = !sh.length ? null : wfOn() ? wfilter(sh) : gfOn() ? gfilter(sh) : null;
     if (W) sh = W.list;
-    return `<div class="top">${kindTabs()}<span style="flex:1"></span><button class="ic" data-a="find" aria-label="Im Regal suchen" aria-expanded="${S.find != null}">${ico(S.find != null ? 'x' : 'find')}</button>${Store.cloud ? `<button class="ic${recGroups().length ? ' dot' : ''}" data-a="go" data-v="freunde" aria-label="Freunde${recGroups().length ? ', neue Empfehlungen' : ''}">${ico('people')}</button>` : ''}<button class="ic${fbNew() ? ' dot' : ''}" data-a="go" data-v="mehr" aria-label="Mehr${fbNew() ? ', neues Feedback' : ''}">${ico('more')}</button></div>${demoNote()}
+    return `<div class="top">${kindTabs()}<span style="flex:1"></span><button class="ic" data-a="find" aria-label="Im Regal suchen" aria-expanded="${S.find != null}">${ico(S.find != null ? 'x' : 'find')}</button>${Store.cloud ? `<button class="ic${recGroups().length || S.rq?.length ? ' dot' : ''}" data-a="go" data-v="freunde" aria-label="Freunde${S.rq?.length ? ', neue Anfrage' : recGroups().length ? ', neue Empfehlungen' : ''}">${ico('people')}</button>` : ''}<button class="ic${fbNew() ? ' dot' : ''}" data-a="go" data-v="mehr" aria-label="Mehr${fbNew() ? ', neues Feedback' : ''}">${ico('more')}</button></div>${demoNote()}
   ${
     S.find != null
       ? `<input id="find" type="search" placeholder="Titel, Name oder Genre" aria-label="Im Regal suchen" value="${esc(S.find)}">`
@@ -925,7 +949,7 @@
   const label = (x) => (stOf(x).find((s) => s[0] === x.status) || [])[1] || '';
   const item = (x, i, src, rk) => {
     const h = has(x);
-    return `<button class="li${rk ? ' rk' : ''}${rk && i > 98 ? ' r3' : ''}" style="--i:${i}" data-a="open" data-v="${src}:${i}">${rk ? `<span class="num">${i + 1}</span>` : ''}${cover(h || x)}<span><strong>${tt(x)}</strong>${tn2(x) ? `<span class="mut sm" style="display:block;line-height:1.3">${tt2(x)}</span>` : ''}<span class="mut sm">${esc([src === 'per' ? '' : x.author, x.year].filter(Boolean).join(', '))}</span>${x.imdb ? `<p class="sm num" style="font-weight:600">IMDb ${nf(x.imdb, 1)}</p>` : x.score ? `<p class="sm num" style="font-weight:600">TMDB ${nf(x.score, 1)}</p>` : x.stars ? `<p style="margin-top:4px">${stars(x.stars)}${x.count ? ` <span class="mut sm num">${nf(x.count)}</span>` : ''}</p>` : ''}${x.reason ? `<p>${esc(TX(x.reason))}</p>` : ''}${h ? `<p class="sm" style="font-weight:600">${label(h)}${h.rating ? ', ' + nf(h.rating, 2) + ' Sterne' : ''}</p>` : ''}</span></button>`;
+    return `<button class="li${rk ? ' rk' : ''}${rk && i > 98 ? ' r3' : ''}" style="--i:${i}" data-a="open" data-v="${src}:${i}">${rk ? `<span class="num">${i + 1}</span>` : ''}${cover(h || x)}<span><strong>${tt(x)}</strong>${tn2(x) ? `<span class="mut sm" style="display:block;line-height:1.3">${tt2(x)}</span>` : ''}<span class="mut sm">${esc([src === 'per' ? '' : x.author, x.year].filter(Boolean).join(', '))}</span>${x.imdb ? `<p class="sm num" style="font-weight:600">IMDb ${nf(x.imdb, 1)}</p>` : x.score ? `<p style="margin-top:4px">${crowdStars(x.score / 2)} <span class="mut sm">TMDB</span></p>` : x.stars ? `<p style="margin-top:4px">${crowdStars(x.stars)}${x.count ? ` <span class="mut sm num">${nf(x.count)}</span>` : ''}</p>` : ''}${x.reason ? `<p>${esc(TX(x.reason))}</p>` : ''}${h ? `<p class="sm" style="font-weight:600">${label(h)}${rat(h) ? ', ' + nf(h.rating, 2) + ' Sterne' : ''}</p>` : ''}</span></button>`;
   };
   /* Jahresziel */
   const GY = () => new Date().getFullYear(),
@@ -1284,11 +1308,11 @@
         : 0;
     return `<div class="${film ? 'film' : ''}"><div class="top${film ? ' ov' : ''}"><button class="ic" data-a="back" aria-label="Zurück">${ico('back')}</button><span style="flex:1"></span><button class="ic" data-a="edit" aria-label="Angaben bearbeiten">${ico('edit')}</button></div>${film ? scene(x) : ''}
   ${own && S.demo ? '<p class="note">Das ist nur ein Beispiel. Deine Änderungen hier werden nicht gespeichert.</p>' : ''}<div class="det" style="--a:${a}"><div class="hero">${cover(x, true)}${own && !S.demo ? `${coverBox(x, id)}` : ''}</div><div>
-  <h1 lang="${LG ? 'en' : 'de'}" style="hyphens:auto;overflow-wrap:anywhere">${tt(x)}</h1>${tn2(x) ? `<p class="en" lang="${LG ? 'de' : 'en'}">${tt2(x)}</p>` : ''}<p style="font-size:18px;margin-top:8px">${makers(x)}</p><p class="meta num">${info(x)}</p>
+  <h1 lang="${LG ? 'en' : 'de'}" style="hyphens:auto;overflow-wrap:anywhere">${tt(x)}</h1>${tn2(x) ? `<p class="en" lang="${LG ? 'de' : 'en'}">${tt2(x)}</p>` : ''}<p style="font-size:18px;margin-top:8px">${makers(x)}</p><p class="meta num">${info(x)}</p>${crowdLine(x, id)}
   ${x.reason ? `<p style="margin:-6px 0 22px;font-weight:550">${esc(TX(x.reason))}</p>` : ''}
   ${draft ? recNote(x) : ''}${draft ? '<span class="lab">In dein Regal legen als</span>' : ''}${segs('status', stOf(x), x.status, 'Status', x.type === 'film' ? 'k' : 'q')}
   ${own && !film && x.status === 'want' ? `<label class="tog gott"><span>Besitze ich schon</span><input type="checkbox" id="got" role="switch"${x.got ? ' checked' : ''}></label>` : ''}
-  ${own && !now ? `<div class="rate"><span class="st" id="rate" role="slider" tabindex="0" aria-label="Bewertung" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${x.rating || 0}" aria-valuetext="${nf(x.rating, 2)} von 5 Sternen" style="--r:${(x.rating || 0) * 20}%"></span><output class="num">${x.rating ? nf(x.rating, 2) : ''}</output></div>${x.rating ? `<div class="fine"><button data-a="rless" aria-label="Viertelstern weniger"${x.rating <= 0.25 ? ' disabled' : ''}>−</button><span class="mut sm">Viertelstern</span><button data-a="rplus" aria-label="Viertelstern mehr"${x.rating >= 5 ? ' disabled' : ''}>+</button><button class="mut sm txt" data-a="unrate">Entfernen</button></div>` : ''}` : ''}
+  ${own && !now && x.status !== 'want' ? `<div class="rate"><span class="st" id="rate" role="slider" tabindex="0" aria-label="Bewertung" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${x.rating || 0}" aria-valuetext="${nf(x.rating, 2)} von 5 Sternen" style="--r:${(x.rating || 0) * 20}%"></span><output class="num">${x.rating ? nf(x.rating, 2) : ''}</output></div>${x.rating ? `<div class="fine"><button data-a="rless" aria-label="Viertelstern weniger"${x.rating <= 0.25 ? ' disabled' : ''}>−</button><span class="mut sm">Viertelstern</span><button data-a="rplus" aria-label="Viertelstern mehr"${x.rating >= 5 ? ' disabled' : ''}>+</button><button class="mut sm txt" data-a="unrate">Entfernen</button></div>` : ''}` : ''}
   ${own && now ? `<div style="margin:22px 0"><label class="lab num" for="pos" id="posl">${posText(x)}</label><input id="pos" type="range" min="0" max="${total(x) || 100}" value="${x.pos || 0}" style="--p:${pct(x)}%">${ser ? `<div class="two" style="margin-top:10px"><button class="btn" data-a="plus">Folge gesehen</button><button class="btn s" data-a="finish">Fertig geschaut</button></div>` : `<button class="btn w" data-a="finish" style="margin-top:10px">${au ? 'Zu Ende gehört' : 'Ausgelesen'}</button>`}</div>` : ''}
   ${
     own && x.status !== 'want'
@@ -1602,12 +1626,42 @@
           : '<p class="empty">Hier ist noch nichts zu sehen.</p>'
   }`;
   }
+  /* Anfragen von Freunden meiner Freunde */
+  const names = (l) => l.map((n) => esc(n)).join(', ');
+  const reqView = () =>
+    S.rq?.length
+      ? `<section class="recs"><h2>${S.rq.length > 1 ? 'Freundschaftsanfragen' : 'Freundschaftsanfrage'}</h2>${S.rq
+          .map(
+            (r) =>
+              `<div class="rc rq">${avatar(r.name)}<div><strong>${esc(r.name)}</strong>${r.via.length ? `<span class="mut sm">Befreundet mit ${names(r.via.slice(0, 3))}</span>` : ''}<span class="rb"><button class="btn" data-a="fyes" data-v="${esc(r.id)}">Annehmen</button><button class="btn s" data-a="fno" data-v="${esc(r.id)}">Ablehnen</button></span></div></div>`,
+          )
+          .join('')}</section>`
+      : '';
+  /* Zeile auf der Seite eines Freundes und die Liste dahinter */
+  const fofRow = (f) => {
+    const l = S.fof[f.id]?.list;
+    return l?.length
+      ? `<button class="fofr" data-a="fof"><span class="avs">${l
+          .slice(0, 3)
+          .map((p) => avatar(p.name))
+          .join('')}</span><span>${l.length === 1 ? '1 Freund' : `${nf(l.length)} Freunde`}</span><span class="mut" aria-hidden="true">›</span></button>`
+      : '';
+  };
+  const FST = {
+    '': (v) => `<button class="btn" data-a="fask" data-v="${v}">Anfragen</button>`,
+    angefragt: (v) => `<button class="btn s" data-a="funask" data-v="${v}" aria-label="Anfrage zurückziehen">Angefragt</button>`,
+    offen: (v) => `<button class="btn" data-a="fyes" data-v="${v}">Annehmen</button>`,
+    freund: () => '<span class="mut sm">Befreundet</span>',
+  };
+  const fofView = (f) =>
+    `<div class="top"><button class="ic" data-a="fofx" aria-label="Zurück">${ico('back')}</button>${avatar(f.name, 'l')}<h1>Freunde von ${esc(f.name)}</h1></div>${(S.fof[f.id]?.list || []).map((p) => `<div class="fr fof">${avatar(p.name)}<strong>${esc(p.name)}</strong>${(FST[p.state] || FST[''])(esc(p.id))}</div>`).join('') || '<p class="empty">Hier ist noch nichts zu sehen.</p>'}<p class="mut sm" style="margin-top:18px">Eure Titel seht ihr gegenseitig erst, wenn die Anfrage angenommen ist.</p>`;
   V.freunde = () => {
     const fs = S.friends,
       f = S.fr && fs?.find((f) => f.id === S.fr);
     if (f && S.fa) return friendAll(f);
+    if (f && S.ff) return fofView(f);
     if (f)
-      return `<div class="top"><button class="ic" data-a="fback" aria-label="Zurück">${ico('back')}</button>${avatar(f.name, 'l')}<h1>${esc(f.name)}</h1></div><p class="num" style="font-weight:600;margin-bottom:26px">${yearLine(f)}</p>
+      return `<div class="top"><button class="ic" data-a="fback" aria-label="Zurück">${ico('back')}</button>${avatar(f.name, 'l')}<h1>${esc(f.name)}</h1></div><p class="num" style="font-weight:600;margin-bottom:26px">${yearLine(f)}</p>${fofRow(f)}
   ${f.now.length ? `<section><h2 style="margin-bottom:14px">Gerade dabei</h2><div class="row">${f.now.map((x, i) => fcard(x, i, 'fnow')).join('')}</div></section>` : ''}
   ${
     KS.map((k) => {
@@ -1624,8 +1678,8 @@
   }
   <p class="sec">${S.del === 'freund' ? `<span class="lab">${esc(f.name)} entfernen? Ihr seht euch dann gegenseitig nicht mehr.</span><span class="two"><button class="btn" data-a="unf">Entfernen</button><button class="btn s" data-a="del0">Behalten</button></span>` : '<button class="mut" data-a="askunf" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Aus deinen Freunden entfernen</button>'}</p>`;
     return `<div class="top"><button class="ic" data-a="go" data-v="${S.tab || 'regal'}" aria-label="Zurück">${ico('back')}</button><h1>Freunde</h1></div>
-  ${recView()}
-  ${S.busy.fr && !fs ? '<p class="load">Wird geladen</p>' : S.err.fr ? `<p class="note">${esc(TX(S.err.fr))}</p>` : fs?.length ? fs.map((f) => `<button class="fr" data-a="friend" data-v="${esc(f.id)}">${avatar(f.name)}<span><strong>${esc(f.name)}</strong><span class="mut sm num">${yearLine(f)}</span>${f.now[0] ? `<span class="sm" style="display:block;margin-top:4px">${f.now[0].type === 'book' ? 'Liest' : 'Schaut'} gerade ${tt(f.now[0])}</span>` : ''}</span><span class="minis">${[...f.now, ...f.done].slice(0, 3).map(cover).join('')}</span></button>`).join('') : '<p class="empty" style="padding:24px 0">Noch ist niemand dabei. Verschicke einen Einladungslink, dann seht ihr gegenseitig euren Fortschritt.</p>'}
+  ${reqView()}${recView()}
+  ${S.busy.fr && !fs ? '<p class="load">Wird geladen</p>' : S.err.fr ? `<p class="note">${esc(TX(S.err.fr))}</p>` : fs?.length ? fs.map((f) => `<button class="fr" data-a="friend" data-v="${esc(f.id)}">${avatar(f.name)}<span><strong>${esc(f.name)}</strong><span class="mut sm num">${yearLine(f)}</span>${f.now[0] ? `<span class="sm" style="display:block;margin-top:4px">${f.now[0].type === 'book' ? 'Liest' : 'Schaut'} gerade ${tt(f.now[0])}</span>` : ''}</span><span class="minis">${[...f.now, ...f.done].slice(0, 3).map(cover).join('')}</span></button>`).join('') : '<p class="empty" style="padding:24px 0">Noch ist niemand dabei. Verschicke einen Einladungslink, dann seht ihr gegenseitig euren Fortschritt.</p>'}${fs?.length && S.showfr !== null ? `<p class="mut sm" style="margin-top:16px">${S.showfr ? 'Freunde deiner Freunde sehen deinen Namen und können dich anfragen.' : 'Freunde deiner Freunde sehen dich nicht.'} <button data-a="go" data-v="m-konto" style="min-height:32px;text-decoration:underline;text-underline-offset:3px">Ändern</button></p>` : ''}
   <section class="sec"><h2>Freunde einladen</h2><p style="margin:8px 0 16px">Wer den Link öffnet und sich anmeldet, ist mit dir befreundet. Der Link gilt 14 Tage, auch für mehrere Personen. Deine Notizen, Zitate und verborgenen Titel sieht niemand.</p>${S.inv ? `<input id="invl" readonly value="${esc(inviteUrl(S.inv))}" aria-label="Einladungslink"><div class="two" style="margin-top:12px"><button class="btn" data-a="share">Link teilen</button><button class="btn s" data-a="inv">Neuer Link</button></div>` : `<button class="btn w" data-a="inv"${S.busy.inv ? ' disabled' : ''}>Einladungslink erstellen</button>`}</section>
   <section class="sec"><h2>Einladung einlösen</h2><p style="margin:8px 0 16px">Du hast einen Link bekommen, aber ihr seht euch hier nicht? Füge ihn ein, dann seid ihr verbunden.</p><form id="af"><input id="a-link" autocomplete="off" autocapitalize="off" placeholder="Einladungslink" aria-label="Einladungslink"><button class="btn s w" style="margin-top:12px">Einlösen</button></form></section>`;
   };
@@ -2305,7 +2359,7 @@
     mpage(
       Store.cloud ? 'Dein Konto' : 'Nur auf diesem Gerät',
       Store.cloud
-        ? `<p class="mut" style="margin:4px 0 14px">${esc(Store.user?.email)}</p><form id="nf"><label class="lab" for="myname">So sehen dich Freunde</label><div style="display:flex;gap:10px"><input id="myname" maxlength="40" value="${esc(S.name)}"><button class="btn s">Sichern</button></div></form>${S.pwo ? `<form id="pwf" style="margin-top:18px"><input type="email" autocomplete="username" value="${esc(Store.user?.email)}" hidden><label class="lab" for="my-pw">Neues Passwort</label><div style="display:flex;gap:10px"><input id="my-pw" type="password" minlength="8" autocomplete="new-password" required><button class="btn s">Sichern</button></div></form>` : '<p style="margin-top:14px"><button class="btn s w" data-a="pwopen">Passwort ändern</button></p>'}<p style="margin-top:14px"><button class="btn s w" data-a="out">Abmelden</button></p>${S.del === 'konto' ? `<div class="note" style="margin-top:16px"><p style="margin-bottom:12px">Dein Konto und alle Titel, Bewertungen, Notizen und Zitate werden endgültig gelöscht. Sichere sie vorher, wenn du sie behalten willst.</p><span class="two"><button class="btn" data-a="delacc" style="text-decoration:none">Endgültig löschen</button><button class="btn s" data-a="del0" style="text-decoration:none">Behalten</button></span></div>` : '<p style="margin-top:8px"><button class="mut" data-a="askacc" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Konto löschen</button></p>'}`
+        ? `<p class="mut" style="margin:4px 0 14px">${esc(Store.user?.email)}</p><form id="nf"><label class="lab" for="myname">So sehen dich Freunde</label><div style="display:flex;gap:10px"><input id="myname" maxlength="40" value="${esc(S.name)}"><button class="btn s">Sichern</button></div></form>${S.showfr === null ? '' : `<label class="tog" style="margin-top:20px"><span>Meine Freunde zeigen</span><input type="checkbox" id="showfr" role="switch"${S.showfr ? ' checked' : ''}></label><p class="mut sm" style="margin:10px 0 24px">Freunde deiner Freunde sehen dann deinen Namen und können dich anfragen, und deine Freunde sehen, mit wem du verbunden bist. Deine Titel sieht nur, wen du annimmst.</p>`}${S.pwo ? `<form id="pwf" style="margin-top:18px"><input type="email" autocomplete="username" value="${esc(Store.user?.email)}" hidden><label class="lab" for="my-pw">Neues Passwort</label><div style="display:flex;gap:10px"><input id="my-pw" type="password" minlength="8" autocomplete="new-password" required><button class="btn s">Sichern</button></div></form>` : '<p style="margin-top:14px"><button class="btn s w" data-a="pwopen">Passwort ändern</button></p>'}<p style="margin-top:14px"><button class="btn s w" data-a="out">Abmelden</button></p>${S.del === 'konto' ? `<div class="note" style="margin-top:16px"><p style="margin-bottom:12px">Dein Konto und alle Titel, Bewertungen, Notizen und Zitate werden endgültig gelöscht. Sichere sie vorher, wenn du sie behalten willst.</p><span class="two"><button class="btn" data-a="delacc" style="text-decoration:none">Endgültig löschen</button><button class="btn s" data-a="del0" style="text-decoration:none">Behalten</button></span></div>` : '<p style="margin-top:8px"><button class="mut" data-a="askacc" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Konto löschen</button></p>'}`
         : `<p style="margin-top:8px">Deine Daten liegen zurzeit nur in diesem Browser. Sobald in der Datei config.js deine Supabase-Zugänge stehen, kannst du dich anmelden, Geräte abgleichen und Freunde einladen.</p>`,
     );
   /* Kontakt und Datenschutz steht in datenschutz.html, damit es auch eine Adresse zum Verlinken gibt. Das Impressum erscheint, sobald dort eine Anschrift steht. */
@@ -2593,6 +2647,7 @@
       setTimeout(() => {
         autoGo();
         autoCast();
+        autoCrowd();
         autoEn();
         autoSim();
       });
@@ -2695,7 +2750,7 @@
   }
   const taste = (k) =>
     list()
-      .filter((x) => x.type === k && x.rating)
+      .filter((x) => x.type === k && rat(x))
       .sort((a, b) => b.rating - a.rating);
   function search() {
     const k = S.kind,
@@ -2978,6 +3033,24 @@
   }
   /* Englisch: Inhaltstext und englischen Titel einmal je Titel nachladen, gespeichert als sumEn */
   /* Titel von vor Update 22 kennen ihre Besetzung noch nicht */
+  /* Bewertung der anderen beim Öffnen holen und nach 30 Tagen erneuern */
+  function autoCrowd() {
+    const { id, draft, x } = curItem();
+    if (!/^[td]-/.test(route()) || !x?.title || !crowdOld(x) || S.edit || S.auto['p' + id]) return;
+    if (x.type === 'book' ? !x.author : !Api.keys.tmdb || S.busy['sum' + id]) return;
+    S.auto['p' + id] = 1;
+    if (!x.pub) {
+      S.busy['pub' + id] = 1;
+      soft();
+    }
+    Api.crowd(x)
+      .then((p) => patchId(id, draft, { pub: { ...p, d: today() } }))
+      .catch(() => {})
+      .then(() => {
+        delete S.busy['pub' + id];
+        soft();
+      });
+  }
   function autoCast() {
     const { id, draft, x } = curItem();
     if (!/^[td]-/.test(route()) || !x?.title || x.type === 'book' || x.cast || !x.full || !Api.keys.tmdb || S.edit) return;
@@ -3105,6 +3178,7 @@
   async function loadRecs() {
     if (!Store.cloud || !Store.user || !S.ready) return;
     recAt = Date.now();
+    loadReqs();
     try {
       const l = await Store.recs(),
         n =
@@ -3169,6 +3243,58 @@
     S.recIn = S.recIn.filter((r) => !ids.includes(r.id));
     render();
     Store.answerRec(ids, yes);
+  }
+  async function loadReqs() {
+    try {
+      const l = await Store.friendReqs(),
+        n =
+          l &&
+          l
+            .filter((r) => r?.id)
+            .map((r) => ({
+              id: String(r.id),
+              name: String(r.name || '').slice(0, 40),
+              via: (Array.isArray(r.via) ? r.via : []).map((v) => String(v).slice(0, 40)),
+            }));
+      if (n && S.showfr === null) S.showfr = await Store.friendPrivacy();
+      else if (JSON.stringify(n) === JSON.stringify(S.rq)) return;
+      S.rq = n;
+      if (/^(regal|freunde|m-konto)$/.test(route())) soft();
+    } catch {}
+  }
+  async function loadFof(id) {
+    if (!S.rq) return;
+    try {
+      const l = await Store.friendsOf(id);
+      S.fof[id] = { list: l.filter((p) => p?.id && p.name) };
+      if (S.fr === id && route() === 'freunde') soft();
+    } catch {}
+  }
+  /* Stand einer Person überall ändern, wo sie gerade steht */
+  const fofSet = (id, state) => {
+    for (const e of Object.values(S.fof)) for (const p of e.list) if (p.id === id) p.state = state;
+  };
+  async function fofDo(b, id, fn) {
+    b.disabled = true;
+    try {
+      await fn();
+    } catch (e) {
+      toast(
+        /zu viele/.test(e?.message)
+          ? 'Heute hast du schon viele angefragt. Versuche es morgen noch einmal.'
+          : /nicht sichtbar/.test(e?.message)
+            ? 'Diese Person lässt sich gerade nicht anfragen.'
+            : netErr(e),
+      );
+    }
+    render();
+  }
+  function befriended(id) {
+    const n = S.rq?.find((r) => r.id === id)?.name || Object.values(S.fof).flatMap((e) => e.list).find((p) => p.id === id)?.name || '';
+    S.rq = S.rq?.filter((r) => r.id !== id) || S.rq;
+    fofSet(id, 'freund');
+    toast(`Du bist jetzt mit ${KEEP(n)} befreundet.`);
+    loadFriends();
   }
   async function recoSheet(x) {
     if (!x) return;
@@ -3272,6 +3398,8 @@
   };
   const A = {
     go(v) {
+      /* über das Symbol immer zur Übersicht, sonst übersieht man eine neue Anfrage */
+      if (v === 'freunde') S.fr = S.fa = S.ff = S.del = null;
       if (v.startsWith('t-')) S.from = route();
       go(v);
     },
@@ -3917,6 +4045,8 @@
     },
     friend(v) {
       S.fr = v;
+      S.ff = null;
+      loadFof(v);
       scrollTo(0, 0);
       fx = 1;
       render();
@@ -4016,7 +4146,49 @@
       unsheet();
       go('freunde');
     },
+    fof() {
+      S.fy = scrollY;
+      S.ff = true;
+      scrollTo(0, 0);
+      fx = 1;
+      render();
+    },
+    fofx() {
+      S.ff = null;
+      fx = 1;
+      render();
+      scrollTo(0, S.fy || 0);
+    },
+    fask(v, b) {
+      return fofDo(b, v, async () => {
+        if ((await Store.askFriend(v)) === 'freund') befriended(v);
+        else fofSet(v, 'angefragt');
+      });
+    },
+    funask(v, b) {
+      return fofDo(b, v, async () => {
+        await Store.unaskFriend(v);
+        fofSet(v, '');
+        toast('Anfrage zurückgezogen');
+      });
+    },
+    fyes(v, b) {
+      return fofDo(b, v, async () => {
+        if (await Store.answerFriend(v, true)) return befriended(v);
+        S.rq = S.rq.filter((r) => r.id !== v);
+        fofSet(v, '');
+        toast('Diese Anfrage gibt es nicht mehr.');
+      });
+    },
+    fno(v, b) {
+      return fofDo(b, v, async () => {
+        await Store.answerFriend(v, false);
+        S.rq = S.rq.filter((r) => r.id !== v);
+        fofSet(v, '');
+      });
+    },
     fback() {
+      S.ff = null;
       S.fa = null;
       S.fr = null;
       S.del = null;
@@ -4189,7 +4361,7 @@
         Author: (x) => x.author,
         ISBN: (x) => isbn(x, 10),
         ISBN13: (x) => isbn(x, 13),
-        'My Rating': (x) => (x.rating ? Math.max(1, Math.round(x.rating)) : 0),
+        'My Rating': (x) => (rat(x) ? Math.max(1, Math.round(x.rating)) : 0),
         Binding: (x) => (x.type === 'book' ? (x.format === 'audio' ? 'Audiobook' : '') : BIND[x.type]),
         'Number of Pages': (x) => (x.type === 'book' ? x.pages || '' : ''),
         'Original Publication Year': (x) => x.year || '',
@@ -4687,7 +4859,8 @@
   }
   function reset() {
     for (const k of ['items', 'drafts', 'recs', 'best', 'goals', 'part', 'moved', 'auto', 'err', 'busy']) S[k] = {};
-    S.friends = S.fr = S.inv = S.fa = S.recIn = null;
+    S.friends = S.fr = S.inv = S.fa = S.recIn = S.rq = S.ff = S.showfr = null;
+    S.fof = {};
     S.fb = undefined;
     S.fbok = false;
     fbDraft('');
@@ -4707,7 +4880,7 @@
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('#home [data-a],#sheet [data-a]');
-    if (b && !b.disabled) A[b.dataset.a]?.(b.dataset.v);
+    if (b && !b.disabled) A[b.dataset.a]?.(b.dataset.v, b);
   });
   app.addEventListener('click', (e) => {
     /* Sprungmarken im Datenschutztext sind keine Seiten der App */
@@ -4721,7 +4894,7 @@
     const ae = document.activeElement;
     if (b && !b.closest('form') && /^(INPUT|TEXTAREA|SELECT)$/.test(ae?.tagName)) ae.blur();
     if (b) S.src = b.querySelector('.cv') || (b.matches('.sp,.bk') ? b : null);
-    if (b && !b.disabled) A[b.dataset.a]?.(b.dataset.v);
+    if (b && !b.disabled) A[b.dataset.a]?.(b.dataset.v, b);
   });
   app.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -4891,6 +5064,17 @@
     }
     if (t.id === 'note') flush();
     if (t.id === 'cov' && t.files[0]) setCover(t.files[0]);
+    if (t.id === 'showfr') {
+      const on = t.checked;
+      t.disabled = true;
+      try {
+        S.showfr = await Store.friendPrivacy(on);
+      } catch (e) {
+        toast(netErr(e));
+      }
+      t.checked = S.showfr;
+      t.disabled = false;
+    }
     if (t.id === 'got') patch({ got: t.checked || undefined });
     if (t.id === 'hid') {
       patch({ hidden: t.checked || undefined });
