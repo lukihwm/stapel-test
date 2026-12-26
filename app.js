@@ -531,7 +531,7 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '26.12.2026, 23:24 Uhr';
+  const VERSION = '26.12.2026, 23:55 Uhr';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
@@ -1637,10 +1637,14 @@
           )
           .join('')}</section>`
       : '';
-  /* Zeile auf der Seite eines Freundes und die Liste dahinter */
-  const fofRow = (f) => {
+  /* Zeile auf der Seite eines Freundes und die Liste dahinter. Man selbst steht vorn und zählt mit, die Datenbank liefert nur die anderen. */
+  const fofAll = (f) => {
     const l = S.fof[f.id]?.list;
-    return l?.length
+    return l && [{ me: 1, name: S.name || 'Du' }, ...l];
+  };
+  const fofRow = (f) => {
+    const l = fofAll(f);
+    return l
       ? `<button class="fofr" data-a="fof"><span class="avs">${l
           .slice(0, 3)
           .map((p) => avatar(p.name))
@@ -1654,7 +1658,7 @@
     freund: () => '<span class="mut sm">Befreundet</span>',
   };
   const fofView = (f) =>
-    `<div class="top"><button class="ic" data-a="fofx" aria-label="Zurück">${ico('back')}</button>${avatar(f.name, 'l')}<h1>Freunde von ${esc(f.name)}</h1></div>${(S.fof[f.id]?.list || []).map((p) => `<div class="fr fof">${avatar(p.name)}<strong>${esc(p.name)}</strong>${(FST[p.state] || FST[''])(esc(p.id))}</div>`).join('') || '<p class="empty">Hier ist noch nichts zu sehen.</p>'}<p class="mut sm" style="margin-top:18px">Eure Titel seht ihr gegenseitig erst, wenn die Anfrage angenommen ist.</p>`;
+    `<div class="top"><button class="ic" data-a="fofx" aria-label="Zurück">${ico('back')}</button>${avatar(f.name, 'l')}<h1>Freunde von ${esc(f.name)}</h1></div>${(fofAll(f) || []).map((p) => `<div class="fr fof">${avatar(p.name)}<strong>${esc(p.name)}</strong>${p.me ? '<span class="mut sm">Du</span>' : (FST[p.state] || FST[''])(esc(p.id))}</div>`).join('') || '<p class="empty">Hier ist noch nichts zu sehen.</p>'}<p class="mut sm" style="margin-top:18px">Eure Titel seht ihr gegenseitig erst, wenn die Anfrage angenommen ist. Wer sich nicht zeigen möchte, fehlt in dieser Liste.</p>`;
   V.freunde = () => {
     const fs = S.friends,
       f = S.fr && fs?.find((f) => f.id === S.fr);
@@ -2953,7 +2957,8 @@
   /* Vorschläge werden seit Update 16 anders ausgewählt. Titel mit älteren Vorschlägen bekommen beim Öffnen neue. */
   const SQ = 2;
   function similar(id, draft, x, bg) {
-    const key = (y) => y.ol || y.tmdb,
+    /* Vorschläge aus Apples Katalog haben keine Kennung, dort zählen Titel und Autor */
+    const key = (y) => y.ol || y.tmdb || kt(y.title) + '|' + kt(y.author),
       p = (pool[id] ??= { l: null, shown: new Set(x.sq === SQ ? (x.similar || []).map(key) : []) });
     const next = () => {
       const part = new Set((x.saga?.parts || []).map((q) => kt(q.title))),
@@ -4142,6 +4147,10 @@
         $('#rerr').textContent = TX(netErr(e));
       }
     },
+    allnews() {
+      unsheet();
+      go('m-neues');
+    },
     tofriends() {
       unsheet();
       go('freunde');
@@ -4589,6 +4598,7 @@
       localStorage.setItem(newsKey, NEWS[0].n);
     } catch {}
   };
+  /* höchstens die letzten drei Updates, den Rest gibt es auf der Seite „Was ist neu“ */
   function whatsNew() {
     let had;
     try {
@@ -4603,7 +4613,7 @@
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
     newsSeen();
     sheet(
-      `<h2>Neu in Stapel</h2>${newsList(l.flatMap((u) => u.l))}<button class="btn w" data-a="unsheet">Alles klar</button><p class="mut sm nwf">Nachlesen kannst du das unter „Mehr“, „Was ist neu“.</p>`,
+      `<h2>Neu in Stapel</h2>${newsList(l.slice(0, 3).flatMap((u) => u.l))}<button class="btn w" data-a="unsheet">Alles klar</button>${l.length > 3 ? '<button class="btn s w" data-a="allnews" style="margin-top:10px">Alle ansehen</button>' : '<p class="mut sm nwf">Nachlesen kannst du das unter „Mehr“, „Was ist neu“.</p>'}`,
     );
   }
   /* Bild zum Jahr, 1080 x 1920: Zahlen, Bücherstapel, bestbewertete Titel. Was fehlt, fällt weg, der Rest rückt zusammen. */
