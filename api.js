@@ -388,9 +388,17 @@ window.Api = (() => {
     if (first && !all.length && bad) throw new Error('Quelle nicht erreichbar');
     return all;
   }
+  /* Titel ohne Untertitel. Die Nationalbibliothek liefert ihn hier immer ohne, gesucht wird aber mit allen Wörtern des ganzen Titels,
+     deshalb trifft der Vergleich trotzdem den richtigen Band. */
+  const bare = t => fold(String(t || '').split(/\s*:\s+|\s+[-\u2013\u2014]\s+|\.\s+(?=[A-ZÄÖÜ])/)[0]);
   async function dnbOne(x) {
     const l = raws(String(x.author || '').split(',')[0]).pop(), t = raws(x.title); if (!l || !t.length) return;
-    return (await dnb([...t.map(v => 'tit=' + v), 'per=' + l].join(' and '), 20)).find(y => fold(y.title) === fold(x.title));
+    return (await dnb([...t.map(v => 'tit=' + v), 'per=' + l].join(' and '), 20)).find((y, i, a) => fold(y.title) === fold(x.title) || (!a.some(z => fold(z.title) === fold(x.title)) && bare(y.title) === bare(x.title)));
+  }
+  /* nur die Seitenzahl: Nationalbibliothek, dann Open Library, dann Google. undefined heißt: niemand kennt sie. */
+  async function pagesOf(x) {
+    let bad = 0; const ok = n => n > 20 && n < 5000 ? n : 0, no = () => { bad++; };
+    return ok((await dnbOne(x).catch(no))?.pages) || ok((await findBook(x).catch(no))?.pages) || ok((await google(x).catch(() => null))?.pages) || (bad ? Promise.reject(new Error('Quelle nicht erreichbar')) : undefined);
   }
   async function findBook(x) {
     if (x.isbn) { const r = await olSearch('isbn:' + x.isbn, { limit: 1 }).catch(() => []); if (r[0]) return r[0]; }
@@ -909,7 +917,7 @@ window.Api = (() => {
     return out;
   }
   return {
-    cast, byActor, sameWho,
+    cast, byActor, sameWho, pages: pagesOf,
     keys, kt, merge, study, tvGenres,
     search: (type, q, show, opt = {}) => type === 'book' ? searchBooks(q, show, opt) : searchScreens(type, q, opt),
     find: x => x.type === 'book' ? findBook(x) : findScreen(x),

@@ -190,6 +190,7 @@
     lock: '<rect x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8.500 10.500V7.500a3.500 3.500 0 0 1 7 0v3"/>',
     up: '<path d="M4 4.500h16M12 20V9M7.500 13.500L12 9l4.500 4.500"/>',
     invite: '<circle cx="10" cy="8" r="3.600"/><path d="M3.500 20c.4-3.800 3-5.800 6.500-5.800s6.100 2 6.500 5.800M19 6v6M16 9h6"/>',
+    plant: '<path d="M8 14.500h8l-1 6H9zM12 14.500V9M12 10.500C12 7 9.500 5 5.500 5c0 3.800 2.500 5.500 6.500 5.500zM12 9c0-3.200 2.200-5.500 6-5.500 0 3.800-2.200 5.500-6 5.500z"/>',
     turn: '<path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300M19.500 3.500v4.500H15"/>',
   };
   const ico = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
@@ -224,8 +225,13 @@
     dn: 0,
     del: null,
     disc: 'me',
-    look: 'cover',
+    /* Bücher: Regal ist voreingestellt, der Merkzettel hat eine eigene Ansicht und kein Regal */
+    look: 'spine',
+    lookw: 'cover',
     look2: 'cover',
+    flook: 'spine',
+    fs: {},
+    sup: false,
     wf: 'all',
     gf: 'all',
     gm: false,
@@ -262,13 +268,25 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '27.12.2026, 21:10 Uhr';
+  const VERSION = '27.12.2026, 22:15 Uhr';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
      dann stehen sie nur unter „Was ist neu“. 'symbol' steht beim neuen Logo, siehe symOld.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 45,
+      d: '2026-12-27',
+      l: [
+        ['spine', 'Bücherregal aus Holz', 'Eiche, Nussbaum oder Birke, unter „Erscheinungsbild“.'],
+        ['plant', 'Deko zum Freischalten', 'Erlies dir Pflanzen, Pokale und Fische fürs Regal.'],
+        ['people', 'Regale deiner Freunde', 'Tipp auf ein Stück, dann siehst du, wofür es steht.'],
+        ['lock', 'Hörbuch als Notiz', 'Die Seiten zählen mit, Freunde sehen es nicht.', 'klein'],
+        ['globe', 'Mehr Sprachen', 'Auf der Seite eines Titels zur Auswahl.', 'klein'],
+        ['find', 'Fehlende Seitenzahlen', 'Stapel sucht sie jetzt selbst.', 'klein'],
+      ],
+    },
     {
       n: 44,
       d: '2026-12-27',
@@ -575,8 +593,10 @@
         ? /* wird noch gesucht oder wurde eben erst nicht gefunden: Platz frei halten, damit beim Laden nichts springt */
           '<p class="crowd" aria-hidden="true">&nbsp;</p>'
         : '';
+  /* Seiten zählen auch bei Hörbüchern. Goodreads trägt dort manchmal die Stunden als Seitenzahl ein, solche Zahlen gelten nicht. */
+  const pgs = (x) => (x.format === 'audio' && x.pages <= 60 ? 0 : x.pages || 0);
   const epi = (x) => (x.eps?.length ? x.eps.reduce((a, b) => a + b, 0) : x.episodes || 0),
-    total = (x) => (x.type === 'series' ? epi(x) : x.format === 'audio' ? x.minutes : x.pages);
+    total = (x) => (x.type === 'series' ? epi(x) : pgs(x));
   const sePos = (x) => {
     let p = x.pos || 0,
       t = epi(x);
@@ -591,7 +611,8 @@
     if (x.type === 'series') return sePos(x);
     const t = total(x),
       p = x.pos || 0;
-    return !t ? `${nf(p)} % geschafft` : x.format === 'audio' ? `${hm(p)} von ${hm(t)}` : `Seite ${nf(p)} von ${nf(t)}`;
+    /* beim Hören kennt man die Seite nicht, deshalb Prozent. Gespeichert wird trotzdem die Seite. */
+    return !t || x.format === 'audio' ? `${nf(Math.round(pct(x)))} % geschafft` : `Seite ${nf(p)} von ${nf(t)}`;
   };
   const pct = (x) => Math.min(100, ((x.pos || 0) / (total(x) || 100)) * 100);
   const info = (x) =>
@@ -601,9 +622,9 @@
         ? [x.seasons && `${x.seasons} ${x.seasons === 1 ? 'Staffel' : 'Staffeln'}`, epi(x) && `${epi(x)} Folgen`]
             .filter(Boolean)
             .join(', ')
-        : x.type === 'film' || x.format === 'audio'
+        : x.type === 'film'
           ? x.minutes && hm(x.minutes)
-          : x.pages && nf(x.pages) + ' Seiten',
+          : pgs(x) && nf(pgs(x)) + ' Seiten',
       x.genre,
     ]
       .filter(Boolean)
@@ -641,53 +662,182 @@
         ? clamp(26, 20 + (x.seasons || 1) * 6, 56)
         : x.type === 'film'
           ? 26
-          : x.pages
-            ? clamp(20, x.pages * 0.052, 60)
+          : pgs(x)
+            ? clamp(20, pgs(x) * 0.052, 60)
             : 28;
   const vars = (x) => {
       const [c, t, m] = hues(x);
       return `--c:${c};--t:${t};--m:${m}`;
     },
     tid = (x) => `data-a="go" data-v="t-${x.id}" aria-label="${tt(x)}, ${esc(x.author)}"`;
-  function spines(l) {
-    const W = Math.max(260, app.clientWidth - 2 * parseFloat(getComputedStyle(app).paddingLeft)),
-      big = W > 560 ? 1.18 : 1,
-      rows = [[]];
-    let w = 0;
-    for (const x of l) {
-      const t = Math.round(thick(x) * big);
-      if (w + t + 2 > W) {
-        rows.push([]);
-        w = 0;
-      }
-      rows.at(-1).push([x, t]);
-      w += t + 2;
-      rows.at(-1).w = w;
+  /* Bücherregal aus Holz mit Dekostücken. Was es gibt und wofür, steht in deko.js. Fehlt die Datei, bleibt das Regal ohne Deko.
+     Im Abgleich liegt alles in meta-deko: w Holz, got freigeschaltet (bleibt für immer), p aufgestellt.
+     Ein Platz merkt sich b, das Buch rechts daneben. Fehlt es, zählt e, die Zahl der Bücher rechts davon. */
+  const DKO = window.STAPEL_DEKO,
+    HOLZ = [
+      ['A', 'Eiche'],
+      ['B', 'Nussbaum'],
+      ['C', 'Birke'],
+    ],
+    DMAX = 10,
+    /* wachsen mit, im Regal steht immer nur ein Glas */
+    FISCH = ['seepferd', 'goldfisch', 'delfin', 'hai', 'wal'];
+  const dkm = () => Store.meta('deko') || {},
+    holzOf = (w) => (/^[ABC]$/.test(w) ? w : 'A'),
+    holz = () => holzOf(dkm().w);
+  /* die Buchstützen sind ein Stück aus zwei Teilen */
+  const dkOf = (k) => (k === 'stL' || k === 'stR' ? 'stuetze' : k),
+    dkFam = (k) => (FISCH.includes(k) ? 'fisch' : dkOf(k));
+  const dkDef = (k) => {
+    k = dkOf(k);
+    const p = /^pokal(2[6-9]|[3-9]\d)$/.exec(k);
+    if (!DKO) return null;
+    if (p) return { k, n: 'Pokal 20' + p[1], t: `Jahresziel 20${p[1]} erreicht`, z: ['p', +('20' + p[1])] };
+    if (k === 'schwein') return { k, n: 'Sparschwein', t: 'Unterstützt Stapel', z: ['x', 1] };
+    const d = DKO.list.find((d) => d[0] === k);
+    return d ? { k, n: d[1], t: d[2], z: d[3] } : null;
+  };
+  /* drei Pokale im Wechsel, jeder mit seiner Jahreszahl */
+  const dkArt = (k) => DKO.art[/^pokal/.test(k) ? 'pokal' + ((+k.slice(5) - 26) % 3) : k];
+  const dkSvg = (k, z, id) => {
+    const [w, h, c] = dkArt(k);
+    return `<svg viewBox="0 0 ${w} ${h}" width="${+(w * z).toFixed(1)}" height="${+(h * z).toFixed(1)}" aria-hidden="true">${c.replaceAll('§', id + k).replace('{J}', k.slice(-2))}</svg>`;
+  };
+  const dkStand = () => {
+    const l = list();
+    if (dkStand.v && dkStand.g === S.goals && dkStand.l.length === l.length && dkStand.l.every((x, i) => x === l[i])) return dkStand.v;
+    const b = l.filter((x) => x.type === 'book' && x.status === 'done'),
+      mo = [...new Set(b.map((x) => (x.finished || '').slice(0, 7)).filter((m) => /^\d{4}-\d\d$/.test(m)))].sort();
+    let run = 0,
+      m = 0,
+      old = -9;
+    for (const q of mo) {
+      const i = +q.slice(0, 4) * 12 + +q.slice(5);
+      run = i === old + 1 ? run + 1 : 1;
+      old = i;
+      m = Math.max(m, run);
     }
-    let n = 0;
-    return rows
-      .map(
-        (r) =>
-          `<div class="shelf">${r
-            .map(([x, t], i) => {
-              const h = Math.round((x.type !== 'book' ? 172 : 158 + (hash(x.title) % 5) * 10) * big),
-                av = h - 44,
-                two = t >= (tn(x).length > 26 ? 26 : 38) && tn(x).length > 16,
-                f = clamp(8.5, Math.min(two ? t * 0.4 : t * 0.56, (av * (two ? 1.7 : 1)) / (tn(x).length * 0.6)), 19),
-                lean = i > 2 && i === r.length - 1 && W - r.w > 44;
-              return `<button class="sp" ${tid(x)} style="${vars(x)};--i:${Math.min(n++, 26)};width:${t}px;height:${h}px;${lean ? `rotate:-6deg;margin-left:${Math.round(h * 0.1)}px;transform-origin:0 100%;` : ''}"><b lang="${LG ? 'en' : 'de'}" style="font-size:${f.toFixed(1)}px;${two ? `max-height:${av}px;text-align:start;hyphens:auto` : `max-height:${av}px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`}">${tt(x)}</b></button>`;
-            })
-            .join('')}</div>`,
-      )
-      .join('');
+    dkStand.l = l;
+    dkStand.g = S.goals;
+    return (dkStand.v = {
+      n: b.length,
+      m,
+      p: b.map(pgs),
+      s: b.reduce((a, x) => a + pgs(x), 0),
+      r: l.filter((x) => (x.status === 'done' || x.status === 'quit') && x.rev?.t?.trim()).length,
+    });
+  };
+  /* wie viel man hat und wie viel man braucht */
+  const dkHave = (k) => {
+    const [t, z, von] = dkDef(k).z,
+      v = dkStand();
+    if (t === 'f') return [v.p.filter((n) => n > von).length, z];
+    if (t === 'd') return [v.p.filter((n) => n >= von).length, z];
+    if (t === 'x') return [S.sup ? 1 : 0, 1];
+    if (t === 'p') {
+      /* zählt das Ziel für Bücher. Wer sich nur Filme oder Serien vornimmt, braucht alle davon. */
+      const ks = goal(z, 'book') ? ['book'] : KS.filter((q) => goal(z, q)),
+        w = ks.map((q) => [inYear(z, q), goal(z, q)]).sort((a, b) => a[0] / a[1] - b[0] / b[1]);
+      return w[0] || [0, 0];
+    }
+    return [v[t], z];
+  };
+  const dkGot = (k) => {
+    k = dkOf(k);
+    if (k === 'schwein') return !!S.sup;
+    const [a, b] = dkHave(k);
+    return !!dkm().got?.[k] || (b > 0 && a >= b);
+  };
+  /* alles, was es zu sammeln gibt. Pokale nur bis zum laufenden Jahr, das Sparschwein erst, wenn man es hat. */
+  const dkKeys = () => {
+    if (!DKO) return [];
+    const l = DKO.list.map((d) => d[0]),
+      y = [];
+    for (let i = 2026; i <= GY(); i++) if (i === GY() || dkGot('pokal' + (i % 100))) y.push('pokal' + (i % 100));
+    l.splice(l.indexOf('kerze'), 0, ...y);
+    return S.sup ? [...l, 'schwein'] : l;
+  };
+  /* nur bekannte Stücke, jedes einmal und höchstens ein Glas */
+  const dkClean = (p, ok) => {
+    const seen = new Set(),
+      fam = new Set(),
+      out = [];
+    for (const e of Array.isArray(p) ? p : []) {
+      if (typeof e?.k !== 'string' || e.k === 'stuetze' || !dkDef(e.k) || !dkArt(e.k) || seen.has(e.k) || !ok(e.k)) continue;
+      if (FISCH.includes(e.k) && fam.has('fisch')) continue;
+      if (!fam.has(dkFam(e.k)) && fam.size >= DMAX) continue;
+      seen.add(e.k);
+      fam.add(dkFam(e.k));
+      out.push(e);
+    }
+    return out;
+  };
+  const dkP = () => (DKO ? dkClean(dkm().p, dkGot) : []),
+    dkN = (p) => new Set(p.map((e) => dkFam(e.k))).size;
+  /* Platz in der Reihe der Bücher: Nummer des Buchs, vor dem ein Stück steht */
+  const dkSlots = (ids, p) => {
+    const at = new Map(ids.map((d, i) => [d, i])),
+      o = {};
+    for (const e of p) (o[at.has(e.b) ? at.get(e.b) : clamp(0, ids.length - (+e.e || 0), ids.length)] ??= []).push(e.k);
+    return o;
+  };
+  /* o: w Holz, slots Dekostücke je Platz, all Zahl aller Bücher, jahr Jahresschilder, fr Regal eines Freundes */
+  function spines(l, o = {}) {
+    const w = holzOf(o.w),
+      ein = w === 'A' ? 0 : 4,
+      B = Math.max(260, app.clientWidth - 2 * parseFloat(getComputedStyle(app).paddingLeft)),
+      W = B - 2 * ein,
+      big = B > 560 ? 1.18 : 1,
+      rows = [[]],
+      seen = new Set();
+    let x0 = 0,
+      n = 0;
+    const put = (t, h) => {
+      if (rows.at(-1).length && x0 + t > W) {
+        rows.push([]);
+        x0 = 0;
+      }
+      rows.at(-1).push(h(x0 + ein));
+      x0 += t + 2;
+    };
+    const deko = (i) => {
+      for (const k of o.slots?.[i] || []) {
+        const [bw, bh] = dkArt(k),
+          m = bw > 70 ? 7 : 4,
+          t = Math.round(bw * big),
+          d = dkDef(k);
+        put(
+          t + 2 * m,
+          () =>
+            `<button class="dk" data-a="${o.fr ? 'dkt' : 'dk'}" data-v="${k}" aria-label="${d.n}, ${d.t}" style="width:${t}px;height:${Math.round(bh * big)}px;margin:0 ${m}px">${dkSvg(k, big, 'r')}</button>`,
+        );
+      }
+    };
+    l.forEach((x, i) => {
+      deko(i);
+      const t = Math.round(thick(x) * big),
+        h = Math.round((x.type !== 'book' ? 172 : 158 + (hash(x.title) % 5) * 10) * big),
+        av = h - 44,
+        two = t >= (tn(x).length > 26 ? 26 : 38) && tn(x).length > 16,
+        f = clamp(8.5, Math.min(two ? t * 0.4 : t * 0.56, (av * (two ? 1.7 : 1)) / (tn(x).length * 0.6)), 19),
+        y = o.jahr && /^\d{4}/.test(x.finished || '') && !seen.has(x.finished.slice(0, 4)) ? x.finished.slice(0, 4) : '';
+      if (y) seen.add(y);
+      put(
+        t,
+        (at) =>
+          `${y ? `<i class="jp" data-y="${y}" style="left:${at}px">${y}</i>` : ''}<button class="sp" ${o.fr ? `data-a="fsp" data-v="${i}" aria-label="${tt(x)}, ${esc(x.author)}"` : tid(x)} style="${vars(x)};--i:${Math.min(n++, 26)};width:${t}px;height:${h}px"><b lang="${LG ? 'en' : 'de'}" style="font-size:${f.toFixed(1)}px;${two ? `max-height:${av}px;text-align:start;hyphens:auto` : `max-height:${av}px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`}">${tt(x)}</b></button>`,
+      );
+    });
+    if (l.length === (o.all ?? l.length)) deko(l.length);
+    return `<div class="wood h${w}${big > 1 ? ' gr' : ''}">${rows.map((r) => `<div class="hr">${r.join('')}</div>`).join('')}</div>`;
   }
-  const cm = (l) => Math.round(l.reduce((a, x) => a + (x.pages || 0), 0) * 0.006);
+  const cm = (l) => Math.round(l.reduce((a, x) => a + pgs(x), 0) * 0.006);
   const pile = (l, W = 350) =>
     `<div class="pile">${l
       .map((x, i) => {
         const k = hash(x.title + x.author),
           w = 66 + (k % 6) * 6,
-          h = x.pages ? clamp(26, x.pages * 0.05, 62) : 30,
+          h = pgs(x) ? clamp(26, pgs(x) * 0.05, 62) : 30,
           av = (W * w) / 100 - 54,
           f = clamp(11, Math.min(h * 0.5, av / (tn(x).length * 0.56)), 21);
         return `<button class="bk" ${tid(x)} style="${vars(x)};--i:${Math.min(l.length - 1 - i, 18)};width:${w}%;height:${Math.round(h)}px;margin-left:${clamp(0, (100 - w) / 2 + ((k % 7) - 3) * 1.6, 100 - w).toFixed(1)}%"><b style="font-size:${f.toFixed(1)}px">${tt(x)}</b></button>`;
@@ -701,12 +851,21 @@
           `<button ${tid(x)} style="--i:${Math.min(i, 16)}">${cover(x)}<span><b>${tt(x)}</b><span class="mut sm num">${esc([x.author, x.year].filter(Boolean).join(', '))}</span></span>${rat(x) ? stars(x.rating) : x.status === 'now' && pct(x) ? `<span class="mut sm num">${pct(x)} %</span>` : gotOf(x) ? `<i class="got in" role="img" aria-label="Besitze ich">${ico('ok')}</i>` : '<span></span>'}</button>`,
       )
       .join('')}</div>`;
-  const look = () => (S.kind === 'book' ? S.look : S.look2);
+  const lookKey = () => (S.kind !== 'book' ? 'look2' : S.shelf === 'want' ? 'lookw' : 'look'),
+    look = () => S[lookKey()];
+  /* gelesene Bücher als Regal: nur dort stehen Dekostücke */
+  const dkHere = () =>
+    !!DKO && S.ready && !S.view && route() === 'regal' && S.kind === 'book' && S.shelf === 'done' && S.look === 'spine' && S.find == null;
   /* Häkchen auf Büchern vom Merkzettel, die man schon besitzt */
   const gotOf = (x) => x.type === 'book' && x.status === 'want' && !!x.got;
-  const shelfView = (l) =>
+  const shelfView = (l, all) =>
     look() === 'spine' && !gmOn()
-      ? spines(l)
+      ? spines(l, {
+          w: holz(),
+          all: all.length,
+          jahr: S.sort === 'date' && S.shelf === 'done',
+          slots: dkHere() ? dkSlots(all.map((x) => x.id), dkP()) : null,
+        })
       : look() === 'list' && !gmOn()
         ? rowsOf(l)
         : `<div class="grid" id="grid">${l.map((x, i) => `<button style="--i:${Math.min(i, 16)}" ${gmOn() ? `data-a="gotit" data-v="${x.id}" aria-pressed="${gotOf(x)}"` : `data-a="go" data-v="t-${x.id}"`} aria-label="${tt(x)}, ${esc(x.author)}${gotOf(x) && !gmOn() ? ', besitze ich' : ''}">${cover(x)}${gotOf(x) || gmOn() ? `<i class="got${gotOf(x) ? '' : ' no'}">${gotOf(x) ? ico('ok') : ''}</i>` : ''}${rat(x) ? stars(x.rating) : ''}</button>`).join('')}</div>`;
@@ -760,6 +919,19 @@
     return `<div class="scn" aria-hidden="true"><svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice">${b}</svg></div>`;
   }
 
+  /* viele Bücher im Regal: zu einem Jahr springen */
+  const jahre = (l) => {
+    S.jix = {};
+    if (S.kind !== 'book' || S.shelf !== 'done' || look() !== 'spine' || S.sort !== 'date' || l.length < 80) return '';
+    l.forEach((x, i) => {
+      const y = /^\d{4}/.exec(x.finished || '')?.[0];
+      if (y && !(y in S.jix)) S.jix[y] = i;
+    });
+    const k = Object.keys(S.jix).sort((a, b) => b - a);
+    return k.length > 1
+      ? `<div class="chips jc" id="jc" role="group" aria-label="Zu einem Jahr springen">${k.map((y) => `<button class="chip s num" data-a="jahr" data-v="${y}">${y}</button>`).join('')}</div>`
+      : '';
+  };
   /* Ansichten */
   const V = {};
   V.regal = () => {
@@ -802,10 +974,10 @@
           ['author', 'Nach ' + KD[S.kind].by],
         ]
           .map(([v, l]) => `<option value="${v}"${S.sort === v ? ' selected' : ''}>${l}</option>`)
-          .join('')}</select></label>${(S.kind === 'book'
+          .join('')}</select></label>${dkHere() ? `<button class="ic" data-a="dkopen" aria-label="Deine Sammlung" title="Deine Sammlung" aria-pressed="${!!S.dkt}">${ico('plant')}</button>` : ''}${(S.kind === 'book'
           ? [
+              ...(S.shelf === 'want' ? [] : [['spine', 'Als Regal']]),
               ['cover', 'Als Cover'],
-              ['spine', 'Als Buchrücken'],
               ['list', 'Als Liste'],
             ]
           : [
@@ -817,16 +989,14 @@
             ([v, l]) =>
               `<button class="ic" data-a="look" data-v="${v}" aria-label="${l}" title="${l}" aria-pressed="${look() === v}">${ico(v)}</button>`,
           )
-          .join('')}</div>`
+          .join('')}</div>${jahre(sh)}`
       : ''
   }
-  ${sh.length ? `${shelfView(sh.slice(0, S.limit))}${sh.length > S.limit ? `<p style="margin-top:26px"><button class="btn s w" data-a="limit">Mehr anzeigen</button></p>` : ''}${W ? W.note : ''}` : W ? W.empty : beg ? startBox(S.kind) : `<div class="empty">${S.shelf === 'want' ? 'Hier landet, was du dir für später merkst.' : 'Hier ist noch nichts.'}<br>${S.shelf === 'want' ? '<button class="btn" data-a="go" data-v="entdecken">Vorschläge ansehen</button>' : '<button class="btn" data-a="newt">Titel hinzufügen</button>'}</div>`}`
+  ${sh.length ? `${shelfView(sh.slice(0, S.limit), sh)}${sh.length > S.limit ? `<p style="margin-top:26px"><button class="btn s w" data-a="limit">Mehr anzeigen</button></p>` : ''}${W ? W.note : ''}` : W ? W.empty : beg ? startBox(S.kind) : `<div class="empty">${S.shelf === 'want' ? 'Hier landet, was du dir für später merkst.' : 'Hier ist noch nichts.'}<br>${S.shelf === 'want' ? '<button class="btn" data-a="go" data-v="entdecken">Vorschläge ansehen</button>' : '<button class="btn" data-a="newt">Titel hinzufügen</button>'}</div>`}`
     }`;
   };
 
-  /* bei Hörbüchern heißt es gehört statt gelesen */
-  const stOf = (x) =>
-    x.format === 'audio' ? ST.book.map(([k, l]) => [k, { done: 'Gehört', now: 'Höre ich' }[k] || l]) : ST[x.type];
+  const stOf = (x) => ST[x.type];
   const label = (x) => (stOf(x).find((s) => s[0] === x.status) || [])[1] || '';
   const item = (x, i, src, rk) => {
     const h = has(x);
@@ -1138,6 +1308,22 @@
       .map((n) => `<option${String(n) === y ? ' selected' : ''}>${n}</option>`)
       .join('')}</select></div>`;
   };
+  /* Sprache, in der man den Titel gelesen oder gesehen hat */
+  const SPR = [
+    ['de', 'Deutsch'],
+    ['en', 'Englisch'],
+    ['fr', 'Französisch'],
+    ['es', 'Spanisch'],
+    ['it', 'Italienisch'],
+    ['nl', 'Niederländisch'],
+    ['pt', 'Portugiesisch'],
+    ['pl', 'Polnisch'],
+    ['tr', 'Türkisch'],
+    ['sv', 'Schwedisch'],
+    ['ru', 'Russisch'],
+    ['ja', 'Japanisch'],
+    ['xx', 'Andere Sprache'],
+  ];
   /* Autoren, Regisseure und Serienschöpfer: Antippen zeigt ihre anderen Titel */
   const makers = (x) =>
     String(x.author || '')
@@ -1220,7 +1406,6 @@
     const film = x.type !== 'book',
       ser = x.type === 'series',
       own = !draft,
-      au = x.format === 'audio',
       now = x.status === 'now',
       ended = x.status === 'done' || x.status === 'quit',
       a = tone(x);
@@ -1235,44 +1420,21 @@
         : 0;
     return `<div class="${film ? 'film' : 'buch'}"><div class="top${film ? ' ov' : ''}"><button class="ic" data-a="back" aria-label="Zurück">${ico('back')}</button><span style="flex:1"></span><button class="ic" data-a="edit" aria-label="Angaben bearbeiten">${ico('edit')}</button></div>${film ? scene(x) : ''}
   <div class="det" style="--a:${a}"><div class="hero">${cover(x, true)}${own ? `${coverBox(x, id)}` : ''}</div><div>
-  <h1 lang="${LG ? 'en' : 'de'}" style="hyphens:auto;overflow-wrap:anywhere">${tt(x)}</h1>${tn2(x) ? `<p class="en" lang="${LG ? 'de' : 'en'}">${tt2(x)}</p>` : ''}<p style="font-size:18px;margin-top:8px">${makers(x)}</p><p class="meta num">${info(x)}</p>${crowdLine(x, id)}
+  <h1 lang="${LG ? 'en' : 'de'}" style="hyphens:auto;overflow-wrap:anywhere">${tt(x)}</h1>${tn2(x) ? `<p class="en" lang="${LG ? 'de' : 'en'}">${tt2(x)}</p>` : ''}<p style="font-size:18px;margin-top:8px">${makers(x)}</p><p class="meta num">${info(x)}${own && !film && !pgs(x) && x.status !== 'want' && x.title ? ` ${info(x) ? '· ' : ''}<button class="lk2" data-a="seiten">Seitenzahl eintragen</button>` : ''}</p>${crowdLine(x, id)}
   ${x.reason ? `<p style="margin:-6px 0 22px;font-weight:550">${esc(TX(x.reason))}</p>` : ''}
   ${draft ? recNote(x) : ''}${draft ? '<span class="lab">In dein Regal legen als</span>' : ''}${segs('status', stOf(x), x.status, 'Status', x.type === 'film' ? 'k' : 'q')}
   ${own && !film && x.status === 'want' ? `<label class="tog gott"><span>Besitze ich schon</span><input type="checkbox" id="got" role="switch"${x.got ? ' checked' : ''}></label>` : ''}
   ${own && !now && x.status !== 'want' ? `<div class="rate"><span class="st" id="rate" role="slider" tabindex="0" aria-label="Bewertung" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${x.rating || 0}" aria-valuetext="${nf(x.rating, 2)} von 5 Sternen" style="--r:${(x.rating || 0) * 20}%"></span><output class="num">${x.rating ? nf(x.rating, 2) : ''}</output></div>${x.rating ? `<div class="fine"><button data-a="rless" aria-label="Viertelstern weniger"${x.rating <= 0.25 ? ' disabled' : ''}>−</button><span class="mut sm">Viertelstern</span><button data-a="rplus" aria-label="Viertelstern mehr"${x.rating >= 5 ? ' disabled' : ''}>+</button><button class="mut sm txt" data-a="unrate">Entfernen</button></div>` : ''}` : ''}
   ${own ? rvEdit(x, id) : ''}
-  ${own && now ? `<div style="margin:22px 0"><label class="lab num" for="pos" id="posl">${posText(x)}</label><input id="pos" type="range" min="0" max="${total(x) || 100}" value="${x.pos || 0}" style="--p:${pct(x)}%">${ser ? '' : `<button class="btn w" data-a="finish" style="margin-top:10px">${au ? 'Zu Ende gehört' : 'Ausgelesen'}</button>`}</div>` : ''}
+  ${own && now ? `<div style="margin:22px 0"><label class="lab num" for="pos" id="posl">${posText(x)}</label><input id="pos" type="range" min="0" max="${total(x) || 100}" value="${x.pos || 0}" style="--p:${pct(x)}%">${ser ? '' : `<button class="btn w" data-a="finish" style="margin-top:10px">Ausgelesen</button>`}</div>` : ''}
   ${
     own && x.status !== 'want'
-      ? `<div class="two" style="margin-top:18px">${film ? (ended ? yfield(x.status === 'quit' ? 'quit' : 'finished', x.status === 'quit' ? 'Abgebrochen' : 'Gesehen', x) : '') : dfield('started', 'Begonnen am', x, `max="${x.finished || today()}"`) + (x.status === 'done' ? dfield('finished', au ? 'Gehört bis' : 'Beendet am', x, `max="${today()}"`) : x.status === 'quit' ? dfield('quit', 'Abgebrochen am', x, `max="${today()}"`) : '<div></div>')}
-  ${
-    film
-      ? ''
-      : `<div><span class="lab">Format</span>${segs(
-          'format',
-          [
-            ['read', 'Buch'],
-            ['audio', 'Hörbuch'],
-          ],
-          x.format || 'read',
-          'Format',
-          'k',
-        )}</div>`
-  }<div><span class="lab">Sprache</span>${segs(
-    'lang',
-    [
-      ['de', 'Deutsch'],
-      ['en', 'Englisch'],
-    ],
-    x.lang,
-    'Sprache',
-    'k',
-  )}</div></div>${days > 0 ? `<p class="mut sm" style="margin-top:12px">${days === 1 ? 'An einem Tag' : `In ${nf(days)} Tagen`} ${ser ? 'geschaut' : au ? 'gehört' : 'gelesen'}</p>` : ''}`
+      ? `<div class="two" style="margin-top:18px">${film ? (ended ? yfield(x.status === 'quit' ? 'quit' : 'finished', x.status === 'quit' ? 'Abgebrochen' : 'Gesehen', x) : '') : dfield('started', 'Begonnen am', x, `max="${x.finished || today()}"`) + (x.status === 'done' ? dfield('finished', 'Beendet am', x, `max="${today()}"`) : x.status === 'quit' ? dfield('quit', 'Abgebrochen am', x, `max="${today()}"`) : '<div></div>')}
+</div><div class="two lgx" style="margin-top:14px"><div><label class="lab" for="lang">Sprache</label><select id="lang"><option value="">Offen</option>${SPR.map(([k, l]) => `<option value="${k}"${x.lang === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>${S.recIn && x.title ? '<button class="btn s" data-a="reco">Empfehlen</button>' : '<span></span>'}</div>${days > 0 ? `<p class="mut sm" style="margin-top:12px">${days === 1 ? 'An einem Tag' : `In ${nf(days)} Tagen`} ${ser ? 'geschaut' : 'gelesen'}</p>` : ''}`
       : ''
   }
-  ${own && !film && au && !x.minutes ? '<p class="note" style="margin:16px 0 0">' + (heard(x) ? `Hörzeit etwa ${Math.max(1, Math.round(heard(x) / 60))} Stunden, geschätzt. Über den Stift oben kannst du sie genau eintragen.` : 'Trag über den Stift oben die Hörzeit ein, dann zählt das Hörbuch in deiner Statistik mit.') + '</p>' : ''}
   ${x.rec?.length ? `<p class="rby">${x.rec.map((r) => `<span>Empfohlen von <b>${esc(r.n)}</b>${r.t ? `: „${esc(r.t)}“` : ''}</span>`).join('')}</p>` : ''}
-  ${S.recIn && x.title ? '<p style="margin-top:24px"><button class="btn s w" data-a="reco">Empfehlen</button></p>' : ''}
+  ${S.recIn && x.title && !(own && x.status !== 'want') ? '<p style="margin-top:24px"><button class="btn s w" data-a="reco">Empfehlen</button></p>' : ''}
   ${rvView(x, id)}
   <section class="sec"><h2>Inhalt</h2>${LG && x.sumEn?.t ? txt(x.sumEn.t) + `<p class="mut sm src" style="margin-top:10px">Quelle: ${okUrl(x.sumEn.url) ? `<a href="${esc(x.sumEn.url)}" target="_blank" rel="noopener">${esc(x.sumEn.name)}</a>` : esc(x.sumEn.name)}</p>` : x.summary && !foreign(x) ? (LG && x.sumSrc ? `<p class="mut sm" style="margin-bottom:10px">${x.sumEn ? 'Diesen Text gibt es nur auf Deutsch.' : 'Der englische Text wird gesucht.'}</p>` : '') + txt(x.summary) + (x.sumSrc ? `<p class="mut sm src" style="margin-top:10px">Quelle: ${okUrl(x.sumSrc.url) ? `<a href="${esc(x.sumSrc.url)}" target="_blank" rel="noopener">${esc(x.sumSrc.name)}</a>` : esc(x.sumSrc.name)}</p>` : '') : S.busy[ss] || x.blurb ? '' : S.txt === id ? '<p class="load">Der Text wird gesucht</p>' : '<p class="mut">Dazu gibt es noch keinen Text. Über den Stift oben kannst du selbst einen eintragen.</p>'}${x.blurb && okUrl(x.blurb) && thin(x) && !(LG && x.sumEn?.t) ? `<p style="margin-top:14px"><a class="btn s" href="${esc(x.blurb)}" target="_blank" rel="noopener">Klappentext lesen</a></p><p class="mut sm" style="margin-top:8px">Öffnet die Seite der Deutschen Nationalbibliothek.</p>` : ''}${S.busy[ss] ? '<p class="load">Angaben werden geladen</p>' : S.err[ss] ? `<p class="mut sm" style="margin:8px 0 12px">${esc(TX(S.err[ss]))}</p><button class="btn s" data-a="sum">Noch einmal versuchen</button>` : ''}</section>
   ${film ? watchView(x, id) + castView(x) : ''}
@@ -1286,6 +1448,7 @@
           .join('')}</section>`
       : ''
   }
+  ${own && !film && x.status !== 'want' ? `<label class="tog"><span>Als Hörbuch gehört${Store.cloud ? `<small>${ico('lock')}Nur für dich</small>` : ''}</span><input type="checkbox" id="aud" role="switch"${x.format === 'audio' ? ' checked' : ''}></label>` : ''}
   ${own && Store.cloud ? `<label class="tog"><span>Vor Freunden verbergen</span><input type="checkbox" id="hid" role="switch"${x.hidden ? ' checked' : ''}></label>` : ''}
   ${
     own
@@ -1773,9 +1936,7 @@
         ? 'hat eine Kurzrezension geschrieben'
         : e.kind === 'rate'
           ? 'hat bewertet'
-          : e.audio
-            ? 'hat zu Ende gehört'
-            : DONE[e.x.type];
+          : DONE[e.x.type];
   const feedWhen = (t) => {
     const d = new Date(t),
       day = (q) => new Date(q.getFullYear(), q.getMonth(), q.getDate()),
@@ -1890,7 +2051,6 @@
                 ? {}
                 : {
                     x: strip2({ ...safeCard(r.card), isbn: /^[\dX]{10,13}$/.test(r.card.isbn || '') ? r.card.isbn : undefined }),
-                    audio: r.card.format === 'audio',
                     rating: Math.max(0, Math.min(5, +r.card.rating || 0)),
                     t: typeof r.text === 'string' ? rvClean(r.text).slice(0, 300) : '',
                     spoiler: r.spoiler === true,
@@ -1928,9 +2088,10 @@
   ${f.now.length ? `<section><h2>Gerade dabei</h2>${KS.map((k) => nowList(f, k)).join('')}</section>` : ''}
   ${
     KS.map((k) => {
+      if (k === 'book') return friendShelf(f);
       const l = f.done.map((x, i) => ({ x, i })).filter((e) => e.x.type === k);
       return l.length
-        ? `<section class="sec"><h2>Zuletzt ${k === 'book' ? 'gelesen' : k === 'film' ? 'gesehene Filme' : 'gesehene Serien'}</h2><div class="grid" style="margin-top:0">${l
+        ? `<section class="sec"><h2>Zuletzt ${k === 'film' ? 'gesehene Filme' : 'gesehene Serien'}</h2><div class="grid" style="margin-top:0">${l
             .slice(0, 12)
             .map((e) => fcard(e.x, e.i, 'fdone'))
             .join(
@@ -2075,18 +2236,14 @@
     return `<div class="top"><button class="ic" data-a="noedit" aria-label="Abbrechen">${ico('x')}</button><h2>${draft && !x.title ? { book: 'Neues Buch', film: 'Neuer Film', series: 'Neue Serie' }[x.type] : 'Bearbeiten'}</h2></div>
   <form id="ef" class="fl" style="max-width:560px">${inp('title', 'Deutscher Titel', 'required')}${inp('titleEn', 'Englischer Titel')}${inp('author', KD[x.type].by)}
   <div class="two">${inp('year', 'Jahr', n + ' max="2100"')}<div><label class="lab" for="e-genre">Genre</label><select id="e-genre" name="genre"><option value="">Offen</option>${[...new Set([...G[x.type], f.genre].filter(Boolean))].map((g) => `<option value="${esc(g)}"${g === f.genre ? ' selected' : ''}>${esc(TX(g))}</option>`).join('')}</select></div></div>
-  <div class="two">${film ? '' : inp('pages', 'Seiten', n)}${ser ? inp('seasons', 'Staffeln', n) + inp('episodes', 'Folgen insgesamt', n) : ''}${inp('minutes', ser ? 'Minuten pro Folge' : film ? 'Länge in Minuten' : 'Hörzeit in Minuten', n)}</div>
+  <div class="two">${film ? '' : inp('pages', 'Seiten', n)}${ser ? inp('seasons', 'Staffeln', n) + inp('episodes', 'Folgen insgesamt', n) : ''}${film ? inp('minutes', ser ? 'Minuten pro Folge' : 'Länge in Minuten', n) : ''}</div>
   <div><label class="lab" for="e-summary">Inhalt</label><textarea id="e-summary" name="summary">${esc(foreign(f) ? '' : f.summary)}</textarea></div>
   <button class="btn w">${draft ? 'Weiter' : 'Speichern'}</button></form>`;
   }
 
   /* Statistik */
-  /* Kein Katalog nennt die Spieldauer zuverlässig. Ohne eigene Angabe wird sie geschätzt: gut 1,8 Minuten Vorlesen je Seite.
-     Goodreads trägt bei Hörbüchern oft die Stunden als Seitenzahl ein, das sind dann sehr kleine Zahlen. */
-  const heard = (x) => x.minutes || (x.pages > 60 ? Math.round(x.pages * 1.8) : (x.pages || 0) * 60);
   const METR = {
-    pages: ['Seiten', (x) => (x.type === 'book' && x.format !== 'audio' ? x.pages || 0 : 0)],
-    hours: ['Hörstunden', (x) => (x.type === 'book' && x.format === 'audio' ? heard(x) / 60 : 0)],
+    pages: ['Seiten', (x) => (x.type === 'book' ? pgs(x) : 0)],
     books: ['Bücher', (x) => (x.type === 'book' ? 1 : 0)],
     films: ['Filme', (x) => (x.type === 'film' ? 1 : 0)],
     series: ['Serien', (x) => (x.type === 'series' ? 1 : 0)],
@@ -2144,7 +2301,7 @@
         ),
         df = tot - pv;
       sub = pv
-        ? `${df >= 0 ? '+' : '−'}${nf(Math.abs(df), S.metric === 'hours' ? 1 : 0)} gegenüber ${py}${+S.year === Y ? ' zur gleichen Zeit' : ''}`
+        ? `${df >= 0 ? '+' : '−'}${nf(Math.abs(df))} gegenüber ${py}${+S.year === Y ? ' zur gleichen Zeit' : ''}`
         : 'im Jahr ' + S.year;
     } else sub = 'insgesamt';
     const bk = P.filter((x) => x.type === 'book'),
@@ -2162,15 +2319,15 @@
           : new Date(S.year, 1, 29).getMonth() === 1
             ? 366
             : 365,
-      pages = sum(rd, (x) => x.pages || 0),
-      mins = sum(au, heard),
-      long = [...rd].sort((a, c) => (c.pages || 0) - (a.pages || 0))[0],
+      pages = sum(bk, pgs),
+      long = [...bk].sort((a, c) => pgs(c) - pgs(a))[0],
       best = [...P]
         .filter((x) => x.rating)
         .sort((a, c) => c.rating - a.rating || (c.finished || '').localeCompare(a.finished || ''))[0];
     const qn = list().filter((x) => x.status === 'quit' && (all || x.quit?.startsWith(S.year))).length,
-      de = P.filter((x) => x.lang === 'de').length,
-      en = P.filter((x) => x.lang === 'en').length,
+      spr = SPR.map(([k, l]) => [l, P.filter((x) => x.lang === k).length])
+        .filter((e) => e[1])
+        .sort((a, b) => b[1] - a[1]),
       gy = goalYear(),
       has2 = !all && KS.some((k) => goal(gy, k));
     const kv = (l, v) => `<div class="kv"><span class="mut">${l}</span><b class="num">${v}</b></div>`,
@@ -2196,18 +2353,11 @@
       rs = Array.from({ length: 5 * st }, (_, i) => gp.filter((x) => Math.round(x.rating * st) === i + 1).length),
       rm = Math.max(...rs, 1),
       no = done.filter((x) => !x.finished).length,
-      np = rd.filter((x) => !x.pages).length,
-      nm = au.filter((x) => !heard(x)).length,
-      ne = au.filter((x) => !x.minutes && heard(x)).length,
+      np = bk.filter((x) => !pgs(x)).length,
       ng = gp.filter((x) => !x.genre).length;
     const hint = [
       !all && no && `${no} Titel ohne Datum zählen nur unter Gesamt.`,
       np && `${np === 1 ? 'Bei 1 Buch fehlt' : `Bei ${np} Büchern fehlt`} die Seitenzahl.`,
-      nm && `${nm === 1 ? 'Bei 1 Hörbuch fehlt' : `Bei ${nm} Hörbüchern fehlt`} die Hörzeit.`,
-      ne && `Bei ${ne === 1 ? '1 Hörbuch' : ne + ' Hörbüchern'} ist die Hörzeit aus der Seitenzahl geschätzt.`,
-      S.metric === 'hours' &&
-        !au.length &&
-        'Als Hörbuch zählt ein Titel, wenn auf seiner Seite bei Format „Hörbuch“ gewählt ist.',
     ]
       .filter(Boolean)
       .join(' ');
@@ -2231,7 +2381,7 @@
       return `<div class="top" style="margin-bottom:18px"><h1>Statistik</h1></div><div class="beg"><h2>Noch keine Zahlen</h2><p class="mut">Sobald du etwas einträgst, siehst du hier dein Jahr: Seiten, Genres und Bewertungen.</p>${firstBtn}</div>${zg}`;
     return `<div class="top" style="margin-bottom:18px"><h1>Statistik</h1></div>
   <div class="chips" style="margin-bottom:26px">${[...years, 'all'].map((y) => `<button class="chip num" data-a="year" data-v="${y}" aria-pressed="${S.year === y}">${y === 'all' ? 'Gesamt' : y}</button>`).join('')}</div>
-  <div aria-live="polite"><p style="font-size:18px;font-weight:600">${hl}</p><p class="fig num" data-n="${hv}" data-k="${S.metric === 'hours' ? 1 : 0}">${nf(hv, S.metric === 'hours' ? 1 : 0)}</p><p class="mut" style="margin-top:8px">${sub}</p></div>
+  <div aria-live="polite"><p style="font-size:18px;font-weight:600">${hl}</p><p class="fig num" data-n="${hv}" data-k="0">${nf(hv)}</p><p class="mut" style="margin-top:8px">${sub}</p></div>
   <div class="bars${on != null && on >= 0 ? ' on' : ''}">${vals
     .map(
       (v, i) =>
@@ -2241,7 +2391,7 @@
   <div class="seg" style="margin-top:20px;font-size:14px" role="group" aria-label="Messgröße">${Object.entries(METR)
     .map(
       ([k, [l]]) =>
-        `<button data-a="metric" data-v="${k}" aria-pressed="${S.metric === k}">${k === 'hours' ? 'Gehört' : l}</button>`,
+        `<button data-a="metric" data-v="${k}" aria-pressed="${S.metric === k}">${l}</button>`,
     )
     .join('')}</div>
   ${hint ? `<p class="mut sm" style="margin-top:12px">${hint}</p>` : ''}
@@ -2255,8 +2405,8 @@
     .map(([a, k]) => `<p class="k-${k}"><b>${nf(a.length)}</b>${kn(k, a.length)}</p>`)
     .join(
       '',
-    )}</div>${qn ? kv('Abgebrochen', nf(qn)) : ''}${de + en ? kv('Auf Deutsch', nf(de)) + kv('Auf Englisch', nf(en)) : ''}${!all && pages ? kv('Seiten pro Tag', nf(pages / days, 1)) : ''}${rd.length && pages ? kv('Seiten pro Buch', nf(pages / Math.max(1, rd.length - np))) : ''}${mins ? kv('Hörzeit', hm(mins)) : ''}${long?.pages ? kl('Dickstes Buch', long, nf(long.pages) + ' Seiten') : ''}${best ? kl('Bestnote', best, nf(best.rating, 2)) : ''}</section>
-  <section class="sec"><h2>Gelesen oder gehört</h2>${bk.length ? `<div class="split" role="img" aria-label="${rd.length} gelesen, ${au.length} gehört">${rd.length ? `<i style="flex:${rd.length}"></i>` : ''}${au.length ? `<i class="au" style="flex:${au.length}"></i>` : ''}</div><p style="display:flex;justify-content:space-between;margin-top:10px" class="num"><span><b>${rd.length}</b> gelesen</span><span><b>${au.length}</b> gehört</span></p>` : '<p class="mut">Noch keine Bücher in diesem Zeitraum.</p>'}</section></div>
+    )}</div>${qn ? kv('Abgebrochen', nf(qn)) : ''}${spr.map(([l, n]) => kv(l === 'Andere Sprache' ? 'In anderen Sprachen' : 'Auf ' + l, nf(n))).join('')}${!all && pages ? kv('Seiten pro Tag', nf(pages / days, 1)) : ''}${pages ? kv('Seiten pro Buch', nf(pages / Math.max(1, bk.length - np))) : ''}${long && pgs(long) ? kl('Dickstes Buch', long, nf(pgs(long)) + ' Seiten') : ''}${best ? kl('Bestnote', best, nf(best.rating, 2)) : ''}</section>
+  <section class="sec"><h2>Gelesen oder gehört</h2>${bk.length ? `<div class="split" role="img" aria-label="${rd.length} gelesen, ${au.length} gehört">${rd.length ? `<i style="flex:${rd.length}"></i>` : ''}${au.length ? `<i class="au" style="flex:${au.length}"></i>` : ''}</div><p style="display:flex;justify-content:space-between;margin-top:10px" class="num"><span><b>${rd.length}</b> gelesen</span><span><b>${au.length}</b> gehört</span></p>${Store.cloud ? `<p class="mut sm prv">${ico('lock')}Nur für dich</p>` : ''}` : '<p class="mut">Noch keine Bücher in diesem Zeitraum.</p>'}</section></div>
   <section class="sec"><div class="seg" role="group" aria-label="Auswertung für" style="max-width:360px;margin-bottom:24px">${KS.map(
     (k) => [k, KD[k].many],
   )
@@ -2299,14 +2449,7 @@
       fm,
       sr,
       bs: sr.find((x) => x.rating),
-      pages: sum(
-        bk.filter((x) => x.format !== 'audio'),
-        (x) => x.pages,
-      ),
-      hear: sum(
-        bk.filter((x) => x.format === 'audio'),
-        heard,
-      ),
+      pages: sum(bk, pgs),
       watch: sum(fm, (x) => x.minutes) + sum(sr, (x) => epi(x) * (x.minutes || 0)),
       mo,
       ge: top(P, (x) => x.genre),
@@ -2345,9 +2488,8 @@
       if (R.pages)
         add(
           nxt(),
-          `<h2>So viele Seiten hast du gelesen</h2><p class="hu num">${nf(R.pages)}</p><p>${R.hear ? `Dazu kommen ${hm(R.hear)} Hörbuch.` : `Verteilt auf ${bk.length} ${kn('book', bk.length)}.`}</p>`,
+          `<h2>So viele Seiten hast du gelesen</h2><p class="hu num">${nf(R.pages)}</p><p>Verteilt auf ${bk.length} ${kn('book', bk.length)}.</p>`,
         );
-      else if (R.hear) add(nxt(), `<h2>So lange hast du Hörbücher gehört</h2><p class="hu num">${hm(R.hear)}</p>`);
       if (bk.length > 2 && cm(bk))
         add(
           '#f6f3ee',
@@ -2411,7 +2553,6 @@
     [
       ['Bücher', nf(R.bk.length)],
       ['Seiten', nf(R.pages)],
-      R.hear && ['Hörzeit', hm(R.hear)],
       ['Filme', nf(R.fm.length)],
       R.sr.length && ['Serien', nf(R.sr.length)],
       R.ge && ['Genre', R.ge[0]],
@@ -2520,7 +2661,7 @@
   V['m-farbe'] = () =>
     mpage(
       'Erscheinungsbild',
-      `${segs('farbe', themes, theme(), 'Erscheinungsbild')}<p class="mut sm" style="margin:16px 0 0">„Automatisch“ richtet sich nach deinem Handy. Die Auswahl gilt nur für dieses Gerät.</p>`,
+      `${segs('farbe', themes, theme(), 'Erscheinungsbild')}<p class="mut sm" style="margin:16px 0 0">„Automatisch“ richtet sich nach deinem Handy. Die Auswahl gilt nur für dieses Gerät.</p><section class="sec"><h2>Bücherregal</h2><div class="hz" role="group" aria-label="Holz fürs Bücherregal">${HOLZ.map(([v, t]) => `<button data-a="holz" data-v="${v}" aria-pressed="${holz() === v}"><i class="h${v}"></i><span>${t}</span></button>`).join('')}</div><p class="mut sm" style="margin:14px 0 0">${Store.cloud ? 'Gilt auf allen deinen Geräten. Freunde sehen dein Regal im selben Holz.' : 'So sieht dein Regal aus.'}</p></section>`,
     );
   V['m-sprache'] = () =>
     mpage(
@@ -2714,6 +2855,10 @@
       { passive: true, capture: true },
     );
   function soft() {
+    if (D) {
+      late = true;
+      return;
+    }
     const wait = Math.max(quiet - performance.now(), moving() ? 260 : 0);
     if (wait > 0) {
       clearTimeout(soft.t);
@@ -2948,12 +3093,21 @@
     else a.removeAttribute('aria-label');
   }
   function render(bg) {
+    if (D) {
+      if (bg === true) {
+        late = true;
+        return;
+      }
+      D = null;
+      $('#dktray')?.classList.remove('go', 'hit');
+    }
     const r = route(),
       ae = document.activeElement;
     late = false;
     flush();
     if ($('#tour')) S.view || !S.ready ? tourEnd() : requestAnimationFrame(tourPlace);
     if (cur !== r) {
+      S.dkt = false;
       if (cur) unsheet();
       if (cur) tourEnd();
       if (cur) scr[cur] = scrollY;
@@ -2969,6 +3123,10 @@
     if (V[r] && !/^(mehr|m-\w+|zitate|rueckblick)$/.test(r)) S.tab = r === 'freundesliste' ? 'freunde' : r;
     navDot();
     homeBar();
+    if (S.view) {
+      S.dkt = false;
+      tray();
+    }
     if (S.view === 'login') {
       app.innerHTML = HTML(loginView());
       document.body.classList.add('out');
@@ -3028,6 +3186,8 @@
     fx = 0;
     swap(h);
     drawn = h;
+    tp = null;
+    dkBind();
     toTop = false;
     cur = r;
     if (mv) {
@@ -3053,6 +3213,7 @@
     if (simNew && $('#simr')) simNew = false;
     if (stx) $('.story').scrollLeft = stx;
     grow();
+    tray();
     marks();
     document.documentElement.style.overflow = r === 'rueckblick' ? 'hidden' : '';
     if (r === 'rueckblick' && first) $('.story').focus();
@@ -4003,6 +4164,7 @@
         fdone: S.friends?.find((f) => f.id === S.fr)?.done,
         feed: S.feed?.map((e) => e.x),
         fall: S.fa && S.fl[S.fr + S.fa.kind]?.list,
+        fsh: s === 'fsh' ? friendBooks(S.friends.find((f) => f.id === S.fr)) : 0,
         next: s === 'next' ? nextParts(S.kind) : 0,
         news: s === 'news' ? news(S.kind).map(({ reason, date, ...y }) => y) : 0,
         sim: S.part['sim' + curItem().id] || x?.similar,
@@ -4077,13 +4239,11 @@
       scrollBy(0, at() - was);
       paint(n);
     },
-    lang(v) {
-      patch({ lang: curItem().x.lang === v ? undefined : v });
-      render();
-    },
-    format(v) {
-      patch({ format: v, pos: curItem().x.status === 'now' ? 0 : undefined });
-      render();
+    seiten() {
+      A.edit();
+      const e = $('#e-pages');
+      e?.focus({ preventScroll: true });
+      e?.scrollIntoView({ block: 'center' });
     },
     disc(v) {
       S.disc = v;
@@ -4098,12 +4258,90 @@
       loadChart();
     },
     look(v) {
-      const k = S.kind === 'book' ? 'look' : 'look2';
+      const k = lookKey();
       S[k] = v;
+      S.dkt = false;
       fx = 1;
       try {
         localStorage.setItem('regal-' + k, v);
       } catch {}
+      render();
+    },
+    jahr(y) {
+      const i = S.jix?.[y];
+      if (i == null) return;
+      if (S.limit < i + 60) {
+        S.limit = Math.ceil((i + 60) / 120) * 120;
+        render();
+      }
+      const e = app.querySelector(`.jp[data-y="${y}"]`)?.closest('.hr');
+      if (e) scrollTo({ top: scrollY + e.getBoundingClientRect().top - 90, behavior: calm() ? 'auto' : 'smooth' });
+    },
+    holz(v) {
+      Store.setMeta('deko', { ...dkm(), w: holzOf(v) });
+      render();
+    },
+    /* Dekostücke */
+    dkopen() {
+      S.dkt = !S.dkt;
+      S.dks = null;
+      render();
+    },
+    dkx() {
+      S.dkt = false;
+      render();
+    },
+    dk(v) {
+      if (performance.now() - dkAt < 450) return;
+      const k = dkOf(v);
+      S.dks = S.dkt && S.dks === k ? null : k;
+      S.dkt = true;
+      tray(true);
+    },
+    dkpick(v) {
+      if (performance.now() - dkAt < 450) return;
+      S.dks = S.dks === v ? null : v;
+      tray();
+    },
+    dkput() {
+      const k = S.dks;
+      if (!k || !dkGot(k)) return;
+      dkP().some((e) => dkOf(e.k) === k) ? dkOff(k) : dkOn(k);
+    },
+    dkneu(v) {
+      const l = v.split(',');
+      unsheet();
+      S.kind = 'book';
+      S.shelf = 'done';
+      S.look = 'spine';
+      if (route() !== 'regal') return go('regal');
+      render();
+      for (const k of l) if (!dkP().some((e) => dkFam(e.k) === dkFam(k)) || FISCH.includes(k)) dkOn(k);
+    },
+    /* Regal eines Freundes: Antippen zeigt, was es ist */
+    dkt(v, b) {
+      const d = dkDef(v);
+      if (d) tip(b, `<b>${d.n}</b><small>${d.t}</small>`);
+    },
+    fsp(v, b) {
+      const f = S.friends?.find((f) => f.id === S.fr),
+        x = f && friendBooks(f)[v];
+      if (x)
+        tip(
+          b,
+          `<b>${tt(x)}</b><small>${esc(x.author)}</small>${x.rating ? stars(x.rating) : ''}${rvMark(x) ? '<small>Mit Kurzrezension</small>' : ''}<button data-a="open" data-v="fsh:${+v}">Zum Buch</button>`,
+        );
+    },
+    flook(v) {
+      S.flook = v;
+      fx = 1;
+      try {
+        localStorage.setItem('regal-flook', v);
+      } catch {}
+      render();
+    },
+    fsmore() {
+      S.fsn = (S.fsn || 60) + 120;
       render();
     },
     cmore() {
@@ -4640,7 +4878,9 @@
       if (!S.friends?.some((f) => f.id === v)) return;
       S.fr = v;
       S.ff = null;
+      S.fsn = 0;
       loadFof(v);
+      loadShelf(v);
       S.frs = scrollY;
       S.frx = $('.fro')?.scrollLeft || 0;
       scrollTo(0, 0);
@@ -5170,7 +5410,7 @@
           const book = k === 'book',
             tx = book ? L + 74 : L + 8,
             tw = R - 72 - tx,
-            sub = win([x.author, x.format === 'audio' && book && TX('Hörbuch')].filter(Boolean).join(', '));
+            sub = win(x.author || '');
           need(34);
           y -= 18;
           if (book) text(win(TX(histDate(x))), L + 8, 9, 0, 0.4);
@@ -5271,6 +5511,519 @@
     sheetEnd = null;
     f?.();
     if (sheetBack?.isConnected) sheetBack.focus({ preventScroll: true });
+  }
+  /* Sammlung unten am Rand: Antippen zeigt, wofür ein Stück ist, nach oben ziehen stellt es auf */
+  let dkAt = 0,
+    D = null,
+    dkPre = null;
+  const doneBooks = () => list().filter((x) => x.type === 'book' && x.status === 'done');
+  const dkMini = (k, a = 60, b = 64) => {
+    const [w, h] = dkArt(k);
+    return k === 'efeu' ? `<em class="ef">${dkSvg(k, 0.62 * (a / 60), 't')}</em>` : `<em>${dkSvg(k, Math.min(a / h, b / w), 't')}</em>`;
+  };
+  function tray(show) {
+    if (D) return;
+    const on = !!S.dkt && dkHere();
+    let e = $('#dktray');
+    document.body.classList.toggle('dko', on);
+    if (!on) {
+      S.dkt = false;
+      S.dks = null;
+      e?.remove();
+      return;
+    }
+    const p = dkP(),
+      set = new Set(p.map((q) => dkOf(q.k))),
+      all = dkKeys(),
+      l = [...all.filter(dkGot), ...all.filter((k) => !dkGot(k))],
+      s = S.dks && l.includes(S.dks) ? dkDef(S.dks) : null,
+      [a, b] = s ? dkHave(s.k) : [0, 0];
+    const h = `<div class="dth"><b>Deine Sammlung</b><span class="mut sm num">${dkN(p)} von ${DMAX} aufgestellt</span><button data-a="dkx">Fertig</button></div><div class="dti" id="dti">${l
+      .map((k) => {
+        const d = dkDef(k);
+        return `<button data-a="dkpick" data-v="${k}" class="${set.has(k) ? 'on' : dkGot(k) ? '' : 'zu'}" aria-pressed="${s?.k === k}" aria-label="${d.n}, ${d.t}${set.has(k) ? ', aufgestellt' : dkGot(k) ? '' : ', noch nicht erreicht'}">${dkMini(k)}<span>${d.n}</span></button>`;
+      })
+      .join('')}</div><div class="dtf">${
+      s
+        ? `<div><b>${s.n}</b><small>${s.t}</small>${dkGot(s.k) ? '' : b ? `<small class="num">${nf(a)} von ${nf(b)}</small>` : '<small>Setz dir dafür in der Statistik ein Jahresziel.</small>'}</div>${dkGot(s.k) ? `<button data-a="dkput">${set.has(s.k) ? 'Wegstellen' : FISCH.includes(s.k) && p.some((q) => FISCH.includes(q.k)) ? 'Austauschen' : 'Aufstellen'}</button>` : ''}`
+        : '<div><small>Tipp ein Stück an oder zieh es nach oben ins Regal.</small></div>'
+    }</div><div class="dtd">Hier loslassen, um es wegzustellen</div>`;
+    if (!e) {
+      document.body.insertAdjacentHTML('beforeend', '<div id="dktray" role="region"></div>');
+      e = $('#dktray');
+      e.setAttribute('aria-label', TX('Deine Sammlung'));
+      /* beim Ziehen darf die Seite nicht mitscrollen */
+      e.addEventListener('touchmove', (ev) => D && ev.cancelable && ev.preventDefault(), { passive: false });
+      e.addEventListener('contextmenu', (ev) => ev.preventDefault());
+      e.addEventListener('pointerdown', (ev) => {
+        const t = ev.target.closest('[data-a="dkpick"]');
+        if (t && !t.matches('.on,.zu') && !D) dkPre = { k: t.dataset.v, id: ev.pointerId, x: ev.clientX, y: ev.clientY, neu: true };
+      });
+    }
+    if (e._h !== h) {
+      const x = $('#dti')?.scrollLeft || 0;
+      e.innerHTML = HTML((e._h = h));
+      $('#dti').scrollLeft = x;
+    }
+    if (show && s) {
+      const t = $(`#dti [data-v="${s.k}"]`);
+      $('#dti').scrollTo({ left: t.offsetLeft - innerWidth / 2 + 43, behavior: calm() ? 'auto' : 'smooth' });
+    }
+    app.querySelectorAll('.wood .dk').forEach((q) => q.classList.toggle('sel', !!s && dkOf(q.dataset.v) === s.k));
+  }
+  const dkWrite = (p) => Store.setMeta('deko', { ...dkm(), v: 1, p });
+  /* freie Stelle auf den Brettern, die gerade zu sehen sind, mit Abstand zu anderen Stücken */
+  function dkFree() {
+    const all = [...app.querySelectorAll('.wood .sp,.wood .dk')],
+      bs = all.filter((e) => e.matches('.sp')),
+      n = doneBooks().length,
+      end = $('#dktray')?.getBoundingClientRect().top || innerHeight - 90,
+      d = all.flatMap((e, i) => (e.matches('.dk') ? [i] : []));
+    let best = -99,
+      at = bs[0];
+    const rows = [...app.querySelectorAll('.wood .hr')],
+      see = rows.filter((q) => {
+        const b = q.getBoundingClientRect();
+        return b.top > 40 && b.bottom < end + 30;
+      });
+    for (const q of see.length ? see : rows.slice(0, 1)) {
+      const l = [...q.querySelectorAll('.sp')];
+      l.forEach((e, j) => {
+        if (!j && l.length > 1) return;
+        const i = all.indexOf(e),
+          v = Math.min(9, ...d.map((z) => Math.abs(z - i + 0.5))) - Math.abs(j - l.length / 2) / 20;
+        if (v > best) {
+          best = v;
+          at = e;
+        }
+      });
+    }
+    return at ? { b: at.dataset.v.slice(2), e: n - bs.indexOf(at) } : { b: null, e: 0 };
+  }
+  function dkOn(k) {
+    const p = dkP(),
+      old = FISCH.includes(k) && p.find((e) => FISCH.includes(e.k));
+    if (!old && dkN(p) >= DMAX) return toast('Mehr als zehn passen nicht. Stell erst eins weg.');
+    const at = old || dkFree(),
+      neu =
+        k === 'stuetze'
+          ? [
+              { ...at, k: 'stL' },
+              { b: null, e: Math.max(0, at.e - 5), k: 'stR' },
+            ]
+          : [{ ...at, k }];
+    dkWrite([...p.filter((e) => e !== old), ...neu]);
+    render();
+    if (!calm())
+      for (const e of neu)
+        app
+          .querySelector(`.wood .dk[data-v="${e.k}"] svg`)
+          ?.animate(
+            [
+              { transform: 'translateY(-70px) scale(.7)', opacity: 0 },
+              { transform: 'none', opacity: 1 },
+            ],
+            { duration: 520, easing: 'cubic-bezier(.3,1.45,.45,1)' },
+          );
+  }
+  function dkOff(k) {
+    dkWrite(dkP().filter((e) => dkOf(e.k) !== k));
+    const l = [...app.querySelectorAll('.wood .dk')].filter((e) => dkOf(e.dataset.v) === k);
+    if (calm() || !l.length) return render();
+    for (const e of l) e.animate([{ opacity: 1 }, { opacity: 0, scale: 0.6 }], { duration: 180, fill: 'forwards' });
+    setTimeout(render, 180);
+  }
+  /* Verschieben: Das Stück hängt am Finger, die Bücher rücken zur Seite. Während des Ziehens wandern nur die vorhandenen
+     Knöpfe zwischen den Brettern, das berührte Stück bleibt im Baum an seiner Stelle, sonst bricht iOS die Berührung ab. */
+  const dkFill = (l, w, W) => {
+    const R = [[]];
+    let x = 0;
+    for (const e of l) {
+      const t = w(e);
+      if (R.at(-1).length && x + t > W) {
+        R.push([]);
+        x = 0;
+      }
+      R.at(-1).push(e);
+      x += t + 2;
+    }
+    return R;
+  };
+  function dkLift(el, ev, neu) {
+    if (!S.dkt) {
+      S.dkt = true;
+      tray();
+    }
+    const wood = el.closest('.wood'),
+      rows = [...wood.querySelectorAll('.hr')],
+      l = [...wood.querySelectorAll('.sp,.dk')],
+      b = el.getBoundingClientRect(),
+      cs = getComputedStyle(rows[0]),
+      pl = parseFloat(cs.paddingLeft),
+      w = new Map(l.map((e) => [e, e.offsetWidth + (e.matches('.dk') ? 2 * parseFloat(getComputedStyle(e).marginLeft) : 0)])),
+      lk = document.createElement('i');
+    lk.className = 'lk';
+    app.classList.remove('in');
+    D = {
+      el,
+      wood,
+      lk,
+      w,
+      pl,
+      neu,
+      id: ev.pointerId,
+      dx: neu ? b.width / 2 : ev.clientX - b.left,
+      dy: neu ? b.height * 0.6 : ev.clientY - b.top,
+      x: ev.clientX,
+      y: ev.clientY,
+      W: rows[0].clientWidth - pl - parseFloat(cs.paddingRight),
+      H: rows[1] ? rows[1].offsetTop - rows[0].offsetTop : rows[0].offsetHeight + 15,
+      l: l.filter((e) => e !== el),
+      k: l.indexOf(el),
+      in: true,
+    };
+    w.set(lk, w.get(el));
+    lk.style.width = w.get(el) + 'px';
+    el.before(lk);
+    el.classList.add('up');
+    wood.classList.add('mv');
+    $('#dktray')?.classList.add('go');
+    navigator.vibrate?.(8);
+    w.set(lk, w.get(el) + 12);
+    lk.style.width = w.get(lk) + 'px';
+    dkFlow(D.k);
+    dkMove();
+    dkLoop();
+  }
+  /* Ziel unter dem Finger. Gerechnet wird ohne das gezogene Stück, damit nichts hin und her springt. */
+  function dkAim() {
+    const { l, w, W, H, lk, el, wood } = D,
+      q = wood.querySelector('.hr').getBoundingClientRect(),
+      b = el.getBoundingClientRect(),
+      cx = D.x - D.dx + b.width / 2 - q.left - D.pl,
+      cy = D.y - D.dy + el.offsetHeight * 0.75 - q.top,
+      wt = (e) => w.get(e),
+      R = dkFill(l, wt, W),
+      r = clamp(0, Math.floor(cy / H), R.length - 1),
+      at = R.slice(0, r).reduce((a, c) => a + c.length, 0);
+    let k = at + R[r].length,
+      x = 0;
+    for (let i = 0; i < R[r].length; i++) {
+      if (cx < x + wt(R[r][i]) / 2) {
+        k = at + i;
+        break;
+      }
+      x += wt(R[r][i]) + 2;
+    }
+    for (let t = 0; t < 8 && k > at; t++, k--) {
+      const F = dkFill([...l.slice(0, k), lk, ...l.slice(k)], wt, W);
+      if (F.findIndex((z) => z.includes(lk)) <= r) break;
+    }
+    return k;
+  }
+  function dkFlow(k) {
+    const { l, w, W, H, lk, el, wood } = D,
+      rows = [...wood.querySelectorAll('.hr')],
+      F = dkFill(D.in ? [...l.slice(0, k), lk, ...l.slice(k)] : l, (e) => w.get(e), W),
+      t0 = rows[0].getBoundingClientRect().top,
+      a = clamp(0, Math.floor(-t0 / H) - 1, rows.length),
+      z = Math.ceil((innerHeight - t0) / H) + 1,
+      own = (q) => [...q.children].filter((e) => e !== el && e.matches('.sp,.dk')),
+      was = new Map();
+    D.k = k;
+    for (const q of rows.slice(a, z)) for (const e of own(q)) was.set(e, e.getBoundingClientRect());
+    if (!D.in) lk.remove();
+    for (let i = 0; i < Math.max(F.length, rows.length); i++) {
+      if (!rows[i]) {
+        rows[i] = document.createElement('div');
+        rows[i].className = 'hr';
+        rows[i - 1].after(rows[i]);
+      }
+      const q = rows[i];
+      q.classList.toggle('leer', !F[i]);
+      let ref = q.firstElementChild;
+      for (const e of F[i] || []) {
+        while (ref && (ref === el || ref.matches('.jp'))) ref = ref.nextElementSibling;
+        if (ref === e) ref = ref.nextElementSibling;
+        else q.insertBefore(e, ref);
+      }
+    }
+    wood.querySelectorAll('.nl,.nr').forEach((e) => e.classList.remove('nl', 'nr'));
+    if (D.in) {
+      const p = lk.previousElementSibling === el ? el.previousElementSibling : lk.previousElementSibling,
+        n = lk.nextElementSibling === el ? el.nextElementSibling : lk.nextElementSibling;
+      if (p?.matches('.sp')) p.classList.add('nl');
+      if (n?.matches('.sp')) n.classList.add('nr');
+    }
+    if (calm()) return;
+    const now = rows.slice(a, z).flatMap(own);
+    for (const e of now) for (const m of e.getAnimations()) if (m.id === 'dk') m.cancel();
+    const at = new Map(now.map((e) => [e, e.getBoundingClientRect()]));
+    for (const e of now) {
+      const o = was.get(e),
+        n = at.get(e);
+      let m;
+      if (!o || Math.abs(o.bottom - n.bottom) > H / 2) m = e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
+      else if (Math.abs(o.left - n.left) > 0.5)
+        m = e.animate([{ translate: `${o.left - n.left}px 0` }, { translate: '0 0' }], { duration: 460, easing: 'cubic-bezier(.3,1.45,.45,1)' });
+      if (m) m.id = 'dk';
+    }
+  }
+  function dkMove() {
+    const d = D,
+      t = $('#dktray');
+    d.el.style.transform = `translate3d(${d.x - d.dx}px,${d.y - d.dy}px,0)`;
+    const drin = !t || d.y < t.getBoundingClientRect().top;
+    if (drin !== d.in) {
+      d.in = drin;
+      d.k = -1;
+      t?.classList.toggle('hit', !drin);
+      if (!drin) return dkFlow(0);
+    }
+    if (!drin) return;
+    const k = dkAim();
+    if (k !== d.k) dkFlow(k);
+  }
+  function dkLoop() {
+    if (!D) return;
+    const end = $('#dktray')?.getBoundingClientRect().top || innerHeight,
+      v = D.y < 110 ? -(110 - D.y) / 9 : D.y > end - 90 && D.y < end ? (D.y - end + 90) / 9 : 0;
+    if (v) {
+      const y = scrollY;
+      scrollBy(0, v);
+      if (scrollY !== y) dkMove();
+    }
+    requestAnimationFrame(dkLoop);
+  }
+  function dkDrop() {
+    const d = D,
+      k = d.el.dataset.v,
+      t = $('#dktray');
+    dkAt = performance.now();
+    t?.classList.remove('go', 'hit');
+    if (!d.in) {
+      D = null;
+      dkWrite(dkP().filter((e) => dkOf(e.k) !== dkOf(k)));
+      return render();
+    }
+    const seq = [...d.l.slice(0, d.k), d.el, ...d.l.slice(d.k)],
+      n = doneBooks().length,
+      bs = seq.filter((e) => e.matches('.sp')),
+      p = [];
+    let i = 0;
+    for (const e of seq)
+      if (e.matches('.sp')) i++;
+      else p.push({ k: e.dataset.v, b: bs[i]?.dataset.v.slice(2) || null, e: Math.max(0, n - i) });
+    const here = new Set(p.map((e) => e.k)),
+      fish = p.some((e) => FISCH.includes(e.k));
+    dkWrite([...p, ...dkP().filter((e) => !here.has(e.k) && !(fish && FISCH.includes(e.k)))]);
+    if (S.dks !== dkOf(k)) S.dks = dkOf(k);
+    const q = d.lk.getBoundingClientRect(),
+      m = parseFloat(getComputedStyle(d.el).marginLeft) || 0,
+      end = () => {
+        if (D === d) D = null;
+        else if (D) return;
+        render();
+      };
+    if (calm()) return end();
+    d.set = true;
+    d.el.classList.add('ab');
+    d.el
+      .animate(
+        [{ transform: d.el.style.transform }, { transform: `translate3d(${q.left + 6 + m}px,${q.bottom - d.el.offsetHeight}px,0)` }],
+        { duration: 300, easing: 'cubic-bezier(.3,1.3,.45,1)', fill: 'forwards' },
+      )
+      .finished.then(end, end);
+  }
+  app.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.dk[data-a="dk"]');
+    if (!el || e.button > 0 || D) return;
+    clearTimeout(dkPre?.t);
+    dkPre = { el, id: e.pointerId, x: e.clientX, y: e.clientY, now: e.pointerType === 'mouse' || !!S.dkt };
+    /* Finger: erst kurz halten, sonst blockiert jedes Stück das Scrollen. Ist die Sammlung offen, geht es sofort. */
+    if (!dkPre.now)
+      dkPre.t = setTimeout(() => {
+        const p = dkPre;
+        dkPre = null;
+        if (p?.el.isConnected) dkLift(p.el, { pointerId: p.id, clientX: p.x, clientY: p.y });
+      }, 260);
+  });
+  addEventListener(
+    'pointermove',
+    (e) => {
+      const p = dkPre;
+      if (p && e.pointerId === p.id && !D) {
+        if (p.neu) {
+          if (p.y - e.clientY > 9) {
+            dkPre = null;
+            dkFresh(p.k, e);
+          } else if (Math.abs(p.x - e.clientX) > 14) dkPre = null;
+        } else if (Math.hypot(p.x - e.clientX, p.y - e.clientY) > 7) {
+          clearTimeout(p.t);
+          dkPre = null;
+          if (p.now && p.el.isConnected) dkLift(p.el, { pointerId: p.id, clientX: p.x, clientY: p.y });
+        }
+      }
+      if (!D || D.set || e.pointerId !== D.id) return;
+      D.x = e.clientX;
+      D.y = e.clientY;
+      dkMove();
+    },
+    { passive: true },
+  );
+  /* aus der Sammlung hochgezogen */
+  function dkFresh(k, e) {
+    const p = dkP(),
+      old = FISCH.includes(k) && p.find((q) => FISCH.includes(q.k));
+    dkAt = performance.now();
+    if (k === 'stuetze' || (!old && dkN(p) >= DMAX)) return dkOn(k);
+    const row = [...app.querySelectorAll('.wood .hr')].filter((q) => q.getBoundingClientRect().bottom > 120)[0] || app.querySelector('.wood .hr');
+    if (!row) return;
+    if (old) app.querySelector(`.wood .dk[data-v="${old.k}"]`)?.remove();
+    const [w, h] = dkArt(k),
+      big = row.parentNode.matches('.gr') ? 1.18 : 1,
+      b = document.createElement('button');
+    b.className = 'dk';
+    b.dataset.a = 'dk';
+    b.dataset.v = k;
+    b.style.cssText = `width:${Math.round(w * big)}px;height:${Math.round(h * big)}px;margin:0 ${w > 70 ? 7 : 4}px`;
+    b.innerHTML = dkSvg(k, big, 'r');
+    row.append(b);
+    dkLift(b, e, true);
+  }
+  for (const t of ['pointerup', 'pointercancel'])
+    addEventListener(t, (e) => {
+      if (dkPre?.id === e.pointerId) {
+        clearTimeout(dkPre.t);
+        dkPre = null;
+      }
+      if (!D || D.set || e.pointerId !== D.id) return;
+      if (t === 'pointerup') return dkDrop();
+      $('#dktray')?.classList.remove('go', 'hit');
+      D = null;
+      render();
+    });
+  /* nach jedem Zeichnen: Die Stücke dürfen beim Ziehen das Scrollen anhalten, sonst nicht */
+  function dkBind() {
+    for (const e of app.querySelectorAll('.dk[data-a="dk"]')) {
+      e.addEventListener('touchmove', (ev) => D && ev.cancelable && ev.preventDefault(), { passive: false });
+      e.addEventListener('contextmenu', (ev) => ev.preventDefault());
+    }
+  }
+  /* kleine Sprechblase über einem Buch oder Dekostück */
+  let tp = null;
+  function tip(b, h) {
+    const was = tp?.b === b,
+      box = b.closest('.wood');
+    tp?.e.remove();
+    tp = null;
+    if (was || !box) return;
+    const e = document.createElement('div');
+    e.className = 'tip';
+    e.setAttribute('role', 'status');
+    e.innerHTML = HTML(h);
+    box.append(e);
+    const r = box.getBoundingClientRect(),
+      q = b.getBoundingClientRect(),
+      m = q.left - r.left + q.width / 2,
+      x = clamp(6, m - e.offsetWidth / 2, r.width - e.offsetWidth - 6),
+      un = q.top - e.offsetHeight - 14 < 66;
+    e.classList.toggle('un', un);
+    e.style.left = x + 'px';
+    e.style.top = (un ? q.bottom - r.top + 12 : q.top - r.top - e.offsetHeight - 12) + 'px';
+    e.style.setProperty('--a', clamp(16, m - x, e.offsetWidth - 16) + 'px');
+    tp = { b, e };
+  }
+  document.addEventListener('click', (e) => {
+    if (tp && !e.target.closest('.tip button,.wood .dk,.wood .sp')) {
+      tp.e.remove();
+      tp = null;
+    }
+  });
+  /* Erreichtes festhalten. Beim ersten Mal stehen schon ein paar Stücke da, danach meldet sich jedes neue einmal.
+     Erst wenn der Stand vom Server da ist, sonst überschriebe ein zweites Gerät die Sammlung. */
+  function dkFirst(have) {
+    const ids = doneBooks()
+        .sort((a, b) => (b.finished || b.added || '').localeCompare(a.finished || a.added || ''))
+        .map((x) => x.id),
+      last = (f) => have.filter(f).pop(),
+      art = (z) => (k) => dkDef(k).z[0] === z,
+      l = [last(art('n')), last(art('p')), last(art('f')), last(art('m')) || last((k) => /[dsr]/.test(dkDef(k).z[0]))].filter(Boolean);
+    return l.slice(0, ids.length < 6 ? 1 : 4).map((k, i) => {
+      const at = Math.min([4, 11, 18, 26][i], ids.length);
+      return { k, b: ids[at] || null, e: ids.length - at };
+    });
+  }
+  function dkCheck() {
+    if (!DKO || !S.ready || S.view || !Store.fresh || S.imp || S.busy.gen || D || document.hidden) return;
+    const m = dkm(),
+      have = dkKeys().filter((k) => {
+        if (k === 'schwein') return true;
+        const [a, b] = dkHave(k);
+        return b > 0 && a >= b;
+      }),
+      neu = have.filter((k) => !m.got?.[k]),
+      t = today();
+    if (!m.v) {
+      Store.setMeta('deko', { ...m, v: 1, got: Object.fromEntries(have.map((k) => [k, t])), p: dkFirst(have.filter((k) => k !== 'stuetze')) });
+      if (dkHere()) soft();
+      return;
+    }
+    if (!neu.length || !/^(regal|t-)/.test(route()) || $('#sheet') || $('#tour') || S.edit || S.find != null || moving()) return;
+    Store.setMeta('deko', { ...m, got: { ...m.got, ...Object.fromEntries(neu.map((k) => [k, t])) } });
+    const set = neu.filter((k) => !FISCH.includes(k) || k === neu.filter((q) => FISCH.includes(q)).pop()),
+      p = dkP(),
+      voll = dkN(p) >= DMAX && !set.some((k) => FISCH.includes(k) && p.some((e) => FISCH.includes(e.k)));
+    sheet(
+      `<h2>Neu für dein Regal</h2><div class="dkn${set.length > 1 ? ' vi' : ''}">${set
+        .slice(0, 6)
+        .map((k) => `<div>${dkMini(k, set.length > 1 ? 74 : 130, set.length > 1 ? 84 : 150)}<b>${dkDef(k).n}</b><small>${dkDef(k).t}</small></div>`)
+        .join('')}</div>${voll ? '<p class="mut sm" style="margin:0 0 16px;text-align:center">Zehn Stücke stehen schon da. In deiner Sammlung kannst du tauschen.</p><button class="btn w" data-a="unsheet">Alles klar</button>' : `<button class="btn w" data-a="dkneu" data-v="${set.slice(0, 6).join(',')}">Ins Regal stellen</button><button class="btn s w" data-a="unsheet" style="margin-top:10px">Später</button>`}`,
+    );
+  }
+  setInterval(dkCheck, 2000);
+  /* Regal eines Freundes: Titel und, was er aufgestellt hat. Fehlt das SQL zu Update 45, steht es ohne Deko in Eiche da. */
+  async function loadShelf(id) {
+    const k = id + 'book',
+      old = S.fl[k];
+    if (old && S.fs[id] && Date.now() - old.at < 3e5) return;
+    try {
+      const [l, d] = await Promise.all([Store.friendTitles(id, 'book'), Store.friendShelf(id).catch(() => null)]);
+      S.fl[k] = { at: Date.now(), list: l.filter((x) => x?.title) };
+      S.fs[id] = { w: holzOf(d?.w), p: DKO ? dkClean(d?.p, () => true) : [] };
+    } catch {}
+    if (S.fr === id) soft();
+  }
+  const friendBooks = (f) => S.fl[f.id + 'book']?.list || f.done.filter((x) => x.type === 'book');
+  function friendShelf(f) {
+    const l = friendBooks(f),
+      full = !!S.fl[f.id + 'book'],
+      d = S.fs[f.id],
+      n = S.fsn || 60,
+      cov = S.flook === 'cover';
+    if (!l.length) return '';
+    const slots = {};
+    if (full)
+      for (const e of d?.p || [])
+        (slots[clamp(0, Number.isInteger(e.n) ? e.n : l.length - (+e.e || 0), l.length)] ??= []).push(e.k);
+    return `<section class="sec"><div class="look fsl"><h2>${cov ? 'Zuletzt gelesen' : 'Bücherregal'}</h2>${[
+      ['spine', 'Als Regal'],
+      ['cover', 'Als Cover'],
+    ]
+      .map(
+        ([v, t]) =>
+          `<button class="ic" data-a="flook" data-v="${v}" aria-label="${t}" title="${t}" aria-pressed="${(v === 'cover') === cov}">${ico(v)}</button>`,
+      )
+      .join('')}</div>${
+      cov
+        ? `<div class="grid" style="margin-top:14px">${f.done
+            .map((x, i) => ({ x, i }))
+            .filter((e) => e.x.type === 'book')
+            .slice(0, 12)
+            .map((e) => fcard(e.x, e.i, 'fdone'))
+            .join('')}</div><p style="margin-top:20px"><button class="btn s w" data-a="fall" data-v="book">Alle anzeigen</button></p>`
+        : `${spines(l.slice(0, n), { w: d?.w, slots, all: full ? l.length : -1, jahr: true, fr: true })}${l.length > n ? '<p style="margin-top:22px"><button class="btn s w" data-a="fsmore">Mehr anzeigen</button></p>' : ''}`
+    }</section>`;
   }
   /* Rundgang: Sprechblasen an den echten Knöpfen. Neue Konten sehen ihn einmal, danach steht er unter „Mehr“.
      Dass er gesehen wurde, liegt als meta-rundgang im Abgleich, sonst käme er nach Safari in der App noch einmal.
@@ -5469,7 +6222,6 @@
     const nums = [
       [R.bk.length, kn('book', R.bk.length)],
       [R.pages, R.pages === 1 ? 'Seite' : 'Seiten'],
-      [Math.round(R.hear / 60), Math.round(R.hear / 60) === 1 ? 'Hörstunde' : 'Hörstunden'],
       [R.fm.length, kn('film', R.fm.length)],
       [R.sr.length, kn('series', R.sr.length)],
     ]
@@ -5483,7 +6235,7 @@
       two = bk.length > 9,
       cols = two ? [bk.filter((_, i) => i % 2 === 0), bk.filter((_, i) => i % 2)] : [bk],
       more = R.bk.length - bk.length,
-      raw = (x) => clamp(46, (x.pages || 280) * 0.17, 92),
+      raw = (x) => clamp(46, (pgs(x) || 280) * 0.17, 92),
       tall = Math.max(...cols.map((l) => l.reduce((a, x) => a + raw(x), 0)), 1);
     const best = R.P.filter((x) => x.rating > 0),
       first = [R.bb, R.bf, R.bs].filter(Boolean),
@@ -5662,6 +6414,8 @@
   }
   function reset() {
     for (const k of ['items', 'drafts', 'recs', 'goals', 'part', 'moved', 'auto', 'err', 'busy']) S[k] = {};
+    S.fs = {};
+    S.sup = S.dkt = false;
     S.friends = S.fr = S.inv = S.fa = S.recIn = S.rq = S.ff = S.showfr = S.rvs = S.rvx = S.bl = S.ml = null;
     S.fof = {};
     S.feed = S.fdn = undefined;
@@ -5708,7 +6462,7 @@
     scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
   });
   document.addEventListener('click', (e) => {
-    const b = e.target.closest('#home [data-a],#sheet [data-a],#tour [data-a]');
+    const b = e.target.closest('#home [data-a],#sheet [data-a],#tour [data-a],#dktray [data-a]');
     if (b && !b.disabled) A[b.dataset.a]?.(b.dataset.v, b);
   });
   app.addEventListener('click', (e) => {
@@ -5815,9 +6569,9 @@
           genre: d.genre,
           summary: d.summary.trim(),
           year: num(d.year, 2101),
-          minutes: num(d.minutes, 20000),
         };
       if (x.type === 'book') p.pages = num(d.pages, 20000);
+      else p.minutes = num(d.minutes, 20000);
       if (x.type === 'series') {
         p.seasons = num(d.seasons, 100);
         p.episodes = num(d.episodes, 20000);
@@ -5919,6 +6673,14 @@
       t.disabled = false;
     }
     if (t.id === 'got') patch({ got: t.checked || undefined });
+    if (t.id === 'lang') {
+      patch({ lang: t.value || undefined });
+      t.blur();
+    }
+    if (t.id === 'aud') {
+      patch({ format: t.checked ? 'audio' : 'read', ap: t.checked ? 1 : undefined });
+      if (curItem().x.status === 'now' || !curItem().x.pages) render();
+    }
     if (t.id === 'hid') {
       patch({ hidden: t.checked || undefined });
       if ($('.rv')) render();
@@ -6580,6 +7342,13 @@
       .catch(() => {});
     loadRecs();
     loadFb();
+    Store.supporter()
+      .then((v) => {
+        if (v === S.sup) return;
+        S.sup = v;
+        soft();
+      })
+      .catch(() => {});
     /* für den Punkt bei neuen Herzen, erst wenn der Start durch ist */
     setTimeout(() => S.feed === undefined && loadFeed(), 4000);
     relayOn();
@@ -6625,6 +7394,9 @@
       const l = localStorage.getItem('regal-look');
       if (/^(cover|spine|list)$/.test(l)) S.look = l;
       if (l === 'stack') S.look = 'list';
+      const lw = localStorage.getItem('regal-lookw');
+      S.lookw = /^(cover|list)$/.test(lw) ? lw : S.look === 'list' ? 'list' : 'cover';
+      if (localStorage.getItem('regal-flook') === 'cover') S.flook = 'cover';
       if (/^(list|scene)$/.test(localStorage.getItem('regal-look2'))) S.look2 = 'list';
       pendingInvite = localStorage.getItem('stapel-inv') || '';
       if (pendingInvite) S.auth = 'up';
@@ -6855,6 +7627,35 @@
     if (x.id === openId()) soft();
   }
   setInterval(texts, 1500);
+  /* Fehlende Seitenzahlen nachholen, das geöffnete Buch zuerst, sonst eins alle zwölf Sekunden. Merker sz: einmal gesucht.
+     Hörbücher aus Goodreads tragen manchmal Stunden als Seitenzahl, auch die werden ersetzt. */
+  let pageAt = Date.now() + 9000;
+  setInterval(async () => {
+    if (none() || !S.ready || document.hidden || !Store.fresh || S.imp || S.busy.gen || S.busy.add || S.edit || moving() || D) return;
+    const o = openId(),
+      l = list().filter((y) => y.type === 'book' && !pgs(y) && !y.sz && y.author && y.title && y.status !== 'want'),
+      x = l.find((y) => y.id === o) || (Date.now() > pageAt ? l[0] : null);
+    if (!x || S.auto['z' + x.id]) return;
+    S.auto['z' + x.id] = 1;
+    pageAt = Date.now() + 12000;
+    try {
+      const n = await Api.pages(x),
+        c0 = S.items[x.id];
+      if (!c0 || pgs(c0) || c0.title !== x.title) return;
+      patchId(x.id, false, n ? { pages: n, sz: 1 } : { sz: 1 });
+      if (n) soft();
+    } catch {
+      pageAt = Date.now() + 6e4;
+      delete S.auto['z' + x.id];
+    }
+  }, 2500);
+  /* Bis Update 44 stand der Fortschritt bei Hörbüchern in Minuten, jetzt wie bei Büchern in Seiten. Merker ap: schon umgerechnet. */
+  setInterval(() => {
+    if (!S.ready || !Store.fresh) return;
+    for (const y of list())
+      if (y.format === 'audio' && y.pos && !y.ap)
+        patchId(y.id, false, { ap: 1, pos: Math.min(pgs(y) || 100, Math.round((y.pos / (y.minutes || 100)) * (pgs(y) || 100))) });
+  }, 3000);
   /* Merkzettel für Filme und Serien: Streamingdaten etwa einmal pro Woche auffrischen, ein Titel nach dem anderen.
      Titel ohne Daten zuerst, dann die ältesten. */
   let streamAt = Date.now() + 5000;
