@@ -1227,8 +1227,26 @@ blockquote footer button {
   position: relative;
   z-index: 2;
 }
-.top.ov .ic {
-  background: var(--bg);
+/* Zurück und Bearbeiten auf jeder Titelseite gleich: halb durchsichtiger Kreis, so tief, dass iOS ihn nicht weichzeichnet */
+.top.ov .ic,
+.buch > .top .ic {
+  width: 40px;
+  height: 40px;
+  margin: 2px -4px;
+  position: relative;
+  background: color-mix(in srgb, var(--bg) 58%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+/* Tippfläche bleibt groß */
+.top.ov .ic::before,
+.buch > .top .ic::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.top.ov {
+  margin: 10px 0 16px;
 }
 .film .hero {
   background: none;
@@ -1239,11 +1257,12 @@ blockquote footer button {
   .buch > .top {
     position: relative;
     z-index: 2;
-    margin: -14px 0 0;
+    margin: 10px 0 0;
   }
+  /* das Cover beginnt neben den Knöpfen, nicht erst darunter */
   .buch .hero {
-    margin-top: calc(-50px - env(safe-area-inset-top));
-    padding-top: calc(60px + env(safe-area-inset-top));
+    margin-top: calc(-74px - env(safe-area-inset-top));
+    padding-top: calc(46px + env(safe-area-inset-top));
   }
   /* auch wenn man die Seite über den Rand hinaus zieht */
   .buch .hero::before {
@@ -2074,8 +2093,8 @@ a.btn {
 .top:has(.big) {
   position: sticky;
   z-index: 4;
-  /* rückt beim Scrollen etwas höher, dort zeichnet iOS sie weich */
-  top: -14px;
+  /* nicht höher: bis etwa 30 Punkte unter der Statusleiste zeichnet iOS alles weich. In Ruhe soll sie scharf sein, erst beim Hinausgleiten verschwimmt sie. */
+  top: 0;
   background: var(--bg);
   margin: calc(-20px - env(safe-area-inset-top)) -20px 16px;
   padding: calc(20px + env(safe-area-inset-top)) 20px 10px;
@@ -2664,4 +2683,119 @@ h3.lab {
   .tb {
     transition: none;
   }
+}
+
+/* Alter Menüpunkt „Neu“ aus index.html: unsichtbar, bis app.js „Freunde“ daraus macht */
+nav a[href='#neu'] {
+  visibility: hidden;
+}
+nav a.dot::after {
+  top: 4px;
+  right: calc(50% - 17px);
+}
+/* Suche im Regal */
+.fs {
+  margin-top: 26px;
+}
+.fs h2 {
+  font-size: 19px;
+}
+.fx {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 10px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.fx .li {
+  grid-template-columns: 56px minmax(0, 1fr);
+  padding: 12px 0;
+  border: 0;
+}
+.fx .li strong {
+  font-size: 17px;
+}
+.plus {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--field);
+}
+.plus svg {
+  width: 21px;
+  height: 21px;
+}
+.plus.ok {
+  background: var(--s2);
+  color: #000;
+}
+/* Neues von Freunden */
+.fdh {
+  margin: 26px 0 2px;
+  font-size: 15px;
+  font-weight: 550;
+  color: var(--mut);
+}
+.fdh:first-child {
+  margin-top: 0;
+}
+.fd {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+}
+.fd > button {
+  align-self: start;
+}
+.fdb {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  text-align: start;
+  width: 100%;
+  min-height: 44px;
+}
+.fdb .cv {
+  width: 52px;
+}
+.fdb > span:first-child > * {
+  display: block;
+}
+.fdt,
+.fdb strong {
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.fdb strong {
+  font-weight: 600;
+}
+.fdb .st {
+  margin: 5px 0 2px;
+}
+.fdt b {
+  font-weight: 650;
+}
+.fdt {
+  color: var(--ink);
+}
+.fdb > span:first-child > .fdq {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: 5px 0 3px;
+  line-height: 1.4;
+}
+/* rechter Rand am iPhone, sperrt das Vorwärtswischen */
+#fw {
+  position: fixed;
+  z-index: 6;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 20px;
 }
