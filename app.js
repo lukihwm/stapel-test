@@ -163,6 +163,8 @@
     return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255) > 0.2 ? '#000' : '#fff';
   };
   const IC = {
+    heart: '<path d="M12 20.300S3.600 15.400 3.600 9.200A4.600 4.600 0 0 1 12 6.600a4.600 4.600 0 0 1 8.400 2.600c0 6.200-8.400 11.100-8.400 11.100z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
     people:
       '<circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c.4-4 3-6 6.500-6s6.100 2 6.500 6M16 5.300a3.500 3.500 0 0 1 0 6.400M18 14.500c2 .8 3.200 2.700 3.500 5.500"/>',
     cover:
@@ -260,13 +262,23 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '27.12.2026, 18:36 Uhr';
+  const VERSION = '27.12.2026, 21:10 Uhr';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
      dann stehen sie nur unter „Was ist neu“. 'symbol' steht beim neuen Logo, siehe symOld.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 44,
+      d: '2026-12-27',
+      l: [['heart', 'Herzen für Neuigkeiten', 'Unter „Freunde“ stehen jetzt auch deine eigenen.']],
+    },
+    {
+      n: 43,
+      d: '2026-12-27',
+      l: [['people', 'Freunde nebeneinander', 'Oben in einer Reihe, vorn das Plus zum Einladen.', 'klein']],
+    },
     {
       n: 42,
       d: '2026-12-27',
@@ -1775,18 +1787,75 @@
     if (ago < 7) return ['Diese Woche', KEEP(d.toLocaleDateString(loc, { weekday: 'long' }))];
     return ['Früher', KEEP(d.toLocaleDateString(loc, { day: 'numeric', month: 'long' }))];
   };
+  /* Herzen: bei Freunden zum Antippen mit Zahl, bei eigenen Einträgen steht, von wem sie kommen */
+  const heartId = (e) => e.from + '|' + e.key;
+  const heartBtn = (e, pop) =>
+    `<button class="hrt${pop ? ' pop' : ''}" data-a="heart" data-v="${esc(heartId(e))}" aria-pressed="${e.liked}" aria-label="${e.liked ? 'Herz zurücknehmen' : 'Herz geben'}">${ico('heart')}<span class="num">${e.likes || ''}</span></button>`;
+  const heartBy = (e) => {
+    const [a, b, c] = e.by.map((n) => esc(n)),
+      n = e.by.length;
+    return `<span class="fdl"><span class="avs">${e.by.slice(0, 3).map((x) => avatar(x)).join('')}</span><span>${n > 3 ? `${a}, ${b} und ${n - 2} weiteren gefällt das` : n > 2 ? `${a}, ${b} und ${c} gefällt das` : n > 1 ? `${a} und ${b} gefällt das` : `${a} gefällt das`}</span></span>`;
+  };
+  /* neue Herzen: Zeitpunkt des jüngsten, gemerkt je Konto und Gerät. Auf der Freundesseite gelten sie als gesehen. */
+  const heartKey = () => 'stapel-herz:' + (Store.user?.id || '');
+  const heartAt = () => (S.feed || []).reduce((m, e) => (e.me && e.hat > m ? e.hat : m), '');
+  const heartNew = () => {
+    try {
+      return heartAt() > (localStorage.getItem(heartKey()) || '');
+    } catch {
+      return false;
+    }
+  };
+  const heartSeen = () => {
+    try {
+      if (heartNew()) localStorage.setItem(heartKey(), heartAt());
+    } catch {}
+  };
+  /* Schickt immer den letzten Stand. Klappt es nicht, springt das Herz auf den zuletzt gespeicherten zurück. */
+  const heartQ = {};
+  async function heartSend(e) {
+    const v = heartId(e);
+    if (heartQ[v]) return;
+    heartQ[v] = 1;
+    let sure = !e.liked;
+    try {
+      while (sure !== e.liked) {
+        const on = e.liked;
+        if (!(await Store.like(e.from, e.key, on))) throw new Error('abgelehnt');
+        sure = on;
+      }
+    } catch (x) {
+      console.warn('heart', x);
+      if (e.liked !== sure) {
+        e.likes = Math.max(0, e.likes + (sure ? 1 : -1));
+        e.liked = sure;
+        heartPaint(e);
+      }
+      toast('Das Herz ließ sich gerade nicht speichern.');
+    }
+    delete heartQ[v];
+  }
+  function heartPaint(e, pop) {
+    const b = document.querySelector(`[data-a="heart"][data-v="${CSS.escape(heartId(e))}"]`);
+    if (!b) return;
+    const f = document.activeElement === b;
+    b.outerHTML = HTML(heartBtn(e, pop));
+    if (f) document.querySelector(`[data-a="heart"][data-v="${CSS.escape(heartId(e))}"]`)?.focus({ preventScroll: true });
+  }
   const feedView = () => {
     const l = S.feed;
     if (!l) return S.err.feed ? `<p class="note">${esc(TX(S.err.feed))}</p>` : '<p class="load">Wird geladen</p>';
     if (!l.length)
-      return `<p class="empty" style="padding:24px 0">Noch nichts Neues. Sobald deine Freunde etwas beenden, bewerten oder rezensieren, steht es hier.</p>${friendRows()}`;
+      return `<p class="empty" style="padding:24px 0">Noch nichts Neues. Sobald deine Freunde etwas beenden, bewerten oder rezensieren, steht es hier.</p>`;
     let g = '';
     return `${l
       .slice(0, S.fdn || 20)
       .map((e, i) => {
         const [h, w] = feedWhen(e.at),
-          t = e.x && tt(e.x);
-        return `${h !== g ? `<h2 class="fdh">${(g = h)}</h2>` : ''}<div class="fd"><button data-a="friend" data-v="${esc(e.from)}" aria-label="${esc(e.name)}">${avatar(e.name)}</button><button class="fdb" data-a="${e.x ? 'open' : 'friend'}" data-v="${e.x ? 'feed:' + i : esc(e.from)}"><span><span class="fdt"><b>${esc(e.name)}</b> ${feedDid(e)}</span>${t ? `<strong>${t}</strong>` : ''}${e.rating ? stars(e.rating) : ''}${e.spoiler ? '<span class="mut sm fdq">Enthält Spoiler</span>' : e.t ? `<span class="mut sm fdq">„${esc(e.t)}“</span>` : ''}${w ? `<span class="mut sm">${w}</span>` : ''}</span>${e.x ? cover(e.x) : ''}</button></div>`;
+          t = e.x && tt(e.x),
+          hs = !e.me && e.x && e.likes != null,
+          own = e.me && e.x && S.items[e.key];
+        return `${h !== g ? `<h2 class="fdh">${(g = h)}</h2>` : ''}<div class="fd${hs ? ' hs' : ''}">${e.me ? `<span>${avatar(S.name || e.name)}</span>` : `<button data-a="friend" data-v="${esc(e.from)}" aria-label="${esc(e.name)}">${avatar(e.name)}</button>`}<button class="fdb" data-a="${own || (e.me && !e.x) ? 'go' : e.x ? 'open' : 'friend'}" data-v="${own ? 't-' + esc(e.key) : e.me && !e.x ? 'regal' : e.x ? 'feed:' + i : esc(e.from)}"><span><span class="fdt"><b>${e.me ? 'Du' : esc(e.name)}</b> ${e.me ? feedDid(e).replace(/^hat /, 'hast ') : feedDid(e)}</span>${t ? `<strong>${t}</strong>` : ''}${e.rating ? stars(e.rating) : ''}${e.spoiler ? '<span class="mut sm fdq">Enthält Spoiler</span>' : e.t ? `<span class="mut sm fdq">„${esc(e.t)}“</span>` : ''}${w || hs ? `<span class="mut sm fdw">${w}</span>` : ''}${e.by?.length ? heartBy(e) : ''}</span>${e.x ? cover(e.x) : ''}</button>${hs ? heartBtn(e) : ''}</div>`;
       })
       .join('')}${l.length > (S.fdn || 20) ? '<p style="margin-top:20px"><button class="btn s w" data-a="fdmore">Mehr anzeigen</button></p>' : ''}`;
   };
@@ -1807,6 +1876,16 @@
               from: String(r.from),
               name: String(r.name || 'Ohne Namen').slice(0, 40),
               at: String(r.at),
+              me: r.me === true,
+              ...(r.key && Number.isInteger(r.likes)
+                ? {
+                    key: String(r.key),
+                    likes: Math.max(0, r.likes),
+                    liked: r.liked === true,
+                    by: r.me === true && Array.isArray(r.by) ? r.by.map((n) => String(n || 'Ohne Namen').slice(0, 40)) : [],
+                    hat: r.me === true ? String(r.like_at || '') : '',
+                  }
+                : {}),
               ...(r.kind === 'many'
                 ? {}
                 : {
@@ -1819,22 +1898,26 @@
             }));
       if (Store.user?.id !== u) return;
       delete S.err.feed;
+      /* gerade wird ein Herz gespeichert: Diese Antwort kennt es vielleicht noch nicht */
+      if (Object.keys(heartQ).length) {
+        feedAt = 0;
+        return;
+      }
       if (S.feed !== undefined && JSON.stringify(n) === JSON.stringify(S.feed)) return;
       S.feed = n;
     } catch (e) {
       if (S.feed) return;
       S.err.feed = netErr(e);
     }
-    if (route() === 'freunde') soft();
+    route() === 'freunde' ? soft() : navDot();
   }
-  const friendRows = () => (S.friends || []).map((f) => `<button class="fr" data-a="friend" data-v="${esc(f.id)}">${avatar(f.name)}<span><strong>${esc(f.name)}</strong><span class="mut sm num">${yearLine(f)}</span>${f.now[0] ? `<span class="sm" style="display:block;margin-top:4px">${f.now[0].type === 'book' ? 'Liest' : 'Schaut'} gerade ${tt(f.now[0])}</span>` : ''}</span><span class="minis">${[...f.now, ...f.done].slice(0, 3).map(cover).join('')}</span></button>`).join('');
-  /* Liste der Freunde, einladen und einlösen */
-  const friendsBlock = () => {
-    const fs = S.friends;
-    return `${S.busy.fr && !fs ? '<p class="load">Wird geladen</p>' : S.err.fr ? `<p class="note">${esc(TX(S.err.fr))}</p>` : fs?.length ? friendRows() : '<p class="empty" style="padding:24px 0">Noch ist niemand dabei. Verschicke einen Einladungslink, dann seht ihr gegenseitig euren Fortschritt.</p>'}${fs?.length && S.showfr !== null ? `<p class="mut sm" style="margin-top:16px">${S.showfr ? 'Freunde deiner Freunde sehen deinen Namen und können dich anfragen.' : 'Freunde deiner Freunde sehen dich nicht.'} <button data-a="go" data-v="m-konto" style="min-height:32px;text-decoration:underline;text-underline-offset:3px">Ändern</button></p>` : ''}
-  <section class="sec"><h2>Freunde einladen</h2><p style="margin:8px 0 16px">Wer den Link öffnet und sich anmeldet, ist mit dir befreundet. Der Link gilt 14 Tage, auch für mehrere Personen. Deine Notizen, Zitate und verborgenen Titel sieht niemand.</p>${S.inv ? `<input id="invl" readonly value="${esc(inviteUrl(S.inv))}" aria-label="Einladungslink"><div class="two" style="margin-top:12px"><button class="btn" data-a="share">Link teilen</button><button class="btn s" data-a="inv">Neuer Link</button></div>` : `<button class="btn w" data-a="inv"${S.busy.inv ? ' disabled' : ''}>Einladungslink erstellen</button>`}</section>
-  <section class="sec"><h2>Einladung einlösen</h2><p style="margin:8px 0 16px">Du hast einen Link bekommen, aber ihr seht euch hier nicht? Füge ihn ein, dann seid ihr verbunden.</p><form id="af"><input id="a-link" autocomplete="off" autocapitalize="off" placeholder="Einladungslink" aria-label="Einladungslink"><button class="btn s w" style="margin-top:12px">Einlösen</button></form></section>`;
-  };
+  /* Freunde nebeneinander, vorn das Plus zum Einladen */
+  const friendRow = () =>
+    `<div class="fro" role="group" aria-label="Deine Freunde"><button data-a="go" data-v="freundesliste"><span class="pl">${ico('plus')}</span><span class="n mut">Einladen</span></button>${S.friends.map((f) => `<button data-a="friend" data-v="${esc(f.id)}">${avatar(f.name)}<span class="n">${esc(f.name)}</span></button>`).join('')}</div>`;
+  /* einladen und Einladung einlösen, auf der eigenen Seite steht die erste Überschrift schon oben */
+  const inviteBlock = (page) =>
+    `<section${page ? '' : ' class="sec"'}>${page ? '' : '<h2>Freunde einladen</h2>'}<p style="margin:8px 0 16px">Wer den Link öffnet und sich anmeldet, ist mit dir befreundet. Der Link gilt 14 Tage, auch für mehrere Personen. Deine Notizen, Zitate und verborgenen Titel sieht niemand.</p>${S.inv ? `<input id="invl" readonly value="${esc(inviteUrl(S.inv))}" aria-label="Einladungslink"><div class="two" style="margin-top:12px"><button class="btn" data-a="share">Link teilen</button><button class="btn s" data-a="inv">Neuer Link</button></div>` : `<button class="btn w" data-a="inv"${S.busy.inv ? ' disabled' : ''}>Einladungslink erstellen</button>`}</section>
+  <section class="sec"><h2>Einladung einlösen</h2><p style="margin:8px 0 16px">Du hast einen Link bekommen, aber ihr seht euch hier nicht? Füge ihn ein, dann seid ihr verbunden.</p><form id="af"><input id="a-link" autocomplete="off" autocapitalize="off" placeholder="Einladungslink" aria-label="Einladungslink"><button class="btn s w" style="margin-top:12px">Einlösen</button></form></section>${S.friends?.length && S.showfr !== null ? `<p class="mut sm" style="margin-top:34px">${S.showfr ? 'Freunde deiner Freunde sehen deinen Namen und können dich anfragen.' : 'Freunde deiner Freunde sehen dich nicht.'} <button data-a="go" data-v="m-konto" style="min-height:32px;text-decoration:underline;text-underline-offset:3px">Ändern</button></p>` : ''}`;
   V.freunde = () => {
     const fs = S.friends,
       f = S.fr && fs?.find((f) => f.id === S.fr);
@@ -1857,12 +1940,21 @@
     }).join('') || (f.now.length ? '' : '<p class="empty">Hier ist noch nichts zu sehen.</p>')
   }
   <p class="sec">${S.del === 'freund' ? `<span class="lab">${esc(f.name)} entfernen? Ihr seht euch dann gegenseitig nicht mehr.</span><span class="two"><button class="btn" data-a="unf">Entfernen</button><button class="btn s" data-a="del0">Behalten</button></span>` : '<button class="mut" data-a="askunf" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Aus deinen Freunden entfernen</button>'}</p>${S.del === 'freund' || !S.bl ? '' : `<p>${meldLink(f.id, 'mut')}</p>`}`;
-    const many = fs?.length && S.feed !== null;
-    return `<div class="top"><h1 style="flex:1">Freunde</h1>${many ? `<button class="ic" data-a="go" data-v="freundesliste" aria-label="Deine Freunde und Einladungen">${ico('invite')}</button>` : ''}</div>
-  ${reqView()}${recView()}${many ? feedView() : friendsBlock()}`;
+    return `<div class="top"><h1>Freunde</h1></div>${fs?.length ? friendRow() : ''}
+  ${reqView()}${recView()}${
+    fs?.length
+      ? S.feed === null
+        ? inviteBlock()
+        : feedView()
+      : (S.busy.fr && !fs
+          ? '<p class="load">Wird geladen</p>'
+          : S.err.fr
+            ? `<p class="note">${esc(TX(S.err.fr))}</p>`
+            : '<p class="empty" style="padding:24px 0">Noch ist niemand dabei. Verschicke einen Einladungslink, dann seht ihr gegenseitig euren Fortschritt.</p>') + inviteBlock()
+  }`;
   };
   V.freundesliste = () =>
-    `<div class="top"><button class="ic" data-a="go" data-v="freunde" aria-label="Zurück">${ico('back')}</button><h1>Deine Freunde</h1></div>${friendsBlock()}`;
+    `<div class="top"><button class="ic" data-a="go" data-v="freunde" aria-label="Zurück">${ico('back')}</button><h1>Freunde einladen</h1></div>${inviteBlock(1)}`;
   /* Hinweis für Safari am iPhone und iPad: So kommt Stapel auf den Home-Bildschirm */
   const UA = navigator.userAgent,
     ios = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1),
@@ -2846,8 +2938,9 @@
     castX = [];
   /* Punkt am Menüpunkt Freunde: neue Anfrage oder Empfehlung */
   function navDot() {
+    if (route() === 'freunde' && !S.fr && !S.view && !document.hidden) heartSeen();
     const a = $('nav a[href="#freunde"]'),
-      t = S.rq?.length ? ', neue Anfrage' : S.ready && recGroups().length ? ', neue Empfehlungen' : '';
+      t = S.rq?.length ? ', neue Anfrage' : S.ready && recGroups().length ? ', neue Empfehlungen' : heartNew() ? ', neue Herzen' : '';
     if (!a || a.dataset.dot === t) return;
     a.dataset.dot = t;
     a.classList.toggle('dot', !!t);
@@ -2928,7 +3021,7 @@
         (ae.id
           ? '#' + CSS.escape(ae.id)
           : ae.dataset?.a && `[data-a="${ae.dataset.a}"][data-v="${CSS.escape(ae.dataset.v || '')}"]`),
-      rowx = cur === r ? [...app.querySelectorAll('.row,.chips,.rcs')].map((e) => [e.id, e.scrollLeft]) : [];
+      rowx = cur === r ? [...app.querySelectorAll('.row,.chips,.rcs,.fro')].map((e) => [e.id, e.scrollLeft]) : [];
     const first = cur !== r;
     app.classList.toggle('in', first || !!fx);
     const mv = first || fx;
@@ -2952,7 +3045,7 @@
     else barSet(barOff);
     lastY = scrollY;
     /* Reihen behalten ihre Position, nur neue ähnliche Titel beginnen links */
-    app.querySelectorAll('.row,.chips,.rcs').forEach((e, i) => {
+    app.querySelectorAll('.row,.chips,.rcs,.fro').forEach((e, i) => {
       if (rowx[i]?.[1] && rowx[i][0] === e.id && !(simNew && e.id === 'simr')) e.scrollLeft = rowx[i][1];
     });
     if (first && again2 === r && castX[0] === r && $('#castr')) $('#castr').scrollLeft = castX[1];
@@ -4132,6 +4225,14 @@
       symSet('neu');
       go('mehr');
     },
+    heart(v) {
+      const e = S.feed?.find((e) => e.key && !e.me && heartId(e) === v);
+      if (!e) return;
+      e.liked = !e.liked;
+      e.likes = Math.max(0, e.likes + (e.liked ? 1 : -1));
+      heartPaint(e, e.liked);
+      heartSend(e);
+    },
     async grcopy() {
       try {
         await navigator.clipboard.writeText(GRX);
@@ -4540,13 +4641,8 @@
       S.fr = v;
       S.ff = null;
       loadFof(v);
-      if (route() !== 'freunde') {
-        S.frb = 'freundesliste';
-        scr.freunde = 0;
-        return go('freunde');
-      }
-      S.frb = null;
       S.frs = scrollY;
+      S.frx = $('.fro')?.scrollLeft || 0;
       scrollTo(0, 0);
       fx = 1;
       render();
@@ -4774,13 +4870,9 @@
       S.fa = null;
       S.fr = null;
       S.del = null;
-      if (S.frb) {
-        const b = S.frb;
-        S.frb = null;
-        return go(b);
-      }
       fx = 1;
       render();
+      if ($('.fro')) $('.fro').scrollLeft = S.frx || 0;
       scrollTo(0, S.frs || 0);
     },
     async unf() {
@@ -5572,7 +5664,7 @@
     for (const k of ['items', 'drafts', 'recs', 'goals', 'part', 'moved', 'auto', 'err', 'busy']) S[k] = {};
     S.friends = S.fr = S.inv = S.fa = S.recIn = S.rq = S.ff = S.showfr = S.rvs = S.rvx = S.bl = S.ml = null;
     S.fof = {};
-    S.feed = S.fdn = S.frb = undefined;
+    S.feed = S.fdn = undefined;
     S.find = null;
     findStop();
     S.rvo = {};
@@ -5605,7 +5697,7 @@
     const open = (route() === 'regal' && S.find != null) || (route() === 'freunde' && S.fr);
     S.find = null;
     findStop();
-    if (a.hash === '#freunde') S.fr = S.fa = S.ff = S.del = S.frb = null;
+    if (a.hash === '#freunde') S.fr = S.fa = S.ff = S.del = null;
     if (open && a.hash === '#' + route()) {
       e.preventDefault();
       toTop = true;
@@ -6488,6 +6580,8 @@
       .catch(() => {});
     loadRecs();
     loadFb();
+    /* für den Punkt bei neuen Herzen, erst wenn der Start durch ist */
+    setTimeout(() => S.feed === undefined && loadFeed(), 4000);
     relayOn();
     firstTour();
     await takeInvite();
