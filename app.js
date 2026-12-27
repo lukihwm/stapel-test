@@ -181,6 +181,7 @@
     out: '<path d="M8 16L17 7M9 7h8v8"/>',
     find: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>',
     more: '<path d="M4 8h16M4 16h16"/>',
+    dots: '<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="2.6"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     ok: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
     next: '<path d="M9 5l7 7-7 7"/>',
@@ -508,6 +509,11 @@
     rq: null,
     fof: {},
     showfr: null,
+    /* Kurzrezensionen der Freunde. null heißt: das SQL dazu fehlt, dann ist alles ausgeblendet */
+    rvs: null,
+    rvo: {},
+    /* wen ich blockiert habe. null heißt: das SQL dazu fehlt, dann gibt es Melden und Blockieren nicht */
+    bl: null,
     per: {},
     ch: { book: 'sold', film: 'top', series: 'tops' },
     cg: '',
@@ -531,11 +537,32 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '26.12.2026, 23:55 Uhr';
+  const VERSION = '27.12.2026, 01:10 Uhr';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 28,
+      d: '2026-12-27',
+      l: [['lock', 'Melden und blockieren', 'Auf der Seite deiner Freunde, ganz unten.']],
+    },
+    {
+      n: 27,
+      d: '2026-12-27',
+      l: [
+        ['chat', 'Kurzrezensionen', 'Ein, zwei Sätze für deine Freunde.'],
+        ['up', 'Schnell nach oben', 'Tippe unten noch einmal auf den Bereich.'],
+      ],
+    },
+    {
+      n: 26,
+      d: '2026-12-27',
+      l: [
+        ['find', 'Suche versteht Tippfehler', 'Auch in Namen, bei Filmen und Serien.'],
+        ['turn', 'Mehr ähnliche Bücher', '„Andere zeigen“ findet deutlich mehr Titel.'],
+      ],
+    },
     {
       n: 25,
       d: '2026-12-26',
@@ -1068,7 +1095,7 @@
   }
   V.neu = () => `<div class="top">${kindTabs()}</div>
   <form id="sf"><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="${{ book: 'Titel, Autor oder ISBN', film: 'Filmtitel', series: 'Serientitel' }[S.kind]}" aria-label="Suchen" value="${esc(S.q)}"><button class="btn w" style="margin-top:12px">Suchen</button></form>
-  <div aria-live="polite">${S.busy.add && !S.res ? `<p class="load">${S.busy.add}</p>` : S.err.add ? `<p class="note" style="margin:20px 0 0">${esc(TX(S.err.add))}</p>` : S.res ? (S.res.length ? `<div style="margin-top:14px">${S.res.map((x, i) => item(x, i, 'res')).join('')}</div>` : `<p class="empty">Dazu habe ich nichts Sicheres gefunden.</p>`) : ''}</div>
+  <div aria-live="polite">${S.busy.add && !S.res ? `<p class="load">${S.busy.add}</p>` : S.err.add ? `<p class="note" style="margin:20px 0 0">${esc(TX(S.err.add))}</p>` : S.res ? (S.fix ? `<p style="margin:20px 0 0">Ergebnisse für „${esc(S.fix)}“</p><button class="mut sm" data-a="rawq" style="min-height:44px;text-align:left;text-decoration:underline;text-underline-offset:3px">Stattdessen nach „${esc(S.asked)}“ suchen</button>` : '') + (S.res.length ? `<div style="margin-top:14px">${S.res.map((x, i) => item(x, i, 'res')).join('')}</div>` : `<p class="empty">Dazu habe ich nichts Sicheres gefunden.</p>`) : ''}</div>
   <p style="margin-top:10px"><button class="btn s w" data-a="manual">Selbst eintragen</button></p>${S.kind === 'book' && !S.res ? '<p style="margin-top:10px"><button class="btn s w" data-a="gr">Goodreads-Liste mitnehmen</button></p>' : ''}${S.kind === 'film' && !S.res ? '<p style="margin-top:10px"><button class="btn s w" data-a="go" data-v="m-letterboxd">Letterboxd-Liste mitnehmen</button></p>' : ''}
   <p class="mut sm src" style="margin-top:22px">${S.kind === 'book' ? 'Buchdaten und Cover von der Deutschen Nationalbibliothek, Apple Books und <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>.' : tmdbNote}</p>`;
   const tmdbNote =
@@ -1313,7 +1340,8 @@
   ${draft ? recNote(x) : ''}${draft ? '<span class="lab">In dein Regal legen als</span>' : ''}${segs('status', stOf(x), x.status, 'Status', x.type === 'film' ? 'k' : 'q')}
   ${own && !film && x.status === 'want' ? `<label class="tog gott"><span>Besitze ich schon</span><input type="checkbox" id="got" role="switch"${x.got ? ' checked' : ''}></label>` : ''}
   ${own && !now && x.status !== 'want' ? `<div class="rate"><span class="st" id="rate" role="slider" tabindex="0" aria-label="Bewertung" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${x.rating || 0}" aria-valuetext="${nf(x.rating, 2)} von 5 Sternen" style="--r:${(x.rating || 0) * 20}%"></span><output class="num">${x.rating ? nf(x.rating, 2) : ''}</output></div>${x.rating ? `<div class="fine"><button data-a="rless" aria-label="Viertelstern weniger"${x.rating <= 0.25 ? ' disabled' : ''}>−</button><span class="mut sm">Viertelstern</span><button data-a="rplus" aria-label="Viertelstern mehr"${x.rating >= 5 ? ' disabled' : ''}>+</button><button class="mut sm txt" data-a="unrate">Entfernen</button></div>` : ''}` : ''}
-  ${own && now ? `<div style="margin:22px 0"><label class="lab num" for="pos" id="posl">${posText(x)}</label><input id="pos" type="range" min="0" max="${total(x) || 100}" value="${x.pos || 0}" style="--p:${pct(x)}%">${ser ? `<div class="two" style="margin-top:10px"><button class="btn" data-a="plus">Folge gesehen</button><button class="btn s" data-a="finish">Fertig geschaut</button></div>` : `<button class="btn w" data-a="finish" style="margin-top:10px">${au ? 'Zu Ende gehört' : 'Ausgelesen'}</button>`}</div>` : ''}
+  ${own ? rvEdit(x, id) : ''}
+  ${own && now ? `<div style="margin:22px 0"><label class="lab num" for="pos" id="posl">${posText(x)}</label><input id="pos" type="range" min="0" max="${total(x) || 100}" value="${x.pos || 0}" style="--p:${pct(x)}%">${ser ? '' : `<button class="btn w" data-a="finish" style="margin-top:10px">${au ? 'Zu Ende gehört' : 'Ausgelesen'}</button>`}</div>` : ''}
   ${
     own && x.status !== 'want'
       ? `<div class="two" style="margin-top:18px">${film ? (ended ? yfield(x.status === 'quit' ? 'quit' : 'finished', x.status === 'quit' ? 'Abgebrochen' : 'Gesehen', x) : '') : dfield('started', 'Begonnen am', x, `max="${x.finished || today()}"`) + (x.status === 'done' ? dfield('finished', au ? 'Gehört bis' : 'Beendet am', x, `max="${today()}"`) : x.status === 'quit' ? dfield('quit', 'Abgebrochen am', x, `max="${today()}"`) : '<div></div>')}
@@ -1345,6 +1373,7 @@
   ${own && !film && au && !x.minutes ? '<p class="note" style="margin:16px 0 0">' + (heard(x) ? `Hörzeit etwa ${Math.max(1, Math.round(heard(x) / 60))} Stunden, geschätzt. Über den Stift oben kannst du sie genau eintragen.` : 'Trag über den Stift oben die Hörzeit ein, dann zählt das Hörbuch in deiner Statistik mit.') + '</p>' : ''}
   ${x.rec?.length ? `<p class="rby">${x.rec.map((r) => `<span>Empfohlen von <b>${esc(r.n)}</b>${r.t ? `: „${esc(r.t)}“` : ''}</span>`).join('')}</p>` : ''}
   ${S.recIn && !(own && S.demo) && x.title ? '<p style="margin-top:24px"><button class="btn s w" data-a="reco">Empfehlen</button></p>' : ''}
+  ${rvView(x, id)}
   <section class="sec"><h2>Inhalt</h2>${LG && x.sumEn?.t ? txt(x.sumEn.t) + `<p class="mut sm src" style="margin-top:10px">Quelle: ${okUrl(x.sumEn.url) ? `<a href="${esc(x.sumEn.url)}" target="_blank" rel="noopener">${esc(x.sumEn.name)}</a>` : esc(x.sumEn.name)}</p>` : x.summary && !foreign(x) ? (LG && x.sumSrc ? `<p class="mut sm" style="margin-bottom:10px">${x.sumEn ? 'Diesen Text gibt es nur auf Deutsch.' : 'Der englische Text wird gesucht.'}</p>` : '') + txt(x.summary) + (x.sumSrc ? `<p class="mut sm src" style="margin-top:10px">Quelle: ${okUrl(x.sumSrc.url) ? `<a href="${esc(x.sumSrc.url)}" target="_blank" rel="noopener">${esc(x.sumSrc.name)}</a>` : esc(x.sumSrc.name)}</p>` : '') : S.busy[ss] || x.blurb ? '' : S.txt === id ? '<p class="load">Der Text wird gesucht</p>' : '<p class="mut">Dazu gibt es noch keinen Text. Über den Stift oben kannst du selbst einen eintragen.</p>'}${x.blurb && okUrl(x.blurb) && thin(x) && !(LG && x.sumEn?.t) ? `<p style="margin-top:14px"><a class="btn s" href="${esc(x.blurb)}" target="_blank" rel="noopener">Klappentext lesen</a></p><p class="mut sm" style="margin-top:8px">Öffnet die Seite der Deutschen Nationalbibliothek.</p>` : ''}${S.busy[ss] ? '<p class="load">Angaben werden geladen</p>' : S.err[ss] ? `<p class="mut sm" style="margin:8px 0 12px">${esc(TX(S.err[ss]))}</p><button class="btn s" data-a="sum">Noch einmal versuchen</button>` : ''}</section>
   ${film ? watchView(x, id) + castView(x) : ''}
   ${
@@ -1361,7 +1390,7 @@
   ${
     own
       ? `<section class="sec"><h2>Zitate</h2>${(x.quotes || []).map((q, i) => quote(q, `<button data-a="zdel" data-v="${i}">Löschen</button>`)).join('')}${S.zq === id ? `<form id="zf" class="fl" style="gap:12px"><textarea id="zt" aria-label="Zitat" placeholder="Zitat">${esc(S.zt)}</textarea>${film ? '' : `<input id="zp" type="number" inputmode="numeric" min="1" aria-label="Seite" placeholder="Seite" value="${esc(S.zp)}">`}<div class="two"><button class="btn">Sichern</button><button type="button" class="btn s" data-a="zadd">Abbrechen</button></div></form>` : '<button class="btn s" data-a="zadd">Zitat hinzufügen</button>'}</section>
-  <section class="sec"><h2>Deine Notiz</h2><textarea id="note" aria-label="Deine Notiz" placeholder="Was willst du dir merken?">${esc(x.note)}</textarea></section>`
+  <section class="sec"><h2>Deine Notiz</h2><textarea id="note" aria-label="Deine Notiz" placeholder="Was willst du dir merken?">${esc(x.note)}</textarea>${S.rvs ? '<p class="mut sm" style="margin-top:8px">Nur für dich</p>' : ''}</section>`
       : ''
   }
   <section class="sec"><h2>Ähnliche ${KD[x.type].many}</h2>${sim?.length ? `<div class="row" id="simr">${sim.map((y, i) => small(y, 'sim:' + i)).join('')}</div>` : ''}${S.busy['sim' + id] ? '<p class="load">Ähnliche Titel werden geladen</p>' : `<button class="btn s" data-a="sim"${sim?.length ? ' style="margin-top:12px"' : ''}>${sim?.length ? 'Andere zeigen' : `Ähnliche ${KD[x.type].many} finden`}</button>`}${S.err['sim' + id] ? `<p class="mut sm" style="margin-top:8px">${esc(TX(S.err['sim' + id]))}</p>` : ''}</section>
@@ -1543,7 +1572,7 @@
   /* Freunde */
   const inviteUrl = (c) => location.href.split('#')[0] + '#einladung-' + c;
   const fcard = (x, i, src) =>
-    `<button data-a="open" data-v="${src}:${i}" aria-label="${tt(x)}">${cover(x)}${x.status === 'now' ? `<strong>${tt(x)}</strong><span class="mut sm num" style="display:block;line-height:1.35">${posText(x)}</span>` : x.rating ? `<span style="display:block;margin-top:8px">${stars(x.rating)}</span>` : ''}</button>`;
+    `<button data-a="open" data-v="${src}:${i}" aria-label="${tt(x)}${rvMark(x) ? ', mit Kurzrezension' : ''}">${cover(x)}${x.status === 'now' ? `<strong>${tt(x)}</strong><span class="mut sm num" style="display:block;line-height:1.35">${posText(x)}</span>` : x.rating || rvMark(x) ? `<span class="rvq">${x.rating ? stars(x.rating) : ''}${rvMark(x)}</span>` : ''}</button>`;
   /* zählt nur das laufende Kalenderjahr, die Datenbank beginnt am 1. Januar von selbst neu */
   const yearLine = (f) => {
     const l = KS.filter((k) => f.year?.[k] || f.goals?.[k]).map((k) =>
@@ -1556,6 +1585,94 @@
   const avatar = (n, c = '') => {
     const k = AVC[hash(kt(n)) % AVC.length];
     return `<span class="av ${c}" style="background:${k};color:${fgOf(k)}" aria-hidden="true">${esc(([...String(n || '').trim()][0] || '?').toUpperCase())}</span>`;
+  };
+  /* Kurzrezensionen: eigener Text am Titel (rev: t Text, s Spoiler, d Tag), getrennt von der privaten Notiz.
+     Die Texte der Freunde liegen nur im Arbeitsspeicher und kommen immer frisch aus der Datenbank. */
+  const RVMAX = 300;
+  const rvDrafts = (v) => {
+    const k = 'stapel-rv:' + (Store.user?.id || '');
+    try {
+      if (v === undefined) return JSON.parse(localStorage.getItem(k)) || {};
+      if (v && Object.keys(v).length) localStorage.setItem(k, JSON.stringify(v));
+      else localStorage.removeItem(k);
+    } catch {}
+    return v || {};
+  };
+  const rvDraft = (id, v) => {
+    const all = rvDrafts();
+    if (v === undefined) return all[id];
+    if (v) all[id] = v;
+    else delete all[id];
+    rvDrafts(all);
+  };
+  const rvClean = (t) =>
+    String(t || '')
+      .replace(/\r/g, '')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  const rvOwn = (v) => (typeof v?.t === 'string' && rvClean(v.t) ? strip2({ t: rvClean(v.t).slice(0, RVMAX), s: v.s ? 1 : undefined, d: v.d }) : undefined);
+  const rvCount = (n) => (n >= RVMAX - 50 ? `${n} von ${RVMAX}` : '');
+  const rvEdit = (x, id) => {
+    if (!S.rvs || S.demo || !/^(done|quit)$/.test(x.status)) return '';
+    const d = rvDraft(id),
+      v = x.rev?.t ? x.rev : null,
+      who = x.hidden ? 'Der Titel ist vor Freunden verborgen, die Kurzrezension auch' : 'Für deine Freunde sichtbar';
+    if (v && !d)
+      return `<div class="rv"><span class="lab">Deine Kurzrezension</span><p class="rvt">${esc(v.t)}</p><p class="mut sm">${who}${v.s ? ', als Spoiler verdeckt' : ''}</p><p class="rvb"><button data-a="rvedit">Bearbeiten</button><button data-a="rvdel">${S.rvd === id ? 'Wirklich löschen?' : 'Löschen'}</button></p></div>`;
+    const t = d?.t || '';
+    return `<form id="rvf" class="rv${t || v ? ' on' : ''}"><label class="lab" for="rvt">Deine Kurzrezension</label><textarea id="rvt" rows="2" placeholder="Ein, zwei Sätze für deine Freunde" aria-describedby="rvw">${esc(t)}</textarea><p class="mut sm rvl"><span id="rvw">${who}</span><span class="num${t.length > RVMAX ? ' over' : ''}" id="rvn" aria-live="polite">${rvCount(t.length)}</span></p>${x.note?.trim() ? `<button type="button" class="rvc" data-a="rvnote">Aus Notiz übernehmen</button>` : ''}<div class="rvm"><label class="tog"><span>Enthält Spoiler</span><input type="checkbox" id="rvs" role="switch"${d?.s ? ' checked' : ''}></label><div class="two"><button class="btn">Speichern</button><button type="button" class="btn s" data-a="rvx">Verwerfen</button></div></div></form>`;
+  };
+  /* Dasselbe Buch bei Freunden: gleiche Kennung, sonst gleicher Titel (deutsch oder englisch) und gleicher Nachname.
+     Fehlt eine Angabe oder ist etwas unklar, gehört die Rezension nicht dazu. Filme und Serien nur über TMDB. */
+  const rvIsbn = (v) => {
+    const t = String(v || '').replace(/[^\dX]/gi, '');
+    return t.length === 13 ? t.slice(3, 12) : t.length === 10 ? t.slice(0, 9) : '';
+  };
+  const rvTitle = (t) =>
+    kt(
+      String(t || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/ß/g, 'ss')
+        .replace(/\s*[:.(\-–—]\s*(ein |kriminal|historischer |psycho|a )?(roman|novel|thriller|krimi|erzählung|erzahlung|novelle)\)?\s*$/i, ''),
+    );
+  const rvVol = (x) => /#\s*([\d.]+)/.exec(x.series || '')?.[1] || '';
+  const rvFits = (a, b) => {
+    if (a.type !== b.type) return false;
+    if (a.type !== 'book') return !!a.tmdb && +a.tmdb === +b.tmdb;
+    if (rvVol(a) && rvVol(b) && rvVol(a) !== rvVol(b)) return false;
+    if (a.ol && a.ol === b.ol) return true;
+    if (rvIsbn(a.isbn) && rvIsbn(a.isbn) === rvIsbn(b.isbn)) return true;
+    if (!Api.sameWho(a.author, b.author)) return false;
+    const A = [rvTitle(a.title), rvTitle(a.titleEn)].filter(Boolean);
+    return [rvTitle(b.title), rvTitle(b.titleEn)].some((t) => t && A.includes(t));
+  };
+  /* je Freund höchstens ein Eintrag, der neueste. Wer von der Seite eines Freundes kommt, sieht dessen Text zuerst. */
+  function rvFor(x) {
+    const from = S.rvx?.at === route() ? S.rvx.r : null,
+      l = (S.rvs || []).filter((r) => rvFits(x, r) || (from && r.k === from && /^d-/.test(route()))),
+      seen = new Set();
+    return l
+      .sort((a, b) => (b.k === from) - (a.k === from) || (b.at || '').localeCompare(a.at || ''))
+      .filter((r) => !seen.has(r.from) && seen.add(r.from));
+  }
+  const rvView = (x, id) => {
+    const l = x.title ? rvFor(x) : [];
+    if (!l.length) return '';
+    const n = S.rva === id ? l.length : 3;
+    return `<section class="sec rvs"><h2>Das sagen deine Freunde</h2><ul>${l
+      .slice(0, n)
+      .map(
+        (r) =>
+          `<li>${avatar(r.name)}<div><p class="rvh"><strong>${esc(r.name)}</strong>${r.rating ? stars(r.rating) : r.status === 'quit' ? '<span class="mut sm">Abgebrochen</span>' : ''}${S.bl ? `<button class="rvd" data-a="meld" data-v="${esc(r.from)}|${esc(r.k)}" aria-label="${esc(r.name)}: Melden oder blockieren">${ico('dots')}</button>` : ''}</p>${r.s && !S.rvo[r.k] ? `<button class="rvz" data-a="rvopen" data-v="${esc(r.k)}">Enthält Spoiler, zum Lesen antippen</button>` : `<p class="rvt" tabindex="-1" id="rv-${esc(r.k)}">${esc(r.t)}</p>`}</div></li>`,
+      )
+      .join('')}</ul>${l.length > n ? '<button class="btn s" data-a="rvall" style="margin-top:14px">Alle anzeigen</button>' : ''}</section>`;
+  };
+  /* kleines Zeichen auf der Seite eines Freundes */
+  const rvMark = (x) => {
+    const r = S.rvs?.find((r) => r.from === S.fr && rvFits(x, r));
+    return r ? `<span class="rvk" role="img" aria-label="Mit Kurzrezension">${ico('chat')}</span>` : '';
   };
   /* Empfehlungen: kommen von Freunden, also nur bekannte Felder in der erwarteten Form übernehmen */
   const PICS =
@@ -1618,7 +1735,7 @@
               .slice(0, n)
               .map(
                 ({ x, i }) =>
-                  `<button data-a="open" data-v="fall:${i}">${cover(x)}<span><b>${tt(x)}</b><span class="mut sm num">${esc([x.author, x.year].filter(Boolean).join(', '))}</span></span>${x.rating ? stars(x.rating) : '<span></span>'}</button>`,
+                  `<button data-a="open" data-v="fall:${i}">${cover(x)}<span><b>${tt(x)}</b><span class="mut sm num">${esc([x.author, x.year].filter(Boolean).join(', '))}</span></span><span class="rvq">${rvMark(x)}${x.rating ? stars(x.rating) : ''}</span></button>`,
               )
               .join(
                 '',
@@ -1626,6 +1743,7 @@
           : '<p class="empty">Hier ist noch nichts zu sehen.</p>'
   }`;
   }
+  const meldLink = (id, c = 'mut sm') => (S.bl ? `<button class="ml ${c}" data-a="meld" data-v="${esc(id)}">Melden oder blockieren</button>` : '');
   /* Anfragen von Freunden meiner Freunde */
   const names = (l) => l.map((n) => esc(n)).join(', ');
   const reqView = () =>
@@ -1633,7 +1751,7 @@
       ? `<section class="recs"><h2>${S.rq.length > 1 ? 'Freundschaftsanfragen' : 'Freundschaftsanfrage'}</h2>${S.rq
           .map(
             (r) =>
-              `<div class="rc rq">${avatar(r.name)}<div><strong>${esc(r.name)}</strong>${r.via.length ? `<span class="mut sm">Befreundet mit ${names(r.via.slice(0, 3))}</span>` : ''}<span class="rb"><button class="btn" data-a="fyes" data-v="${esc(r.id)}">Annehmen</button><button class="btn s" data-a="fno" data-v="${esc(r.id)}">Ablehnen</button></span></div></div>`,
+              `<div class="rc rq">${avatar(r.name)}<div><strong>${esc(r.name)}</strong>${r.via.length ? `<span class="mut sm">Befreundet mit ${names(r.via.slice(0, 3))}</span>` : ''}<span class="rb"><button class="btn" data-a="fyes" data-v="${esc(r.id)}">Annehmen</button><button class="btn s" data-a="fno" data-v="${esc(r.id)}">Ablehnen</button></span>${meldLink(r.id)}</div></div>`,
           )
           .join('')}</section>`
       : '';
@@ -1680,7 +1798,7 @@
         : '';
     }).join('') || (f.now.length ? '' : '<p class="empty">Hier ist noch nichts zu sehen.</p>')
   }
-  <p class="sec">${S.del === 'freund' ? `<span class="lab">${esc(f.name)} entfernen? Ihr seht euch dann gegenseitig nicht mehr.</span><span class="two"><button class="btn" data-a="unf">Entfernen</button><button class="btn s" data-a="del0">Behalten</button></span>` : '<button class="mut" data-a="askunf" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Aus deinen Freunden entfernen</button>'}</p>`;
+  <p class="sec">${S.del === 'freund' ? `<span class="lab">${esc(f.name)} entfernen? Ihr seht euch dann gegenseitig nicht mehr.</span><span class="two"><button class="btn" data-a="unf">Entfernen</button><button class="btn s" data-a="del0">Behalten</button></span>` : '<button class="mut" data-a="askunf" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Aus deinen Freunden entfernen</button>'}</p>${S.del === 'freund' || !S.bl ? '' : `<p>${meldLink(f.id, 'mut')}</p>`}`;
     return `<div class="top"><button class="ic" data-a="go" data-v="${S.tab || 'regal'}" aria-label="Zurück">${ico('back')}</button><h1>Freunde</h1></div>
   ${reqView()}${recView()}
   ${S.busy.fr && !fs ? '<p class="load">Wird geladen</p>' : S.err.fr ? `<p class="note">${esc(TX(S.err.fr))}</p>` : fs?.length ? fs.map((f) => `<button class="fr" data-a="friend" data-v="${esc(f.id)}">${avatar(f.name)}<span><strong>${esc(f.name)}</strong><span class="mut sm num">${yearLine(f)}</span>${f.now[0] ? `<span class="sm" style="display:block;margin-top:4px">${f.now[0].type === 'book' ? 'Liest' : 'Schaut'} gerade ${tt(f.now[0])}</span>` : ''}</span><span class="minis">${[...f.now, ...f.done].slice(0, 3).map(cover).join('')}</span></button>`).join('') : '<p class="empty" style="padding:24px 0">Noch ist niemand dabei. Verschicke einen Einladungslink, dann seht ihr gegenseitig euren Fortschritt.</p>'}${fs?.length && S.showfr !== null ? `<p class="mut sm" style="margin-top:16px">${S.showfr ? 'Freunde deiner Freunde sehen deinen Namen und können dich anfragen.' : 'Freunde deiner Freunde sehen dich nicht.'} <button data-a="go" data-v="m-konto" style="min-height:32px;text-decoration:underline;text-underline-offset:3px">Ändern</button></p>` : ''}
@@ -2291,7 +2409,7 @@
       )}<p class="mut sm" style="margin:12px 0 22px">${
         pdf
           ? 'Zum Lesen, Drucken und Verschicken: alles Beendete nach Jahren sortiert, ohne deine Notizen.'
-          : `CSV-Datei mit Bewertungen, Daten und deinen Notizen${S.hy ? '' : ', auch vom Merkzettel'}. Du kannst sie unter „Goodreads importieren“ wieder einlesen. Bücher nimmt auch Goodreads an, wähle dafür oben „Bücher“.`
+          : `CSV-Datei mit Bewertungen, Daten, Kurzrezensionen und deinen Notizen${S.hy ? '' : ', auch vom Merkzettel'}. Du kannst sie unter „Goodreads importieren“ wieder einlesen. Bücher nimmt auch Goodreads an, wähle dafür oben „Bücher“.`
       }</p>${
         S.demo
           ? '<p class="note">Zurzeit siehst du Beispiele. Sobald du eigene Titel hast, kannst du sie hier exportieren.</p>'
@@ -2363,7 +2481,7 @@
     mpage(
       Store.cloud ? 'Dein Konto' : 'Nur auf diesem Gerät',
       Store.cloud
-        ? `<p class="mut" style="margin:4px 0 14px">${esc(Store.user?.email)}</p><form id="nf"><label class="lab" for="myname">So sehen dich Freunde</label><div style="display:flex;gap:10px"><input id="myname" maxlength="40" value="${esc(S.name)}"><button class="btn s">Sichern</button></div></form>${S.showfr === null ? '' : `<label class="tog" style="margin-top:20px"><span>Meine Freunde zeigen</span><input type="checkbox" id="showfr" role="switch"${S.showfr ? ' checked' : ''}></label><p class="mut sm" style="margin:10px 0 24px">Freunde deiner Freunde sehen dann deinen Namen und können dich anfragen, und deine Freunde sehen, mit wem du verbunden bist. Deine Titel sieht nur, wen du annimmst.</p>`}${S.pwo ? `<form id="pwf" style="margin-top:18px"><input type="email" autocomplete="username" value="${esc(Store.user?.email)}" hidden><label class="lab" for="my-pw">Neues Passwort</label><div style="display:flex;gap:10px"><input id="my-pw" type="password" minlength="8" autocomplete="new-password" required><button class="btn s">Sichern</button></div></form>` : '<p style="margin-top:14px"><button class="btn s w" data-a="pwopen">Passwort ändern</button></p>'}<p style="margin-top:14px"><button class="btn s w" data-a="out">Abmelden</button></p>${S.del === 'konto' ? `<div class="note" style="margin-top:16px"><p style="margin-bottom:12px">Dein Konto und alle Titel, Bewertungen, Notizen und Zitate werden endgültig gelöscht. Sichere sie vorher, wenn du sie behalten willst.</p><span class="two"><button class="btn" data-a="delacc" style="text-decoration:none">Endgültig löschen</button><button class="btn s" data-a="del0" style="text-decoration:none">Behalten</button></span></div>` : '<p style="margin-top:8px"><button class="mut" data-a="askacc" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Konto löschen</button></p>'}`
+        ? `<p class="mut" style="margin:4px 0 14px">${esc(Store.user?.email)}</p><form id="nf"><label class="lab" for="myname">So sehen dich Freunde</label><div style="display:flex;gap:10px"><input id="myname" maxlength="40" value="${esc(S.name)}"><button class="btn s">Sichern</button></div></form>${S.showfr === null ? '' : `<label class="tog" style="margin-top:20px"><span>Meine Freunde zeigen</span><input type="checkbox" id="showfr" role="switch"${S.showfr ? ' checked' : ''}></label><p class="mut sm" style="margin:10px 0 24px">Freunde deiner Freunde sehen dann deinen Namen und können dich anfragen, und deine Freunde sehen, mit wem du verbunden bist. Deine Titel sieht nur, wen du annimmst.</p>`}${S.bl?.length ? `<section class="blk"><span class="lab">Blockiert</span>${S.bl.map((p) => `<div class="fr fof">${avatar(p.name)}<strong>${esc(p.name)}</strong><button class="btn s" data-a="unblock" data-v="${esc(p.id)}">Freigeben</button></div>`).join('')}</section>` : ''}${S.pwo ? `<form id="pwf" style="margin-top:18px"><input type="email" autocomplete="username" value="${esc(Store.user?.email)}" hidden><label class="lab" for="my-pw">Neues Passwort</label><div style="display:flex;gap:10px"><input id="my-pw" type="password" minlength="8" autocomplete="new-password" required><button class="btn s">Sichern</button></div></form>` : '<p style="margin-top:14px"><button class="btn s w" data-a="pwopen">Passwort ändern</button></p>'}<p style="margin-top:14px"><button class="btn s w" data-a="out">Abmelden</button></p>${S.del === 'konto' ? `<div class="note" style="margin-top:16px"><p style="margin-bottom:12px">Dein Konto und alle Titel, Bewertungen, Notizen und Zitate werden endgültig gelöscht. Sichere sie vorher, wenn du sie behalten willst.</p><span class="two"><button class="btn" data-a="delacc" style="text-decoration:none">Endgültig löschen</button><button class="btn s" data-a="del0" style="text-decoration:none">Behalten</button></span></div>` : '<p style="margin-top:8px"><button class="mut" data-a="askacc" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Konto löschen</button></p>'}`
         : `<p style="margin-top:8px">Deine Daten liegen zurzeit nur in diesem Browser. Sobald in der Datei config.js deine Supabase-Zugänge stehen, kannst du dich anmelden, Geräte abgleichen und Freunde einladen.</p>`,
     );
   /* Kontakt und Datenschutz steht in datenschutz.html, damit es auch eine Adresse zum Verlinken gibt. Das Impressum erscheint, sobald dort eine Anschrift steht. */
@@ -2466,6 +2584,13 @@
       delete n.dataset.d;
       save(id, strip({ ...lib()[id], note: n.value }));
     }
+  }
+  /* Feld wächst mit dem Text */
+  function grow() {
+    const e = $('#rvt');
+    if (!e) return;
+    e.style.height = 'auto';
+    e.style.height = Math.min(e.scrollHeight + 2, 320) + 'px';
   }
   let nt;
   function count() {
@@ -2605,7 +2730,8 @@
       if (cur) unsheet();
       if (cur) scr[cur] = scrollY;
       if (cur) {
-        S.edit = S.form = S.del = S.zq = S.qx = S.cv = null;
+        S.edit = S.form = S.del = S.zq = S.qx = S.cv = S.rva = S.rvd = null;
+        S.rvo = {};
         S.gm = false;
         if (!S.imp?.run) S.imp = null;
         S.zt = S.zp = '';
@@ -2649,6 +2775,7 @@
     }
     if (/^[td]-/.test(r))
       setTimeout(() => {
+        autoRv();
         autoGo();
         autoCast();
         autoCrowd();
@@ -2696,6 +2823,7 @@
     if (first) again2 = '';
     if (simNew && $('#simr')) simNew = false;
     if (stx) $('.story').scrollLeft = stx;
+    grow();
     marks();
     document.documentElement.style.overflow = r === 'rueckblick' ? 'hidden' : '';
     if (r === 'rueckblick' && first) $('.story').focus();
@@ -2756,11 +2884,14 @@
     list()
       .filter((x) => x.type === k && rat(x))
       .sort((a, b) => b.rating - a.rating);
-  function search() {
+  function search(raw) {
     const k = S.kind,
-      q = S.q.trim();
+      q = S.q.trim(),
+      opt = { raw: !!raw };
     if (!q) return;
     S.res = null;
+    S.fix = '';
+    S.asked = q;
     $('#q')?.blur();
     let first = 0;
     const key = (x) => kt(x.title) + '|' + kt(x.author),
@@ -2769,6 +2900,7 @@
        bleibt alles an seinem Platz und nur Cover und Angaben kommen dazu. */
     const put = (l) => {
       if (S.run !== me) return;
+      S.fix = opt.fix || '';
       if (first && S.res && (touched > first || Date.now() - first > 3000)) {
         const by = new Map(l.map((x) => [key(x), x])),
           have = new Set(S.res.map(key));
@@ -2777,7 +2909,7 @@
       if (l.length) first ||= Date.now();
       soft();
     };
-    load('add', 'Suche läuft', () => Api.search(k, q, put), put);
+    load('add', 'Suche läuft', () => Api.search(k, q, put, opt), put);
   }
   /* Vorschläge: was zu deinen bestbewerteten Titeln passt, häufig Genanntes zuerst */
   function recs() {
@@ -2980,6 +3112,23 @@
     };
     if (p.l) {
       S.err['sim' + id] = '';
+      const left = () => p.l.filter((y) => !same(y, x) && has(y)?.status !== 'done' && !p.shown.has(key(y))).length;
+      p.step ??= 0;
+      /* Vorrat fast leer: bei Büchern weitere Jahrgänge aus Apples Katalog dazuholen, erst danach von vorn */
+      if (x.type === 'book' && Api.apple && left() < 8 && p.step < Api.likeSteps) {
+        load(
+          'sim' + id,
+          'x',
+          async () => {
+            for (let i = 0; i < 3 && left() < 8 && p.step < Api.likeSteps; i++) {
+              const old = new Set(p.l.map((y) => kt(y.title)));
+              p.l = p.l.concat((await Api.likeMore(x, p.step++).catch(() => [])).filter((y) => !old.has(kt(y.title))));
+            }
+          },
+          next,
+        );
+        return;
+      }
       next();
       render();
       return;
@@ -3184,6 +3333,8 @@
     if (!Store.cloud || !Store.user || !S.ready) return;
     recAt = Date.now();
     loadReqs();
+    loadRv();
+    loadBl();
     try {
       const l = await Store.recs(),
         n =
@@ -3200,6 +3351,48 @@
       S.recIn = n;
       if (/^(regal|freunde|[td]-)/.test(route())) soft();
     } catch {}
+  }
+  /* Kurzrezensionen aller Freunde holen. S.rvs bleibt leer (null), solange die Datenbank das noch nicht kann. */
+  let rvAt = 0;
+  async function loadRv() {
+    if (!Store.cloud || !Store.user || !S.ready) return;
+    rvAt = Date.now();
+    const u = Store.user.id;
+    try {
+      const l = await Store.reviews(),
+        num0 = (v) => (+v > 0 ? +v : undefined),
+        str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+      if (Store.user?.id !== u) return;
+      const n =
+        l &&
+        l
+          .filter((r) => r && KD[r.type] && typeof r.text === 'string' && r.text.trim() && r.from)
+          .map((r) => ({
+            k: hash(r.from + '|' + r.key).toString(36) + '-' + String(r.key).replace(/[^\w-]/g, ''),
+            key: String(r.key),
+            from: String(r.from),
+            name: str(r.name, 40) || 'Ohne Namen',
+            type: r.type,
+            title: str(r.title, 300),
+            titleEn: str(r.titleEn, 300),
+            author: str(r.author, 300),
+            series: str(r.series, 200),
+            tmdb: num0(r.tmdb),
+            ol: str(r.ol, 40),
+            isbn: str(r.isbn, 20),
+            status: r.status,
+            rating: Math.min(5, num0(r.rating) || 0),
+            t: rvClean(r.text).slice(0, RVMAX),
+            s: r.spoiler === true,
+            at: str(r.at, 10),
+          }));
+      if (JSON.stringify(n) === JSON.stringify(S.rvs)) return;
+      S.rvs = n;
+      if (/^([td]-|freunde$)/.test(route())) soft();
+    } catch {}
+  }
+  function autoRv() {
+    if (/^[td]-/.test(route()) && Date.now() - rvAt > 6e4) loadRv();
   }
   async function loadFb() {
     if (!Store.cloud || !Store.user || !S.ready) return;
@@ -3248,6 +3441,39 @@
     S.recIn = S.recIn.filter((r) => !ids.includes(r.id));
     render();
     Store.answerRec(ids, yes);
+  }
+  async function loadBl() {
+    try {
+      const l = await Store.blocks(),
+        n = l && l.filter((p) => p?.id).map((p) => ({ id: String(p.id), name: String(p.name || '').slice(0, 40) }));
+      if (JSON.stringify(n) === JSON.stringify(S.bl)) return;
+      S.bl = n;
+      if (/^([td]-|freunde$|m-konto$)/.test(route())) soft();
+    } catch {}
+  }
+  /* Fenster zum Melden und Blockieren. S.ml: id und Name der Person, dazu die Kurzrezension, wenn es um eine geht. */
+  const WHY = [
+    ['hass', 'Beleidigung oder Hass'],
+    ['spam', 'Spam oder Werbung'],
+    ['fake', 'Falscher Name'],
+    ['sonst', 'Etwas anderes'],
+  ];
+  const blockBox = () =>
+    `<button class="btn s w" data-a="mblock" id="mbl">${esc(S.ml.name)} blockieren</button><p class="mut sm" style="margin-top:12px">Beim Blockieren endet die Freundschaft, und ihr seht nichts mehr voneinander. Stapel sagt der anderen Person nichts davon.</p>`;
+  function meldSheet() {
+    const m = S.ml;
+    sheet(
+      `<h2>Melden oder blockieren</h2><p class="mut" style="margin:4px 0 14px">${m.r ? `Kurzrezension von ${esc(m.name)}` : esc(m.name)}</p><div class="rto why" role="group" aria-label="Grund auswählen">${WHY.map(([k, t]) => `<button data-a="mwhy" data-v="${k}" aria-pressed="false"><span>${t}</span><i>${ico('ok')}</i></button>`).join('')}</div><label class="lab" for="mnote" style="margin-top:18px">Ein Satz dazu, wenn du magst</label><input id="mnote" maxlength="300" autocomplete="off"><p class="sm" id="rerr" role="alert"></p><button class="btn w" id="mgo" data-a="msend" style="margin-bottom:10px">Melden</button>${blockBox()}`,
+    );
+  }
+  /* überall wegnehmen, wo die Person gerade steht */
+  function dropPerson(id) {
+    S.friends = S.friends && S.friends.filter((f) => f.id !== id);
+    S.rvs = S.rvs && S.rvs.filter((r) => r.from !== id);
+    S.rq = S.rq && S.rq.filter((r) => r.id !== id);
+    for (const e of Object.values(S.fof)) e.list = e.list.filter((p) => p.id !== id);
+    delete S.fof[id];
+    if (S.fr === id) S.fr = S.fa = S.ff = S.del = null;
   }
   async function loadReqs() {
     try {
@@ -3349,14 +3575,17 @@
     } catch (e) {
       const m = e.message || '',
         own = /eigene/.test(m),
-        old = /ung(ue|ü)ltig/.test(m);
-      if (own || old) keepInvite('');
+        old = /ung(ue|ü)ltig/.test(m),
+        blo = /blockiert/.test(m);
+      if (own || old || blo) keepInvite('');
       toast(
         own
           ? 'Das ist dein eigener Link. Schick ihn an deine Freunde.'
           : old
             ? 'Dieser Einladungslink gilt nicht mehr. Lass dir einen neuen schicken.'
-            : 'Die Einladung hat noch nicht geklappt. Stapel versucht es beim nächsten Öffnen noch einmal.',
+            : blo
+              ? 'Du hast diese Person blockiert. Freigeben kannst du sie unter „Dein Konto“.'
+              : 'Die Einladung hat noch nicht geklappt. Stapel versucht es beim nächsten Öffnen noch einmal.',
       );
     }
     delete S.busy.acc;
@@ -3532,7 +3761,12 @@
         sim: S.part['sim' + curItem().id] || x?.similar,
         per: S.per[route()]?.list,
       }[s];
-      if (l?.[i]) open(s[0] === 'f' ? mineFrom(l[i]) : l[i]);
+      if (l?.[i]) {
+        const r = s[0] === 'f' && S.rvs?.find((r) => r.from === S.fr && rvFits(l[i], r))?.k;
+        open(s[0] === 'f' ? mineFrom(l[i]) : l[i]);
+        /* go() zeichnet erst mit dem Wechsel der Adresse, bis dahin steht hier schon, wessen Text zuerst kommt */
+        S.rvx = r ? { at: location.hash.slice(1), r } : null;
+      }
     },
     manual() {
       open2({ type: S.kind, title: '', author: S.q && S.res ? '' : '' });
@@ -3593,14 +3827,6 @@
       render();
       scrollBy(0, at() - was);
       paint(n);
-    },
-    plus() {
-      const { x } = curItem(),
-        t = epi(x),
-        n = Math.min(t || 9999, (x.pos || 0) + 1);
-      patch({ pos: n });
-      render();
-      if (t && n === t) toast('Letzte Folge erreicht. Tippe auf Fertig geschaut.');
     },
     lang(v) {
       patch({ lang: curItem().x.lang === v ? undefined : v });
@@ -3701,6 +3927,51 @@
       S.qx = null;
       if (x?.quotes) patchId(id, false, { quotes: x.quotes.filter((_, j) => j !== +v.slice(k + 1)) });
       toast('Zitat gelöscht');
+      render();
+    },
+    rvedit() {
+      const { id, x } = curItem();
+      rvDraft(id, { t: x.rev.t, s: x.rev.s });
+      S.rvd = null;
+      render();
+      const e = $('#rvt');
+      e?.focus({ preventScroll: true });
+      e?.setSelectionRange(e.value.length, e.value.length);
+    },
+    rvx() {
+      rvDraft(curItem().id, null);
+      document.activeElement?.blur();
+      render();
+    },
+    rvdel() {
+      const { id } = curItem();
+      if (S.rvd !== id) {
+        S.rvd = id;
+        render();
+        return;
+      }
+      S.rvd = null;
+      patch({ rev: undefined });
+      toast('Kurzrezension gelöscht');
+      render();
+    },
+    /* kopiert nur ins Feld. Sichtbar wird der Text erst mit „Speichern“. */
+    rvnote() {
+      flush();
+      const { id, x } = curItem(),
+        t = rvClean(x.note);
+      rvDraft(id, { t, s: $('#rvs')?.checked ? 1 : undefined });
+      render();
+      grow();
+      if (t.length > RVMAX) toast(`Die Notiz ist zu lang. Kürze sie auf ${RVMAX} Zeichen.`);
+    },
+    rvopen(v) {
+      S.rvo[v] = 1;
+      render();
+      document.getElementById('rv-' + v)?.focus({ preventScroll: true });
+    },
+    rvall() {
+      S.rva = curItem().id;
       render();
     },
     zdel(i) {
@@ -3927,6 +4198,12 @@
       const { id, draft, x } = curItem();
       details(id, draft, x);
     },
+    /* genau so suchen, wie es eingegeben wurde */
+    rawq() {
+      toTop = true;
+      S.q = S.asked;
+      search(true);
+    },
     sim() {
       const { id, draft, x } = curItem();
       similar(id, draft, x);
@@ -4100,6 +4377,80 @@
     reco() {
       recoSheet(curItem().x);
     },
+    meld(v) {
+      const [id, k] = v.split('|'),
+        r = k && S.rvs?.find((r) => r.k === k),
+        name = r?.name || S.friends?.find((f) => f.id === id)?.name || S.rq?.find((q) => q.id === id)?.name;
+      if (!name) return;
+      S.ml = { id, name, r: r || null };
+      meldSheet();
+    },
+    mwhy(v) {
+      document.querySelectorAll('#sheet [data-a="mwhy"]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v));
+      $('#rerr').textContent = '';
+    },
+    async msend() {
+      const w = document.querySelector('#sheet [data-a="mwhy"][aria-pressed="true"]')?.dataset.v,
+        b = $('#mgo'),
+        m = S.ml;
+      if (!w) {
+        $('#rerr').textContent = TX('Wähle zuerst einen Grund aus.');
+        return;
+      }
+      b.disabled = true;
+      b.textContent = TX('Wird gesendet');
+      try {
+        await Store.report(m.id, w, $('#mnote').value.trim(), m.r?.key);
+        if (S.ml === m && b.isConnected)
+          sheet(`<h2>Danke</h2><p style="margin:8px 0 20px">Deine Meldung ist angekommen und wird geprüft.</p><button class="btn w" data-a="unsheet" style="margin-bottom:10px">Fertig</button>${blockBox()}`);
+        loadFb();
+      } catch (e) {
+        if (!b.isConnected) return;
+        b.disabled = false;
+        b.textContent = TX('Melden');
+        $('#rerr').textContent = TX(
+          /zu viele/.test(e?.message)
+            ? 'Heute hast du schon viel geschrieben. Versuche es morgen noch einmal.'
+            : /nicht sichtbar/.test(e?.message)
+              ? 'Diese Person ist nicht mehr mit dir verbunden.'
+              : netErr(e),
+        );
+      }
+    },
+    async mblock() {
+      const b = $('#mbl'),
+        m = S.ml;
+      if (!b.dataset.ok) {
+        b.dataset.ok = 1;
+        b.textContent = TX('Wirklich blockieren?');
+        return;
+      }
+      b.disabled = true;
+      try {
+        await Store.block(m.id);
+        S.bl = [{ id: m.id, name: m.name }, ...(S.bl || []).filter((p) => p.id !== m.id)];
+        dropPerson(m.id);
+        unsheet();
+        toast(`${KEEP(m.name)} ist blockiert`);
+        render();
+        loadRecs();
+      } catch (e) {
+        if (b.isConnected) b.disabled = false;
+        toast(netErr(e));
+      }
+    },
+    async unblock(id, b) {
+      b.disabled = true;
+      try {
+        const n = S.bl.find((p) => p.id === id)?.name || '';
+        await Store.unblock(id);
+        S.bl = S.bl.filter((p) => p.id !== id);
+        toast(`${KEEP(n)} ist wieder freigegeben`);
+      } catch (e) {
+        toast(netErr(e));
+      }
+      render();
+    },
     rto(id) {
       const b = document.querySelector(`#sheet [data-v="${CSS.escape(id)}"]`);
       b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
@@ -4208,6 +4559,7 @@
       try {
         await Store.unfriend(S.fr);
         S.friends = S.friends.filter((f) => f.id !== S.fr);
+        S.rvs = S.rvs && S.rvs.filter((r) => r.from !== S.fr);
         S.fr = S.del = null;
         render();
         loadRecs();
@@ -4299,6 +4651,8 @@
             'episodes',
             'minutes',
             'note',
+            'review',
+            'spoiler',
           ],
           q = (x) =>
             '"' +
@@ -4318,7 +4672,11 @@
                       ? nf(x.rating, 2)
                       : k === 'finished' && x.type !== 'book'
                         ? x[k]?.slice(0, 4)
-                        : x[k],
+                        : k === 'review'
+                          ? x.rev?.t
+                          : k === 'spoiler'
+                            ? x.rev?.s && 'yes'
+                            : x[k],
                   ),
                 )
                 .join(';'),
@@ -4390,6 +4748,9 @@
         'Date Stopped': (x) => (x.status === 'quit' ? d(x.quit) : ''),
         'TMDB Id': (x) => x.tmdb,
         Hidden: (x) => (x.hidden ? 'yes' : ''),
+        /* für Freunde sichtbar, „My Review“ ist die private Notiz */
+        'Short Review': (x) => x.rev?.t,
+        'Short Review Spoiler': (x) => (x.rev?.s ? 'yes' : ''),
       };
     return (
       '\ufeff' +
@@ -4869,11 +5230,17 @@
   }
   function reset() {
     for (const k of ['items', 'drafts', 'recs', 'best', 'goals', 'part', 'moved', 'auto', 'err', 'busy']) S[k] = {};
-    S.friends = S.fr = S.inv = S.fa = S.recIn = S.rq = S.ff = S.showfr = null;
+    S.friends = S.fr = S.inv = S.fa = S.recIn = S.rq = S.ff = S.showfr = S.rvs = S.rvx = S.bl = S.ml = null;
     S.fof = {};
+    S.rvo = {};
+    rvAt = 0;
     S.fb = undefined;
     S.fbok = false;
     fbDraft('');
+    /* angefangene Kurzrezensionen bleiben nicht auf dem Gerät */
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('stapel-rv:')) localStorage.removeItem(k);
+    } catch {}
     S.fl = {};
     S.demo = false;
     S.ready = false;
@@ -4888,6 +5255,13 @@
     S.manual = id;
     go('d-' + id);
   }
+  /* schon im Bereich: noch einmal unten tippen scrollt nach oben */
+  $('nav').addEventListener('click', (e) => {
+    const a = e.target.closest('a');
+    if (!a || a.hash !== '#' + route() || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
+  });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('#home [data-a],#sheet [data-a]');
     if (b && !b.disabled) A[b.dataset.a]?.(b.dataset.v, b);
@@ -4910,6 +5284,16 @@
     e.preventDefault();
     const f = e.target;
     document.activeElement?.blur();
+    if (f.id === 'rvf') {
+      const { id } = curItem(),
+        t = rvClean($('#rvt').value);
+      if (!t) return toast('Schreib erst ein paar Worte.');
+      if (t.length > RVMAX) return toast(`Das sind ${t.length} Zeichen. Höchstens ${RVMAX} sind möglich.`);
+      patch({ rev: strip2({ t, s: $('#rvs').checked ? 1 : undefined, d: today() }) });
+      rvDraft(id, null);
+      render();
+      toast('Kurzrezension gespeichert');
+    }
     if (f.id === 'sf') {
       S.q = $('#q').value;
       search();
@@ -5025,6 +5409,15 @@
       t.style.setProperty('--p', pct(x) + '%');
       $('#posl').textContent = TX(posText(x));
     }
+    if (t.id === 'rvt') {
+      const n = t.value.length,
+        { id, x } = curItem();
+      rvDraft(id, t.value.trim() ? { t: t.value, s: $('#rvs').checked ? 1 : undefined } : x.rev?.t ? { t: '' } : null);
+      $('#rvf').classList.toggle('on', !!t.value.trim() || !!x.rev?.t);
+      $('#rvn').textContent = TX(rvCount(n));
+      $('#rvn').classList.toggle('over', n > RVMAX);
+      grow();
+    }
     if (t.id === 'note') {
       t.dataset.d = 1;
       clearTimeout(nt);
@@ -5073,6 +5466,7 @@
       else best();
     }
     if (t.id === 'note') flush();
+    if (t.id === 'rvs') rvDraft(curItem().id, { t: $('#rvt').value, s: t.checked ? 1 : undefined });
     if (t.id === 'cov' && t.files[0]) setCover(t.files[0]);
     if (t.id === 'showfr') {
       const on = t.checked;
@@ -5088,6 +5482,7 @@
     if (t.id === 'got') patch({ got: t.checked || undefined });
     if (t.id === 'hid') {
       patch({ hidden: t.checked || undefined });
+      if ($('.rv')) render();
     }
     if (t.id === 'lbx' && t.files[0]) {
       try {
@@ -5377,6 +5772,8 @@
           const y = strip(x);
           if (y.cover && !okUrl(y.cover)) delete y.cover;
           delete y.sv;
+          if ('rev' in y) y.rev = rvOwn(y.rev);
+          if (!y.rev) delete y.rev;
           return [x.id, y];
         });
       return { rows, text: `Sicherung mit ${rows.length} Titeln. Gleiche Einträge werden überschrieben.` };
@@ -5457,6 +5854,8 @@
               : g('My Review')
                   .replace(/<br\s*\/?>/gi, '\n')
                   .replace(/<[^>]+>/g, '')) || undefined,
+          /* nur aus der eigenen Historie. „My Review“ von Goodreads bleibt immer private Notiz. */
+          rev: own && at('Short Review') >= 0 ? rvOwn({ t: g('Short Review'), s: g('Short Review Spoiler') === 'yes' }) : undefined,
           series: m ? m[2] : undefined,
           isbn: (g('ISBN13') || g('ISBN')).replace(/[^\dX]/g, '') || undefined,
           pos: status === 'now' ? 0 : undefined,

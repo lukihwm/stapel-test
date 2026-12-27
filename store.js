@@ -176,6 +176,13 @@ window.Store = (() => {
     async unaskFriend(other) { const { error } = await sb.rpc('withdraw_request', { other }); if (error) fail(error); },
     async answerFriend(other, accept) { const { data, error } = await sb.rpc('answer_friend_request', { other, accept }); if (error) fail(error); return data; },
     async friendPrivacy(show) { const { data, error } = await sb.rpc('friend_privacy', show === undefined ? {} : { show }); if (error) fail(error); return data; },
+    /* Kurzrezensionen gibt es erst mit dem SQL zu Update 27. null heißt: noch nicht vorhanden. */
+    async reviews() { if (!cloud || !user) return null; const { data, error } = await sb.rpc('friend_reviews'); if (error) { if (error.code === 'PGRST202' || error.code === '42883') return null; fail(error); } return data || []; },
+    /* Melden und Blockieren gibt es erst mit dem SQL zu Update 28. null heißt: noch nicht vorhanden. */
+    async blocks() { if (!cloud || !user) return null; const { data, error } = await sb.rpc('my_blocks'); if (error) { if (error.code === 'PGRST202' || error.code === '42883') return null; fail(error); } return data || []; },
+    async block(other) { const { error } = await sb.rpc('block_person', { other }); if (error) fail(error); },
+    async unblock(other) { const { error } = await sb.rpc('unblock_person', { other }); if (error) fail(error); },
+    async report(other, reason, message, item) { const { error } = await sb.rpc('report_person', { other, reason, message: message || '', item: item || null }); if (error) fail(error); },
     async unfriend(id) { const { error } = await sb.rpc('remove_friend', { friend: id }); if (error) fail(error); },
     async chart(id) { if (!cloud || !user) return null; const { data } = await sb.from('charts').select('data,updated_at').eq('id', id).maybeSingle(); return data; },
     /* eigenes Cover: ohne Konto als kleines Bild auf dem Gerät, sonst im Online-Speicher */
