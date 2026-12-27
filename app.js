@@ -182,6 +182,7 @@
     share: '<path d="M12 15V3.500M8 7l4-3.500L16 7M8 10.500H5.500V20.500h13V10.500H16"/>',
     out: '<path d="M8 16L17 7M9 7h8v8"/>',
     find: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>',
+    tour: '<circle cx="12" cy="12" r="9"/><path d="M15.500 8.500l-2 5-5 2 2-5z"/>',
     more: '<path d="M4 8h16M4 16h16"/>',
     dots: '<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="2.6"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -539,7 +540,7 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '27.12.2026, 14:25 Uhr';
+  const VERSION = '27.12.2026, 15:09 Uhr';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
@@ -547,10 +548,22 @@
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
     {
+      n: 34,
+      d: '2026-12-27',
+      l: [['list', 'Goodreads-Anleitung', 'Klarer, was nach dem Anmelden zu tun ist.', 'klein']],
+    },
+    {
+      n: 33,
+      d: '2026-12-27',
+      l: [
+        ['tour', 'Rundgang', 'Zeigt dir kurz, wo was ist. Unter „Mehr“.'],
+        ['list', 'Goodreads am Handy importieren', 'Neue Anleitung, die in Safari bleibt.'],
+      ],
+    },
+    {
       n: 32,
       d: '2026-12-27',
       l: [
-        ['list', 'Goodreads am Handy importieren', 'Neue Anleitung, die in Safari bleibt.'],
         ['out', 'Mehr Dienste öffnen ihre App', 'Zum Beispiel HBO Max, Joyn und ZDF.', 'klein'],
         ['ok', 'Weniger Neuigkeiten', 'Nach Updates siehst du nur noch das Wichtigste.', 'klein'],
       ],
@@ -2446,7 +2459,7 @@
   <div class="mg">${row('', 'Jahresrückblick', GY(), 'recap')}${row('zitate', 'Zitate', q || '')}</div>
   <div class="mg">${row('m-dienste', 'Meine Streamingdienste', my.length ? (my.length < 3 ? my.map((k) => DN[k]).join(', ') : my.length + ' gewählt') : 'Auswählen')}${miss().length && !S.demo ? row('m-cover', 'Cover und Angaben ergänzen', S.busy.gen ? 'Läuft' : miss().length + ' Titel') : ''}</div>
   <div class="mg">${row('m-goodreads', 'Goodreads importieren')}${row('m-letterboxd', 'Letterboxd importieren')}${row('m-historie', 'Historie exportieren')}${row('m-sichern', 'Daten sichern')}${canHome() ? row('m-home', 'Auf den Home-Bildschirm') : ''}</div>
-  <div class="mg">${row('m-farbe', 'Erscheinungsbild', themes.find((t) => t[0] === theme())[1])}${row('m-sprache', 'Sprache', KEEP(LG ? 'English' : 'Deutsch'))}${row('m-konto', Store.cloud ? 'Dein Konto' : 'Nur auf diesem Gerät', esc(S.name || ''))}${row('m-neues', 'Was ist neu')}${S.fb ? row('m-feedback', 'Feedback senden') : ''}${S.fb?.owner ? row('m-eingang', 'Feedback lesen', fbOpen().length || '') : ''}${row('m-quellen', 'Quellen')}${row('m-kontakt', 'Kontakt und Datenschutz')}</div>
+  <div class="mg">${row('m-farbe', 'Erscheinungsbild', themes.find((t) => t[0] === theme())[1])}${row('m-sprache', 'Sprache', KEEP(LG ? 'English' : 'Deutsch'))}${row('m-konto', Store.cloud ? 'Dein Konto' : 'Nur auf diesem Gerät', esc(S.name || ''))}${row('regal', 'Rundgang', '', 'tour')}${row('m-neues', 'Was ist neu')}${S.fb ? row('m-feedback', 'Feedback senden') : ''}${S.fb?.owner ? row('m-eingang', 'Feedback lesen', fbOpen().length || '') : ''}${row('m-quellen', 'Quellen')}${row('m-kontakt', 'Kontakt und Datenschutz')}</div>
   <p class="mut sm">Version ${VERSION}. Neue Versionen lädt die App von selbst.</p></div>`;
   };
   const newsList = (l) =>
@@ -2582,7 +2595,8 @@
   <p class="mut sm" style="margin:18px 0 0">Gesehene Filme, Sterne, Tagebuch, Rezensionen und Watchlist kommen mit. Cover und deutsche Titel sucht die App danach heraus.</p>`,
     );
   /* Die Goodreads-App fängt am Handy fast jeden Link zu goodreads.com ab, auch nach einer Weiterleitung (Links bis Update 31).
-     In ihr lässt sich keine Datei laden. Eine Adresse, die man selbst in den Browser einfügt, bleibt dagegen dort. Deshalb hier kein Link. */
+     In ihr lässt sich keine Datei laden. Eine Adresse, die man selbst in den Browser einfügt, bleibt dagegen dort. Deshalb hier kein Link.
+     Wer schon angemeldet ist, landet mit /user/sign_in?returnurl= auf der Startseite, deshalb die Exportseite selbst. */
   const GRX = 'https://www.goodreads.com/review/import';
   V['m-goodreads'] = () => {
     const I = S.imp,
@@ -2603,16 +2617,15 @@
           ? `<ol class="steps"><li>Öffne <a href="https://www.goodreads.com/review/import" target="_blank" rel="noopener">Import and export bei Goodreads</a> und melde dich an. Du findest die Seite auch über „My Books“, links unter „Tools“.</li><li>Klicke auf <b>Export Library</b>. Bei vielen Büchern dauert es ein paar Minuten.</li><li>Darunter erscheint ein Link mit Datum. Klicke darauf, dann lädt die CSV-Datei herunter.</li><li>Öffne Stapel am selben Computer und wähle die Datei hier aus. Die Bücher sind danach auch auf deinem Handy.</li></ol>`
           : `<ol class="steps"><li>Kopiere die Adresse der Exportseite.<button class="btn s w" data-a="grcopy" style="margin-top:10px">Adresse kopieren</button></li><li>${
               android
-                ? 'Öffne deinen <b>Browser</b>, zum Beispiel Chrome, und füge sie oben in die Adresszeile ein.'
-                : 'Geh auf deinen Home-Bildschirm, öffne <b>Safari</b> und füge sie in die Adresszeile ein.'
-            } Melde dich an, wenn Goodreads danach fragt.</li><li>Tippe auf <b>Export Library</b> und warte, bis darunter <b>Your export from …</b> steht.</li><li>${
+                ? 'Öffne deinen <b>Browser</b>, zum Beispiel Chrome, füge sie oben in die Adresszeile ein und melde dich an.'
+                : 'Geh auf deinen Home-Bildschirm, öffne <b>Safari</b>, füge sie in die Adresszeile ein und melde dich an.'
+            }</li><li>${android ? 'Fragt das Handy' : 'Fragt Safari'}, ob es Goodreads öffnen soll, tippe auf <b>Abbrechen</b>. Auch oben auf der Seite nicht auf „Öffnen“ tippen.</li><li>Nach dem Anmelden zeigt Goodreads nur seine Startseite oder einen Fehler. Das ist normal. <b>Füge die Adresse im selben Tab noch einmal ein</b>, dann kommt die Exportseite.</li><li>Tippe auf <b>Export Library</b> und warte, bis darunter <b>Your export from …</b> steht.</li><li>${
               android
                 ? 'Tippe auf diesen Link. Die Datei landet in deinen Downloads.'
-                : '<b>Halte diesen Link gedrückt</b> und wähle <b>Verknüpfte Datei laden</b> (englisch „Download Linked File“). Sie landet in der App „Dateien“ unter „Downloads“.'
+                : '<b>Tippe einfach auf diesen Link</b>, nicht gedrückt halten. Fragt Safari nach, wähle <b>Laden</b>. Die Datei landet in der App „Dateien“ unter „Downloads“.'
             }</li><li>Komm zurück und wähle sie hier aus.</li></ol>`
       }
   ${impBox(`<label class="btn" style="cursor:pointer">Datei auswählen<input id="csv" type="file"${ios ? '' : ' accept=".csv,.json,text/csv,application/json"'} style="position:absolute;width:1px;height:1px;opacity:0"></label>`)}
-  ${I || pc ? '' : `<section class="sec"><h2>Nicht auf der Exportseite gelandet?</h2><p style="margin:8px 0 0">Nach dem Anmelden zeigt Goodreads manchmal die Startseite oder öffnet seine App. Geh dann zurück ${android ? 'in den Browser' : 'zu Safari'} und füge die Adresse noch einmal ein. Angemeldet bist du dann schon.</p></section>`}
   ${I || pc ? '' : `<section class="sec"><h2>Datei lässt sich nicht sichern?</h2>${S.ptx ? `<p style="margin:8px 0 12px">Füge hier den ganzen Text der Datei ein.</p><textarea id="pcsv" rows="5" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Book Id,Title,Author …"></textarea><button class="btn w" data-a="pread" style="margin-top:12px">Einlesen</button>` : `<p style="margin:8px 0 14px">Öffne den Link, halte den Finger auf den Text, tippe auf <b>Alles auswählen</b> und <b>Kopieren</b>. Komm dann hierher zurück.</p><button class="btn s w" data-a="paste">Kopierten Text einfügen</button>`}</section>`}
   <p class="mut sm" style="margin:18px 0 0">Bewertungen, Lesedaten und deine Rezensionen kommen mit. Eine Sicherung (JSON) oder Historie (CSV) aus Stapel kannst du hier auch einlesen.</p>`,
     );
@@ -2873,8 +2886,10 @@
       ae = document.activeElement;
     late = false;
     flush();
+    if ($('#tour')) S.view || !S.ready ? tourEnd() : requestAnimationFrame(tourPlace);
     if (cur !== r) {
       if (cur) unsheet();
+      if (cur) tourEnd();
       if (cur) scr[cur] = scrollY;
       if (cur) {
         S.edit = S.form = S.del = S.zq = S.qx = S.cv = S.rva = S.rvd = S.fbr = null;
@@ -4324,6 +4339,18 @@
       }
       render();
     },
+    tour() {
+      S.find = null;
+      if (route() !== 'regal') go('regal');
+      else render();
+      setTimeout(tour, 250);
+    },
+    tourgo() {
+      tourAt >= tourList().length - 1 ? tourEnd() : tourStep(tourAt + 1);
+    },
+    tourx() {
+      tourEnd();
+    },
     startok() {
       try {
         localStorage.removeItem('stapel-neu');
@@ -4332,6 +4359,7 @@
       S.homeOff = true;
       render();
       scrollTo(0, 0);
+      firstTour();
     },
     homeo() {
       S.homeOpen = true;
@@ -5112,6 +5140,89 @@
     f?.();
     if (sheetBack?.isConnected) sheetBack.focus({ preventScroll: true });
   }
+  /* Rundgang: Sprechblasen an den echten Knöpfen. Neue Konten sehen ihn einmal, danach steht er unter „Mehr“.
+     Dass er gesehen wurde, liegt als meta-rundgang im Abgleich, sonst käme er nach Safari in der App noch einmal.
+     Was gerade nicht auf der Seite steht (ohne Anmeldung zum Beispiel „Freunde“), wird ausgelassen. */
+  const TOUR = [
+    ['.top [data-a=kind]', 'Bücher, Filme, Serien', 'Hier wechselst du zwischen deinen drei Regalen.'],
+    ['nav a[href="#entdecken"]', 'Entdecken', 'Bestenlisten, Neues und Vorschläge, die zu deinen Sternen passen.'],
+    ['nav a[href="#neu"]', 'Neu', 'Hier trägst du ein, was du liest oder schaust. Suchen, antippen, fertig.'],
+    ['.top [data-v=freunde]', 'Freunde', 'Lade Freunde ein, sieh, was sie lesen und schauen, und empfiehl ihnen Titel.'],
+    ['.top [data-v=mehr]', 'Mehr', 'Goodreads mitnehmen, Streamingdienste wählen und alle Einstellungen. Den Rundgang findest du hier auch wieder.'],
+  ];
+  let tourAt = 0;
+  const tourBox = (sel) => {
+      const l = [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((q) => q.width && q.height);
+      if (!l.length) return null;
+      const x = Math.max(4, Math.min(...l.map((q) => q.left)) - 6),
+        y = Math.max(4, Math.min(...l.map((q) => q.top)) - 4);
+      return {
+        x,
+        y,
+        w: Math.min(innerWidth - 4, Math.max(...l.map((q) => q.right)) + 6) - x,
+        h: Math.min(innerHeight - 4, Math.max(...l.map((q) => q.bottom)) + 4) - y,
+      };
+    },
+    tourList = () => TOUR.filter(([sel]) => tourBox(sel));
+  function tour() {
+    if ($('#tour') || $('#sheet') || S.view || !S.ready || route() !== 'regal' || !tourList().length) return;
+    tourSeen();
+    scrollTo(0, 0);
+    document.body.classList.remove('scd', 'hid');
+    document.body.insertAdjacentHTML('beforeend', '<div class="tour" id="tour"><i class="th"></i><i class="tz"></i><div class="tb" role="dialog" aria-modal="true" aria-labelledby="tt" aria-describedby="tp" tabindex="-1"></div></div>');
+    /* ein Tipp auf den hellen Knopf geht weiter, daneben passiert nichts */
+    $('#tour').addEventListener('click', (e) => {
+      const b = tourBox(tourList()[tourAt]?.[0]);
+      if (!e.target.closest('.tb') && b && e.clientX >= b.x && e.clientX <= b.x + b.w && e.clientY >= b.y && e.clientY <= b.y + b.h) A.tourgo();
+    });
+    app.inert = $('nav').inert = true;
+    tourStep(0);
+  }
+  function tourStep(i) {
+    const l = tourList(),
+      t = l[i];
+    if (!t || !$('#tour')) return tourEnd();
+    tourAt = i;
+    const last = i === l.length - 1;
+    $('#tour .tb').innerHTML = HTML(
+      `<h2 id="tt">${t[1]}</h2><p id="tp">${t[2]}</p><div class="tf"><span class="num">${i + 1} von ${l.length}</span>${last ? '' : '<button data-a="tourx">Überspringen</button>'}<button class="btn" data-a="tourgo">${last ? 'Fertig' : 'Weiter'}</button></div>`,
+    );
+    tourPlace();
+    $('#tour .tb').focus({ preventScroll: true });
+  }
+  function tourPlace() {
+    const t = $('#tour'),
+      b = t && tourBox(tourList()[tourAt]?.[0]);
+    if (!b) return t && tourEnd();
+    const box = t.querySelector('.tb'),
+      mid = b.x + b.w / 2,
+      up = b.y + b.h / 2 < innerHeight / 2,
+      set = (e, o) => Object.assign(t.querySelector(e).style, o);
+    set('.th', { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' });
+    const w = box.offsetWidth,
+      h = box.offsetHeight,
+      y = up ? b.y + b.h + 16 : b.y - 16 - h;
+    const x = Math.max(16, Math.min(innerWidth - w - 16, mid - w / 2));
+    set('.tb', { left: x + 'px', top: Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px' });
+    /* die Spitze nie an der runden Ecke */
+    set('.tz', { left: Math.max(x + 18, Math.min(x + w - 34, mid - 8)) + 'px', top: (up ? b.y + b.h + 9 : b.y - 25) + 'px' });
+  }
+  function tourEnd() {
+    if (!$('#tour')) return;
+    $('#tour').remove();
+    app.inert = $('nav').inert = false;
+  }
+  const tourSeen = () => {
+    if (!Store.meta('rundgang')) Store.setMeta('rundgang', { at: today() });
+  };
+  /* nur für neue Konten: noch kein eigener Titel und den Rundgang noch nicht gesehen */
+  function firstTour() {
+    setTimeout(() => {
+      if (!S.ready || !S.demo || S.offline || S.edit || S.find != null || pendingInvite || document.hidden || Store.meta('rundgang')) return;
+      tour();
+    }, 700);
+  }
+  addEventListener('resize', () => tourPlace());
   /* Neuigkeiten nach einem Update: einmal je Gerät. Der Pfad gehört zum Merker, weil sich Test-Version und App den Speicher teilen. */
   const newsKey = 'stapel-gesehen:' + location.pathname.replace(/[^/]*$/, '');
   const newsSeen = () => {
@@ -5133,7 +5244,7 @@
       return;
     }
     /* ohne eigene Titel und ohne Merker: neu dabei, also kein Rückblick auf Updates */
-    if ((!had && S.demo) || S.view || !S.ready || S.edit || pendingInvite || document.hidden || $('#sheet') || /^(d-|rueckblick)/.test(route())) return;
+    if ((!had && S.demo) || S.view || !S.ready || S.edit || pendingInvite || document.hidden || $('#sheet') || $('#tour') || /^(d-|rueckblick)/.test(route())) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
     newsSeen();
     sheet(
@@ -5426,7 +5537,7 @@
     scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
   });
   document.addEventListener('click', (e) => {
-    const b = e.target.closest('#home [data-a],#sheet [data-a]');
+    const b = e.target.closest('#home [data-a],#sheet [data-a],#tour [data-a]');
     if (b && !b.disabled) A[b.dataset.a]?.(b.dataset.v, b);
   });
   app.addEventListener('click', (e) => {
@@ -5700,6 +5811,7 @@
   });
   app.addEventListener('scroll', marks, true);
   addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && $('#tour')) return tourEnd();
     if (e.key === 'Escape' && $('#sheet')) return unsheet();
     if (route() !== 'rueckblick' || $('#sheet')) return;
     if (e.key === 'ArrowRight') A.slide(1);
@@ -6227,7 +6339,9 @@
     loadRecs();
     loadFb();
     relayOn();
+    firstTour();
     await takeInvite();
+    firstTour();
   }
   /* iPhone: Zwischenstelle für Apple einschalten, sobald sie antwortet. Die Probe ist gemerkt und kostet Apple nichts. */
   let relayAt = 0;
@@ -6671,6 +6785,7 @@
       !S.imp &&
       !S.inv &&
       !$('#sheet') &&
+      !$('#tour') &&
       !Object.keys(S.busy).length &&
       !/^(d-|rueckblick)/.test(route()) &&
       !(route() === 'neu' && S.q)
@@ -6715,6 +6830,7 @@
     document.addEventListener('visibilitychange', async () => {
       if (document.hidden) return;
       setTimeout(whatsNew, 600);
+      firstTour();
       const back = Date.now();
       if ((await look4new()) && touched < back && calmNow()) renew();
     });
