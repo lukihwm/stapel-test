@@ -539,11 +539,22 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '27.12.2026, 13:29 Uhr';
+  const VERSION = '27.12.2026, 14:25 Uhr';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
+     Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
+     dann stehen sie nur unter „Was ist neu“.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 32,
+      d: '2026-12-27',
+      l: [
+        ['list', 'Goodreads am Handy importieren', 'Neue Anleitung, die in Safari bleibt.'],
+        ['out', 'Mehr Dienste öffnen ihre App', 'Zum Beispiel HBO Max, Joyn und ZDF.', 'klein'],
+        ['ok', 'Weniger Neuigkeiten', 'Nach Updates siehst du nur noch das Wichtigste.', 'klein'],
+      ],
+    },
     {
       n: 31,
       d: '2026-12-27',
@@ -559,9 +570,8 @@
       d: '2026-12-27',
       l: [
         ['play', 'Schneller', 'Start, Regal und Suche reagieren flüssiger.'],
-        ['edit', 'Doppeltippen markiert alles', 'In jeder Eingabezeile, auch neben dem Wort.'],
-        ['chat', 'Längere Kurzrezensionen', 'Jetzt bis zu 1.000 Zeichen.'],
-        ['list', 'Goodreads am Handy importieren', 'Neuer Link, der nicht mehr in der Goodreads-App landet.'],
+        ['edit', 'Doppeltippen markiert alles', 'In jeder Eingabezeile, auch neben dem Wort.', 'klein'],
+        ['chat', 'Längere Kurzrezensionen', 'Jetzt bis zu 1.000 Zeichen.', 'klein'],
       ],
     },
     {
@@ -574,7 +584,7 @@
       d: '2026-12-27',
       l: [
         ['chat', 'Kurzrezensionen', 'Ein, zwei Sätze für deine Freunde.'],
-        ['up', 'Schnell nach oben', 'Tippe unten noch einmal auf den Bereich.'],
+        ['up', 'Schnell nach oben', 'Tippe unten noch einmal auf den Bereich.', 'klein'],
       ],
     },
     {
@@ -582,7 +592,7 @@
       d: '2026-12-27',
       l: [
         ['find', 'Suche versteht Tippfehler', 'Auch in Namen, bei Filmen und Serien.'],
-        ['turn', 'Mehr ähnliche Bücher', '„Andere zeigen“ findet deutlich mehr Titel.'],
+        ['turn', 'Mehr ähnliche Bücher', '„Andere zeigen“ findet deutlich mehr Titel.', 'klein'],
       ],
     },
     {
@@ -591,7 +601,7 @@
       l: [
         ['people', 'Freunde von Freunden', 'Ansehen und anfragen. Abschalten: „Dein Konto“.'],
         ['star', 'Bewertung der anderen', 'Steht jetzt auf der Seite jedes Titels.'],
-        ['ok', 'Merkzettel ohne Sterne', 'Bewerten kannst du, sobald du fertig bist.'],
+        ['ok', 'Merkzettel ohne Sterne', 'Bewerten kannst du, sobald du fertig bist.', 'klein'],
       ],
     },
     {
@@ -623,9 +633,9 @@
         ['star', 'Neu für dich', 'Neues, passend zu deinen Bewertungen.'],
         ['rank', 'Meistgekaufte Bücher', 'Die Top 100 der E-Books in Deutschland.'],
         ['globe', 'Stapel auf Englisch', 'Umstellbar unter „Mehr“ bei „Sprache“.'],
-        ['lock', 'Passwort ändern', 'Unter „Mehr“ in deinem Konto.'],
-        ['up', 'Schneller wechseln', 'Die Leiste kommt beim Hochscrollen sofort.'],
-        ['turn', 'Mehr Nachschub', '„Andere zeigen“ findet viel mehr Titel.'],
+        ['lock', 'Passwort ändern', 'Unter „Mehr“ in deinem Konto.', 'klein'],
+        ['up', 'Schneller wechseln', 'Die Leiste kommt beim Hochscrollen sofort.', 'klein'],
+        ['turn', 'Mehr Nachschub', '„Andere zeigen“ findet viel mehr Titel.', 'klein'],
         ['ok', 'Behoben', 'Hängendes Scrollen und fehlende Cover.'],
       ],
     },
@@ -1556,32 +1566,32 @@
   }
   /* Läden, bei denen man leiht oder kauft */
   /* Startseite je Dienst. Bewusst nicht der Titel: Solche Links fehlen oft oder sind veraltet (bis Update 30 aus Wikidata).
-     Am iPhone entscheidet die Adresse, ob die App aufgeht: Netflix nimmt nur Unterseiten wie /browse/, Disney+, Prime Video und
-     Paramount+ ihre Startseite. */
+     Am iPhone entscheidet die Adresse, ob die App aufgeht. Welche das sind, steht je Dienst unter
+     app-site-association.cdn-apple.com/a/v1/ADRESSE. Die Seite muss auch ohne App etwas Sinnvolles zeigen. */
   const HOME = {
     netflix: 'www.netflix.com/browse/',
     prime: 'www.primevideo.com/',
     disney: 'www.disneyplus.com/',
-    wow: 'www.wowtv.de/',
+    wow: 'www.wowtv.de/watch/home',
     rtl: 'plus.rtl.de/',
-    joyn: 'www.joyn.de/',
-    joynplus: 'www.joyn.de/',
+    joyn: 'www.joyn.de/mediatheken/',
+    joynplus: 'www.joyn.de/mediatheken/',
     appletv: 'tv.apple.com/de',
     paramount: 'www.paramountplus.com/',
-    hbo: 'www.hbomax.com/de/de',
+    hbo: 'play.hbomax.com/movies',
     ard: 'www.ardmediathek.de/',
     ardplus: 'www.ardplus.de/',
-    zdf: 'www.zdf.de/',
-    arte: 'www.arte.tv/de/',
+    zdf: 'www.zdf.de/filme-serien',
+    arte: 'www.arte.tv/de',
     dreisat: 'www.3sat.de/',
     funk: 'www.funk.net/',
     kika: 'www.kika.de/',
     crunchyroll: 'www.crunchyroll.com/de/',
     magenta: 'www.magenta.tv/',
     skygo: 'skygo.sky.de/',
-    discovery: 'www.discoveryplus.com/de',
-    mubi: 'mubi.com/de',
-    pluto: 'pluto.tv/de/',
+    discovery: 'play.discoveryplus.com/home',
+    mubi: 'mubi.com/de/de/showing',
+    pluto: 'pluto.tv/de/search/',
     toggo: 'www.toggo.de/',
     tele5: 'tele5.de/',
     servus: 'www.servustv.com/',
@@ -1593,7 +1603,7 @@
     filmfriend: 'www.filmfriend.de/',
     sooner: 'sooner.de/',
     adn: 'animationdigitalnetwork.com/de/',
-    hayu: 'www.hayu.com/',
+    hayu: 'www.hayu.com/home',
   };
   /* Zusatzkanäle laufen in der App des Anbieters, bei dem man sie bucht */
   const homeOf = (p) => {
@@ -2571,16 +2581,15 @@
   ${impBox(`<label class="btn" style="cursor:pointer">Datei auswählen<input id="lbx" type="file" multiple${ios ? '' : ' accept=".zip,.csv,application/zip,text/csv"'} style="position:absolute;width:1px;height:1px;opacity:0"></label>`)}
   <p class="mut sm" style="margin:18px 0 0">Gesehene Filme, Sterne, Tagebuch, Rezensionen und Watchlist kommen mit. Cover und deutsche Titel sucht die App danach heraus.</p>`,
     );
-  /* Die Goodreads-App fängt am Handy fast jeden goodreads.com-Link ab, und in ihr lässt sich keine Datei laden.
-     Ausgenommen ist die Anmeldeseite. Sie nimmt das Ziel mit und führt nach dem Anmelden auf die Exportseite. */
-  const GRX = 'https://www.goodreads.com/review/import',
-    GRL = 'https://www.goodreads.com/user/sign_in?returnurl=%2Freview%2Fimport';
+  /* Die Goodreads-App fängt am Handy fast jeden Link zu goodreads.com ab, auch nach einer Weiterleitung (Links bis Update 31).
+     In ihr lässt sich keine Datei laden. Eine Adresse, die man selbst in den Browser einfügt, bleibt dagegen dort. Deshalb hier kein Link. */
+  const GRX = 'https://www.goodreads.com/review/import';
   V['m-goodreads'] = () => {
     const I = S.imp,
       pc = S.gw ? S.gw === 'pc' : !(ios || /Android/.test(UA));
     return mpage(
       'Goodreads importieren',
-      `<p style="margin:0 0 16px">Goodreads gibt dir deine Bücher als CSV-Datei. Die Goodreads-App kann das nicht, du brauchst die Webseite.</p>${segs(
+      `<p style="margin:0 0 16px">Goodreads gibt dir deine Bücher als CSV-Datei. ${pc ? 'Die Goodreads-App kann das nicht, du brauchst die Webseite.' : `<b>Das geht nur ${android ? 'im Browser' : 'in Safari'}, nicht in der Goodreads-App.</b>`}</p>${segs(
         'gw',
         [
           ['tel', 'Am Handy'],
@@ -2592,18 +2601,18 @@
       )}${
         pc
           ? `<ol class="steps"><li>Öffne <a href="https://www.goodreads.com/review/import" target="_blank" rel="noopener">Import and export bei Goodreads</a> und melde dich an. Du findest die Seite auch über „My Books“, links unter „Tools“.</li><li>Klicke auf <b>Export Library</b>. Bei vielen Büchern dauert es ein paar Minuten.</li><li>Darunter erscheint ein Link mit Datum. Klicke darauf, dann lädt die CSV-Datei herunter.</li><li>Öffne Stapel am selben Computer und wähle die Datei hier aus. Die Bücher sind danach auch auf deinem Handy.</li></ol>`
-          : `<ol class="steps"><li>${
-              ios && !canHome()
-                ? `<a href="${GRL}" target="_blank" rel="noopener">Goodreads öffnen</a> und dort zuerst unten auf das <b>Safari-Symbol</b> (Kompass) tippen. Melde dich erst danach an, dann erscheint die Seite „Import and export“.`
-                : `<a href="${GRL}" target="_blank" rel="noopener">Bei Goodreads anmelden</a>. Danach öffnet sich die Seite „Import and export“.`
-            }</li><li>Tippe auf <b>Export Library</b> und warte, bis darunter <b>Your export from …</b> steht.</li><li>${
+          : `<ol class="steps"><li>Kopiere die Adresse der Exportseite.<button class="btn s w" data-a="grcopy" style="margin-top:10px">Adresse kopieren</button></li><li>${
+              android
+                ? 'Öffne deinen <b>Browser</b>, zum Beispiel Chrome, und füge sie oben in die Adresszeile ein.'
+                : 'Geh auf deinen Home-Bildschirm, öffne <b>Safari</b> und füge sie in die Adresszeile ein.'
+            } Melde dich an, wenn Goodreads danach fragt.</li><li>Tippe auf <b>Export Library</b> und warte, bis darunter <b>Your export from …</b> steht.</li><li>${
               android
                 ? 'Tippe auf diesen Link. Die Datei landet in deinen Downloads.'
-                : '<b>Halte diesen Link gedrückt</b> und wähle <b>Verknüpfte Datei laden</b>. Steht dort stattdessen <b>In Safari öffnen</b>, wähle das, sonst klappt es nicht. Die Datei landet in der App „Dateien“ unter „Downloads“.'
+                : '<b>Halte diesen Link gedrückt</b> und wähle <b>Verknüpfte Datei laden</b> (englisch „Download Linked File“). Sie landet in der App „Dateien“ unter „Downloads“.'
             }</li><li>Komm zurück und wähle sie hier aus.</li></ol>`
       }
   ${impBox(`<label class="btn" style="cursor:pointer">Datei auswählen<input id="csv" type="file"${ios ? '' : ' accept=".csv,.json,text/csv,application/json"'} style="position:absolute;width:1px;height:1px;opacity:0"></label>`)}
-  ${I || pc ? '' : `<section class="sec"><h2>Nicht auf der Exportseite gelandet?</h2><p style="margin:8px 0 14px">Zeigt sich die Startseite oder die Goodreads-App, kopiere die Adresse und füge sie in die Adresszeile ${android ? 'des Browsers' : 'von Safari'} ein. In der App selbst lässt sich die Datei nicht laden.</p><button class="btn s w" data-a="grcopy">Adresse kopieren</button></section>`}
+  ${I || pc ? '' : `<section class="sec"><h2>Nicht auf der Exportseite gelandet?</h2><p style="margin:8px 0 0">Nach dem Anmelden zeigt Goodreads manchmal die Startseite oder öffnet seine App. Geh dann zurück ${android ? 'in den Browser' : 'zu Safari'} und füge die Adresse noch einmal ein. Angemeldet bist du dann schon.</p></section>`}
   ${I || pc ? '' : `<section class="sec"><h2>Datei lässt sich nicht sichern?</h2>${S.ptx ? `<p style="margin:8px 0 12px">Füge hier den ganzen Text der Datei ein.</p><textarea id="pcsv" rows="5" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Book Id,Title,Author …"></textarea><button class="btn w" data-a="pread" style="margin-top:12px">Einlesen</button>` : `<p style="margin:8px 0 14px">Öffne den Link, halte den Finger auf den Text, tippe auf <b>Alles auswählen</b> und <b>Kopieren</b>. Komm dann hierher zurück.</p><button class="btn s w" data-a="paste">Kopierten Text einfügen</button>`}</section>`}
   <p class="mut sm" style="margin:18px 0 0">Bewertungen, Lesedaten und deine Rezensionen kommen mit. Eine Sicherung (JSON) oder Historie (CSV) aus Stapel kannst du hier auch einlesen.</p>`,
     );
@@ -5110,7 +5119,7 @@
       localStorage.setItem(newsKey, NEWS[0].n);
     } catch {}
   };
-  /* höchstens die letzten drei Updates, den Rest gibt es auf der Seite „Was ist neu“ */
+  /* nur Wichtiges und höchstens die letzten drei Updates, den Rest gibt es auf der Seite „Was ist neu“ */
   function whatsNew() {
     let had;
     try {
@@ -5118,8 +5127,11 @@
     } catch {
       return;
     }
-    const l = NEWS.filter((u) => u.n > had);
-    if (!l.length) return;
+    const l = NEWS.filter((u) => u.n > had).map((u) => ({ ...u, l: u.l.filter((x) => x[3] !== 'klein') })).filter((u) => u.l.length);
+    if (!l.length) {
+      if (had) newsSeen();
+      return;
+    }
     /* ohne eigene Titel und ohne Merker: neu dabei, also kein Rückblick auf Updates */
     if ((!had && S.demo) || S.view || !S.ready || S.edit || pendingInvite || document.hidden || $('#sheet') || /^(d-|rueckblick)/.test(route())) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
