@@ -257,7 +257,7 @@ window.Api = (() => {
   }
   const neat = ({ names, votes, votesEn, pos, eds, tr, isbns, from, isEn, log, lang, en, ger, ...x }) => drop(x);
 
-  /* opt.raw: genau so suchen, wie es dasteht. opt.fix: die Schreibweise, nach der stattdessen gesucht wurde. */
+  /* opt.raw: genau so suchen, wie es dasteht. opt.fix: die Schreibweise, nach der stattdessen gesucht wurde. opt.tip: eine andere Schreibweise, die nur angeboten wird. */
   async function searchBooks(q, show, opt) {
     const digits = q.replace(/[\s-]/g, '');
     if (/^\d{9}[\dX]$|^\d{13}$/i.test(digits)) {
@@ -273,14 +273,19 @@ window.Api = (() => {
     let [a, d] = await Promise.all([lim(apple(text), 4000), lim(dnb(exact(w)), 6000)]), term = q, slow2 = [];
     let r = rank(joinBooks(a, d, []), term);
     const fresh = (old, l) => { const k = x => fold(x.title) + '|' + x.author, seen = new Set(old.map(k)); return old.concat(l.filter(x => !seen.has(k(x)) && seen.add(k(x)))); };
-    if (r.top < .97 || r.list.length < 3) {
-      /* andere Schreibweisen probieren und die nehmen, die am besten trifft */
-      const tries = await Promise.all((await hint).slice(0, 2).map(async right => {
-        const fixed = right.join(' '), [a2, d2] = await Promise.all([lim(apple(fixed), 4000), lim(dnb(exact(right)), 6000)]), na = fresh(a, a2), nd = fresh(d, d2);
-        return { fixed, a: na, d: nd, r: rank(joinBooks(na, nd, []), fixed) };
-      }));
-      /* passt die Eingabe schon genau, muss die andere Schreibweise deutlich mehr finden */
-      const good = tries.filter(t => t.r.list.length && (r.top < .97 ? t.r.top >= .8 && t.r.top > r.top : t.r.top >= .97 && t.r.list.length > 5)).sort((p, q) => (q.r.top >= .97) - (p.r.top >= .97))[0];
+    /* andere Schreibweisen probieren */
+    const tried = async () => Promise.all((await hint).slice(0, 2).map(async right => {
+      const fixed = right.join(' '), [a2, d2] = await Promise.all([lim(apple(fixed), 4000), lim(dnb(exact(right)), 6000)]), na = fresh(a, a2), nd = fresh(d, d2);
+      return { fixed, a: na, d: nd, r: rank(joinBooks(na, nd, []), fixed) };
+    }));
+    if (r.top >= .97 && r.list.length < 3 && !opt.raw) {
+      /* Gibt es die Eingabe genau so, bleibt es dabei. Findet eine andere Schreibweise deutlich mehr, wird sie nur angeboten. */
+      const l = await Promise.race([tried(), new Promise(ok => setTimeout(ok, 2000, []))]);
+      opt.tip = l.find(t => t.r.top >= .97 && t.r.list.length > 5)?.fixed || '';
+    }
+    if (r.top < .97) {
+      /* sonst die Schreibweise nehmen, die am besten trifft */
+      const good = (await tried()).filter(t => t.r.list.length && t.r.top >= .8 && t.r.top > r.top).sort((p, q) => (q.r.top >= .97) - (p.r.top >= .97))[0];
       if (good) { ({ a, d, r } = good); term = good.fixed; opt.fix = term; slow2 = lim(olSearch(olq(term), { limit: 14 }), 9000); }
       if (r.top < .8) {
         /* sonst nur Wortanfang und Wortende vergleichen und Wörter einzeln weglassen */
@@ -750,9 +755,12 @@ window.Api = (() => {
     /* Jahr am Ende: „Dune 2021“ */
     const year = /^(19|20)\d\d$/.test(w.at(-1)) && w.length > 1 && w.at(-1);
     if (year && !now.l.length) { const l = await screens(type, w.slice(0, -1).join(' '), year).catch(() => []); if (l.length) return done(l); }
+    /* genauer Treffer: dabei bleiben, eine bekanntere Schreibweise nur anbieten */
+    const same = now.top >= .97;
     const tries = await Promise.all((await spell(w).catch(() => [])).slice(0, 3).map(async f => ({ fixed: f.join(' '), ...rate(await screens(type, f.join(' ')).catch(() => []), f) })));
-    const good = tries.filter(t => t.l.length && t.top >= .75 && (now.top < .97 ? t.top > now.top || !now.l.length : t.votes > 20 + now.votes * 5)).sort((p, q) => (q.top >= .97) - (p.top >= .97) || (Math.abs(q.top - p.top) < .05 ? q.votes - p.votes : q.top - p.top))[0];
+    const good = tries.filter(t => t.l.length && t.top >= .75 && (same ? t.votes > 20 + now.votes * 5 : t.top > now.top || !now.l.length)).sort((p, q) => (q.top >= .97) - (p.top >= .97) || (Math.abs(q.top - p.top) < .05 ? q.votes - p.votes : q.top - p.top))[0];
     if (!good) return done(now.l);
+    if (same) { opt.tip = good.fixed; return done(now.l); }
     opt.fix = good.fixed; return done(good.l);
   }
   async function findScreen(x) {

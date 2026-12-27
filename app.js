@@ -540,13 +540,18 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '27.12.2026, 15:20 Uhr';
+  const VERSION = '27.12.2026, 15:26 Uhr';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
      dann stehen sie nur unter „Was ist neu“.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 36,
+      d: '2026-12-27',
+      l: [['find', 'Suche bleibt bei deinem Wort', 'Andere Schreibweisen sind nur noch ein Vorschlag.', 'klein']],
+    },
     {
       n: 35,
       d: '2026-12-27',
@@ -1166,7 +1171,7 @@
   }
   V.neu = () => `<div class="top">${kindTabs()}</div>
   <form id="sf"><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="${{ book: 'Titel, Autor oder ISBN', film: 'Filmtitel', series: 'Serientitel' }[S.kind]}" aria-label="Suchen" value="${esc(S.q)}"><button class="btn w" style="margin-top:12px">Suchen</button></form>
-  <div aria-live="polite">${S.busy.add && !S.res ? `<p class="load">${S.busy.add}</p>` : S.err.add ? `<p class="note" style="margin:20px 0 0">${esc(TX(S.err.add))}</p>` : S.res ? (S.fix ? `<p style="margin:20px 0 0">Ergebnisse für „${esc(S.fix)}“</p><button class="mut sm" data-a="rawq" style="min-height:44px;text-align:left;text-decoration:underline;text-underline-offset:3px">Stattdessen nach „${esc(S.asked)}“ suchen</button>` : '') + (S.res.length ? `<div style="margin-top:14px">${S.res.map((x, i) => item(x, i, 'res')).join('')}</div>` : `<p class="empty">Dazu habe ich nichts Sicheres gefunden.</p>`) : ''}</div>
+  <div aria-live="polite">${S.busy.add && !S.res ? `<p class="load">${S.busy.add}</p>` : S.err.add ? `<p class="note" style="margin:20px 0 0">${esc(TX(S.err.add))}</p>` : S.res ? (S.fix ? `<p style="margin:20px 0 0">Ergebnisse für „${esc(S.fix)}“</p><button class="mut sm" data-a="rawq" style="min-height:44px;text-align:left;text-decoration:underline;text-underline-offset:3px">Stattdessen nach „${esc(S.asked)}“ suchen</button>` : S.tip ? `<button class="mut sm" data-a="tipq" style="min-height:44px;margin-top:10px;text-align:left;text-decoration:underline;text-underline-offset:3px">Meintest du „${esc(S.tip)}“?</button>` : '') + (S.res.length ? `<div style="margin-top:14px">${S.res.map((x, i) => item(x, i, 'res')).join('')}</div>` : `<p class="empty">Dazu habe ich nichts Sicheres gefunden.</p>`) : ''}</div>
   <p style="margin-top:10px"><button class="btn s w" data-a="manual">Selbst eintragen</button></p>${S.kind === 'book' && !S.res ? '<p style="margin-top:10px"><button class="btn s w" data-a="gr">Goodreads-Liste mitnehmen</button></p>' : ''}${S.kind === 'film' && !S.res ? '<p style="margin-top:10px"><button class="btn s w" data-a="go" data-v="m-letterboxd">Letterboxd-Liste mitnehmen</button></p>' : ''}
   <p class="mut sm src" style="margin-top:22px">${S.kind === 'book' ? 'Buchdaten und Cover von der Deutschen Nationalbibliothek, Apple Books und <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>.' : tmdbNote}</p>`;
   const tmdbNote =
@@ -3056,7 +3061,7 @@
       opt = { raw: !!raw };
     if (!q) return;
     S.res = null;
-    S.fix = '';
+    S.fix = S.tip = '';
     S.asked = q;
     $('#q')?.blur();
     let first = 0;
@@ -3067,6 +3072,7 @@
     const put = (l) => {
       if (S.run !== me) return;
       S.fix = opt.fix || '';
+      S.tip = opt.tip || '';
       if (first && S.res && (touched > first || Date.now() - first > 3000)) {
         const by = new Map(l.map((x) => [key(x), x])),
           have = new Set(S.res.map(key));
@@ -4395,6 +4401,12 @@
     rawq() {
       toTop = true;
       S.q = S.asked;
+      search(true);
+    },
+    /* die angebotene Schreibweise nehmen */
+    tipq() {
+      toTop = true;
+      S.q = S.tip;
       search(true);
     },
     sim() {
