@@ -1393,10 +1393,10 @@ blockquote footer button {
   }
 }
 .dko #app {
-  padding-bottom: calc(300px + env(safe-area-inset-bottom));
+  padding-bottom: calc(355px + env(safe-area-inset-bottom));
 }
 .dko #toast {
-  bottom: calc(245px + env(safe-area-inset-bottom));
+  bottom: calc(300px + env(safe-area-inset-bottom));
 }
 .dth,
 .dtf {
@@ -1483,6 +1483,132 @@ blockquote footer button {
 }
 .dtf {
   min-height: 58px;
+}
+/* Gläser: eins zur Wahl */
+.dti {
+  align-items: stretch;
+}
+.fg {
+  flex: none;
+  border-radius: 16px;
+  background: light-dark(#e6f3fa, #10252f);
+  padding: 7px 4px 0;
+}
+.fg > b {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  font-weight: 650;
+}
+.fg small {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: light-dark(#48697a, #9cc0d1);
+}
+.fg > div {
+  display: flex;
+}
+.fg button {
+  width: 69px;
+  height: 85px;
+  padding: 0 0 5px;
+  gap: 3px;
+  background: none;
+  font-size: 10.5px;
+}
+.fg button[aria-pressed='true'] {
+  box-shadow: none;
+}
+.fg .on::after {
+  content: none;
+}
+.fg .on em {
+  opacity: 1;
+}
+.fg.da button:not(.on, .zu) em {
+  opacity: 0.6;
+}
+.fo {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid light-dark(#7fa3b5, #6d93a5);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+}
+.fg .on .fo {
+  border-color: var(--ink);
+}
+.fg .on .fo::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.fg .zu .fo {
+  border-style: dashed;
+  opacity: 0.6;
+}
+/* Holz wechseln, ohne das Regal zu verlassen */
+.dtw {
+  max-width: 980px;
+  margin: 4px auto 0;
+  padding: 4px 13px 0 20px;
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.dtw b {
+  margin-right: auto;
+  font-weight: 650;
+}
+.dtw span {
+  margin-right: 6px;
+}
+.dtw button {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+}
+.dtw i {
+  margin: 0;
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #0003;
+}
+.dtw button[aria-pressed='true'] i {
+  box-shadow:
+    0 0 0 2.5px var(--bg),
+    0 0 0 4.5px var(--ink);
+}
+.chz {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chz .chips {
+  flex: 1;
+  min-width: 0;
+}
+.chz:has(.pl) .chips {
+  margin-right: 0;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 20px), #0000);
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), #0000);
+}
+.chip.pl {
+  width: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
 }
 .dtf div {
   flex: 1;
@@ -1651,7 +1777,7 @@ blockquote footer button {
   border-radius: 14px;
   box-shadow: inset 0 0 0 1px #0002;
 }
-.hz .hA {
+:is(.hz, .dtw) .hA {
   background: url(holz/eiche.jpg) 0 40%/420px #c79a63;
 }
 .hz button[aria-pressed='true'] i {
