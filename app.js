@@ -121,14 +121,6 @@
       film: { one: 'Film', many: 'Filme', dat: 'Filmen', ein: 'einen Film', acc: 'den Film', by: 'Regie', c: 'var(--p4)' },
       series: { one: 'Serie', many: 'Serien', dat: 'Serien', ein: 'eine Serie', acc: 'die Serie', by: 'Idee', c: 'var(--p2)' },
     };
-  const SACH = [
-    'Biografie',
-    'Sachbuch',
-    'Geschichte und Politik',
-    'Wissenschaft und Technik',
-    'Wirtschaft',
-    'Psychologie und Ratgeber',
-  ];
   const COL = {
     Roman: '#e8442e',
     Klassiker: '#d9b44a',
@@ -199,285 +191,9 @@
   };
   const ico = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 
-  /* Beispiele: nur Anzeige, werden nie gespeichert */
-  const DEMO = (() => {
-    const ago = (n) => {
-        const d = new Date();
-        d.setDate(d.getDate() - n);
-        return iso(d);
-      },
-      o = {};
-    let i = 0;
-    const B = (title, author, year, genre, pages, rating, days, status = 'done', x = {}) =>
-      (o['x' + ++i] = {
-        type: 'book',
-        title,
-        author,
-        year,
-        genre,
-        pages,
-        rating,
-        status,
-        format: 'read',
-        finished: status === 'done' ? ago(days) : '',
-        added: ago(days),
-        ...x,
-      });
-    const F = (title, author, year, genre, minutes, rating, days, status = 'done', x = {}) =>
-      (o['x' + ++i] = {
-        type: 'film',
-        title,
-        author,
-        year,
-        genre,
-        minutes,
-        rating,
-        status,
-        finished: status === 'done' ? ago(days) : '',
-        added: ago(days),
-        ...x,
-      });
-    B('Der Wüstenplanet', 'Frank Herbert', 1965, 'Science-Fiction', 800, 0, 6, 'now', {
-      pos: 312,
-      summary:
-        'Paul Atreides ist der Erbe eines angesehenen Adelshauses. Der Imperator überträgt seiner Familie die Herrschaft über Arrakis, einen Planeten aus Sand und Hitze, auf dem Wasser kostbarer ist als alles andere. Nur hier gibt es das Spice, die Substanz, von der Raumfahrt und Macht im ganzen Imperium abhängen. Dass der Auftrag eine Falle sein könnte, ahnt die Familie von Anfang an.\n\nIn der Wüste leben die Fremen, ein stolzes Volk mit eigenen Regeln und Prophezeiungen. Paul muss lernen, ihre Welt zu verstehen. Der Roman verbindet Intrigen, Religion und Ökologie zu einer dichten, oft düsteren Geschichte, die sich Zeit für ihre Welt nimmt.',
-    });
-    B('Der Marsianer', 'Andy Weir', 2011, 'Science-Fiction', 512, 4.5, 18, 'done', {
-      summary:
-        'Mark Watney gehört zu einer Marsmission, die wegen eines Sturms überstürzt abbrechen muss. Die Crew hält ihn für tot und fliegt ohne ihn ab. Als er wieder zu sich kommt, ist er der einzige Mensch auf dem Planeten, ohne Funkkontakt und mit Vorräten, die nie bis zur nächsten Mission reichen.\n\nWatney ist Botaniker und Ingenieur und macht das, was er kann: rechnen, basteln, improvisieren. Sein Logbuch erzählt von jeder Lösung und jedem Rückschlag mit trockenem Humor. Das Buch lebt von echter Technik, die man auch ohne Vorwissen versteht, und von der Frage, ob ein kluger Kopf gegen einen ganzen Planeten reicht.',
-      similar: [
-        {
-          type: 'book',
-          title: 'Artemis',
-          author: 'Andy Weir',
-          year: 2017,
-          genre: 'Science-Fiction',
-          pages: 432,
-          summary:
-            'In der einzigen Stadt auf dem Mond schlägt sich Jazz als Schmugglerin durch, bis ein großer Auftrag sie in eine Verschwörung zieht.',
-          reason: 'Gleicher Autor, wieder viel glaubwürdige Technik.',
-        },
-        {
-          type: 'book',
-          title: 'Rendezvous mit Rama',
-          author: 'Arthur C. Clarke',
-          year: 1973,
-          genre: 'Science-Fiction',
-          pages: 288,
-          summary: 'Ein riesiger Zylinder fliegt ins Sonnensystem. Eine Crew hat wenig Zeit, das rätselhafte Innere zu erkunden.',
-          reason: 'Nüchterne, wissenschaftliche Spannung im All.',
-        },
-        {
-          type: 'book',
-          title: 'Der Ozean am Ende der Straße',
-          author: 'Neil Gaiman',
-          year: 2013,
-          genre: 'Fantasy',
-          pages: 240,
-          summary:
-            'Ein Mann kehrt in seine Kindheitsgegend zurück und erinnert sich an unheimliche Ereignisse auf der Nachbarfarm.',
-          reason: 'Für danach, wenn es ruhiger und märchenhafter sein darf.',
-        },
-      ],
-    });
-    B('Der Astronaut', 'Andy Weir', 2021, 'Science-Fiction', 560, 5, 49, 'done', {
-      format: 'audio',
-      minutes: 970,
-      summary:
-        'Ryland Grace erwacht allein in einem Raumschiff und erinnert sich an nichts. Nach und nach begreift er, dass die Rettung der Erde von ihm abhängt.',
-    });
-    B('Blackout', 'Marc Elsberg', 2012, 'Krimi und Thriller', 800, 4, 83, 'done', {
-      summary:
-        'An einem kalten Wintertag fällt in ganz Europa der Strom aus. Während die Versorgung zusammenbricht, sucht ein früherer Hacker nach der Ursache.',
-    });
-    B('Tschick', 'Wolfgang Herrndorf', 2010, 'Jugendbuch', 256, 4.5, 121);
-    B('Schnelles Denken, langsames Denken', 'Daniel Kahneman', 2011, 'Psychologie und Ratgeber', 624, 3.5, 160);
-    B('Eine kurze Geschichte der Menschheit', 'Yuval Noah Harari', 2011, 'Sachbuch', 528, 4, 204, 'done', {
-      format: 'audio',
-      minutes: 1050,
-    });
-    B('Das Parfum', 'Patrick Süskind', 1985, 'Roman', 336, 4, 236);
-    B('1984', 'George Orwell', 1949, 'Klassiker', 384, 4.5, 271);
-    B('Der Name des Windes', 'Patrick Rothfuss', 2007, 'Fantasy', 864, 5, 310);
-    B('Die Vermessung der Welt', 'Daniel Kehlmann', 2005, 'Historischer Roman', 304, 3, 342);
-    B('Die Verwandlung', 'Franz Kafka', 1915, 'Klassiker', 96, 3.5, 420);
-    B('Der Schwarm', 'Frank Schätzing', 2004, 'Krimi und Thriller', 1000, 4, 505);
-    B('Per Anhalter durch die Galaxis', 'Douglas Adams', 1979, 'Science-Fiction', 208, 4.5, 590);
-    B('Die drei Sonnen', 'Cixin Liu', 2008, 'Science-Fiction', 592, 0, 9, 'want');
-    B('Der Name der Rose', 'Umberto Eco', 1980, 'Historischer Roman', 656, 0, 30, 'want');
-    B('Siddhartha', 'Hermann Hesse', 1922, 'Klassiker', 128, 0, 60, 'want');
-    B('Der Zauberberg', 'Thomas Mann', 1924, 'Klassiker', 1008, 2, 95, 'quit', { pos: 214 });
-    F('Arrival', 'Denis Villeneuve', 2016, 'Science-Fiction', 116, 4.5, 11);
-    F('Das Leben der Anderen', 'Florian Henckel von Donnersmarck', 2006, 'Drama', 137, 5, 40);
-    F('Parasite', 'Bong Joon-ho', 2019, 'Thriller', 132, 4.5, 75);
-    F('Interstellar', 'Christopher Nolan', 2014, 'Science-Fiction', 169, 5, 130);
-    F('Grand Budapest Hotel', 'Wes Anderson', 2014, 'Komödie', 100, 4, 170);
-    F('Chihiros Reise ins Zauberland', 'Hayao Miyazaki', 2001, 'Animation', 125, 4.5, 220);
-    F('Good Bye, Lenin!', 'Wolfgang Becker', 2003, 'Komödie', 121, 3.5, 300);
-    F('Das Boot', 'Wolfgang Petersen', 1981, 'Krieg und Geschichte', 149, 4, 450);
-    F('Lola rennt', 'Tom Tykwer', 1998, 'Thriller', 81, 0, 15, 'want');
-    const EN = {
-      'Der Wüstenplanet': 'Dune',
-      'Der Marsianer': 'The Martian',
-      'Der Astronaut': 'Project Hail Mary',
-      Tschick: 'Why We Took the Car',
-      'Schnelles Denken, langsames Denken': 'Thinking, Fast and Slow',
-      'Eine kurze Geschichte der Menschheit': 'Sapiens',
-      'Das Parfum': 'Perfume',
-      1984: 'Nineteen Eighty-Four',
-      'Der Name des Windes': 'The Name of the Wind',
-      'Die Vermessung der Welt': 'Measuring the World',
-      'Die Verwandlung': 'The Metamorphosis',
-      'Der Schwarm': 'The Swarm',
-      'Per Anhalter durch die Galaxis': "The Hitchhiker's Guide to the Galaxy",
-      'Die drei Sonnen': 'The Three-Body Problem',
-      'Der Name der Rose': 'The Name of the Rose',
-      'Der Zauberberg': 'The Magic Mountain',
-      'Das Leben der Anderen': 'The Lives of Others',
-      'Chihiros Reise ins Zauberland': 'Spirited Away',
-      'Lola rennt': 'Run Lola Run',
-      'Grand Budapest Hotel': 'The Grand Budapest Hotel',
-    };
-    const SG = {
-      'Der Wüstenplanet': [
-        'Der Wüstenplanet',
-        ['Der Wüstenplanet', 'Dune', 1965],
-        ['Der Herr des Wüstenplaneten', 'Dune Messiah', 1969],
-        ['Die Kinder des Wüstenplaneten', 'Children of Dune', 1976],
-      ],
-      'Per Anhalter durch die Galaxis': [
-        'Per Anhalter durch die Galaxis',
-        ['Per Anhalter durch die Galaxis', "The Hitchhiker's Guide to the Galaxy", 1979],
-        ['Das Restaurant am Ende des Universums', 'The Restaurant at the End of the Universe', 1980],
-        ['Das Leben, das Universum und der ganze Rest', 'Life, the Universe and Everything', 1982],
-      ],
-      'Der Name des Windes': [
-        'Die Königsmörder-Chronik',
-        ['Der Name des Windes', 'The Name of the Wind', 2007],
-        ['Die Furcht des Weisen', "The Wise Man's Fear", 2011],
-      ],
-    };
-    let j = 0;
-    for (const x of Object.values(o)) {
-      j++;
-      x.titleEn = EN[x.title] || '';
-      if (x.status === 'done' || x.status === 'now')
-        x.lang = /Marsianer|1984|Arrival|Interstellar|Parasite/.test(x.title) ? 'en' : 'de';
-      if (x.type === 'book' && x.finished) {
-        const d = new Date(x.finished);
-        d.setDate(d.getDate() - 6 - (j % 4) * 4);
-        x.started = iso(d);
-      }
-      if (x.status === 'now') x.started = x.added;
-      if (x.status === 'quit') x.quit = x.added;
-      const g = SG[x.title];
-      if (g) x.saga = { name: g[0], parts: g.slice(1).map((p, i) => ({ n: i + 1, title: p[0], titleEn: p[1], year: p[2] })) };
-      if (x.title === 'Die Verwandlung')
-        x.quotes = [
-          {
-            t: 'Als Gregor Samsa eines Morgens aus unruhigen Träumen erwachte, fand er sich in seinem Bett zu einem ungeheueren Ungeziefer verwandelt.',
-            p: 5,
-          },
-        ];
-    }
-    for (const [title, author, year, genre, eps, minutes, rating, days, status, pos] of [
-      ['Severance', 'Dan Erickson', 2022, 'Science-Fiction', [9, 10], 50, 0, 8, 'now', 12],
-      ['Dark', 'Baran bo Odar, Jantje Friese', 2017, 'Science-Fiction', [10, 8, 8], 53, 5, 34, 'done'],
-      ['Breaking Bad', 'Vince Gilligan', 2008, 'Krimi', [7, 13, 13, 13, 16], 47, 5, 140, 'done'],
-      ['Chernobyl', 'Craig Mazin', 2019, 'Drama', [5], 65, 4.5, 215, 'done'],
-      ['Babylon Berlin', 'Tom Tykwer, Achim von Borries, Henk Handloegten', 2017, 'Krimi', [8, 8, 12, 12], 45, 4, 290, 'done'],
-      ['The Bear', 'Christopher Storer', 2022, 'Komödie', null, 32, 0, 20, 'want'],
-    ]) {
-      const e = eps ? eps.reduce((a, b) => a + b, 0) : undefined;
-      o['x' + ++i] = {
-        type: 'series',
-        title,
-        titleEn: '',
-        author,
-        year,
-        genre,
-        seasons: eps?.length,
-        episodes: e,
-        eps: eps || undefined,
-        minutes,
-        rating,
-        status,
-        pos,
-        lang: status === 'want' ? undefined : /Bear|Sever|Break/.test(title) ? 'en' : 'de',
-        started: status === 'want' ? undefined : ago(days + (status === 'now' ? 0 : 30)),
-        finished: status === 'done' ? ago(days) : '',
-        added: ago(days),
-      };
-    }
-    return o;
-  })();
-  const DEMOREC = {
-    book: {
-      list: [
-        {
-          type: 'book',
-          title: 'Der dunkle Wald',
-          author: 'Cixin Liu',
-          year: 2008,
-          genre: 'Science-Fiction',
-          pages: 816,
-          summary:
-            'Die Menschheit weiß, dass eine fremde Flotte unterwegs ist. Vier Auserwählte sollen geheime Pläne zur Verteidigung entwickeln.',
-          reason: 'Du bewertest Science-Fiction mit Substanz fast immer hoch.',
-        },
-        {
-          type: 'book',
-          title: 'Hyperion',
-          author: 'Dan Simmons',
-          year: 1989,
-          genre: 'Science-Fiction',
-          pages: 672,
-          summary: 'Sieben Pilger reisen zu einem rätselhaften Wesen und erzählen sich unterwegs ihre Geschichten.',
-          reason: 'Große Welt wie bei Herbert, erzählt in einzelnen Lebensgeschichten.',
-        },
-        {
-          type: 'book',
-          title: 'Zero',
-          author: 'Marc Elsberg',
-          year: 2014,
-          genre: 'Krimi und Thriller',
-          pages: 480,
-          summary: 'Eine Journalistin gerät in den Sog einer Plattform, die das Leben ihrer Nutzer optimiert.',
-          reason: 'Vom Autor von Blackout, diesmal über Daten statt Strom.',
-        },
-      ],
-    },
-    film: {
-      list: [
-        {
-          type: 'film',
-          title: 'Contact',
-          author: 'Robert Zemeckis',
-          year: 1997,
-          genre: 'Science-Fiction',
-          minutes: 150,
-          summary: 'Eine Astronomin empfängt ein Signal aus dem All und muss um die Reise zu den Absendern kämpfen.',
-          reason: 'Ruhige Science-Fiction mit Gefühl, ähnlich wie Arrival.',
-        },
-        {
-          type: 'film',
-          title: 'Moon',
-          author: 'Duncan Jones',
-          year: 2009,
-          genre: 'Science-Fiction',
-          minutes: 97,
-          summary:
-            'Ein Mann betreut allein eine Station auf dem Mond und macht kurz vor der Heimreise eine verstörende Entdeckung.',
-          reason: 'Klein, klug und lange im Kopf.',
-        },
-      ],
-    },
-  };
-
   const S = {
     items: {},
     ready: false,
-    demo: false,
     mode: 'load',
     kind: 'book',
     shelf: 'done',
@@ -521,8 +237,6 @@
     ch: { book: 'sold', film: 'top', series: 'tops' },
     cg: '',
     charts: {},
-    bf: { year: String(new Date().getFullYear() - 1), art: 'all', genre: '' },
-    best: {},
     goals: {},
     ge: false,
     view: null,
@@ -540,13 +254,30 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '27.12.2026, 15:26 Uhr';
+  const VERSION = '27.12.2026, 16:20 Uhr';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
      dann stehen sie nur unter „Was ist neu“.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 38,
+      d: '2026-12-27',
+      l: [
+        ['up', 'Jahresziel auf einen Blick', 'Grün heißt im Plan, der Strich zeigt den Stand für heute.'],
+        ['cover', 'Buchseite mit Farbe bis oben', 'Der leere Streifen über dem Cover ist weg.', 'klein'],
+        ['rank', 'Entdecken aufgeräumt', 'Die Charts heißen jetzt Bestenliste.', 'klein'],
+      ],
+    },
+    {
+      n: 37,
+      d: '2026-12-27',
+      l: [
+        ['cover', 'Neue Konten starten leer', 'Klare erste Schritte statt Beispieltiteln.', 'klein'],
+        ['up', 'Leiste oben läuft ruhiger', 'Sie folgt beim Scrollen dem Finger.', 'klein'],
+      ],
+    },
     {
       n: 36,
       d: '2026-12-27',
@@ -667,7 +398,9 @@
   /* Titel als Liste. Die Kopie mit Kennung bleibt gemerkt, solange sich der Titel nicht ändert (Speichern legt immer ein neues Objekt an).
      Deshalb Einträge aus list() nie direkt ändern, nur über patch und patchId. */
   const twins = new WeakMap(),
-    lib = () => (S.demo ? DEMO : S.items),
+    lib = () => S.items,
+    /* noch kein eigener Titel */
+    none = () => !Object.keys(S.items).length,
     list = () => {
       const l = lib(),
         out = [];
@@ -695,13 +428,8 @@
   }
 
   function save(id, x) {
-    if (S.demo && DEMO[id]) {
-      DEMO[id] = x;
-      return Promise.resolve();
-    }
     if (x) S.items[id] = x;
     else delete S.items[id];
-    S.demo = false;
     Store.save(id, x || null);
     return Promise.resolve();
   }
@@ -843,12 +571,20 @@
     KS.map((k) => `<button class="big" data-a="kind" data-v="${k}" aria-pressed="${S.kind === k}">${KD[k].many}</button>`).join(
       '',
     );
-  const demoNote = () =>
-    S.demo
-      ? `<p class="note">Das sind nur Beispiele, Änderungen daran werden nicht gespeichert. Sie verschwinden mit deinem <button data-a="go" data-v="neu">ersten Titel</button>, oder du kannst <span style="white-space:nowrap"><button data-a="nodemo">alle Beispiele entfernen</button>.</span> Du kommst von Goodreads? <button data-a="gr">So nimmst du deine Liste mit</button></p>`
-      : S.offline
-        ? `<p class="note">Keine Verbindung. Änderungen werden gesendet, sobald du wieder online bist.</p>`
-        : '';
+  const offNote = () =>
+    S.offline ? `<p class="note">Keine Verbindung. Änderungen werden gesendet, sobald du wieder online bist.</p>` : '';
+  /* leeres Regal: drei Wege zum Anfangen, je nach Art */
+  const firstBtn = '<button class="btn w" data-a="go" data-v="neu">Ersten Titel suchen</button>';
+  const startBox = (k) =>
+    none() && S.offline
+      ? '<p class="empty">Deine Titel erscheinen hier, sobald du wieder online bist.</p>'
+      : `<div class="beg"><h2>Hier stehen bald deine ${KD[k].many}</h2><p class="mut">Womit möchtest du anfangen?</p>${firstBtn}${
+          k === 'book'
+            ? '<button class="btn s w" data-a="gr">Goodreads-Liste mitnehmen</button>'
+            : k === 'film'
+              ? '<button class="btn s w" data-a="go" data-v="m-letterboxd">Letterboxd-Liste mitnehmen</button>'
+              : ''
+        }<button class="btn s w" data-a="tobest">In der Bestenliste stöbern</button></div>`;
 
   /* Regal als Cover, Buchrücken oder Stapel */
   const last = (a) =>
@@ -1001,18 +737,20 @@
     sh.sort(k);
     const W = !sh.length ? null : wfOn() ? wfilter(sh) : gfOn() ? gfilter(sh) : null;
     if (W) sh = W.list;
-    return `<div class="top">${kindTabs()}<span style="flex:1"></span><button class="ic" data-a="find" aria-label="Im Regal suchen" aria-expanded="${S.find != null}">${ico(S.find != null ? 'x' : 'find')}</button>${Store.cloud ? `<button class="ic${recGroups().length || S.rq?.length ? ' dot' : ''}" data-a="go" data-v="freunde" aria-label="Freunde${S.rq?.length ? ', neue Anfrage' : recGroups().length ? ', neue Empfehlungen' : ''}">${ico('people')}</button>` : ''}<button class="ic${fbNew() ? ' dot' : ''}" data-a="go" data-v="mehr" aria-label="Mehr${fbNew() ? ', neues Feedback' : ''}">${ico('more')}</button></div>${demoNote()}
+    /* Empfehlungen von Freunden stehen beim Merkzettel, dann bleiben die Knöpfe dafür */
+    const beg = !all.length && S.find == null && !recGroups(S.kind).length;
+    return `<div class="top">${kindTabs()}<span style="flex:1"></span><button class="ic" data-a="find" aria-label="Im Regal suchen" aria-expanded="${S.find != null}">${ico(S.find != null ? 'x' : 'find')}</button>${Store.cloud ? `<button class="ic${recGroups().length || S.rq?.length ? ' dot' : ''}" data-a="go" data-v="freunde" aria-label="Freunde${S.rq?.length ? ', neue Anfrage' : recGroups().length ? ', neue Empfehlungen' : ''}">${ico('people')}</button>` : ''}<button class="ic${fbNew() ? ' dot' : ''}" data-a="go" data-v="mehr" aria-label="Mehr${fbNew() ? ', neues Feedback' : ''}">${ico('more')}</button></div>${offNote()}
   ${
     S.find != null
       ? `<input id="find" type="search" placeholder="Titel, Name oder Genre" aria-label="Im Regal suchen" value="${esc(S.find)}">`
       : `${now.map((x) => `<button class="now" data-a="go" data-v="t-${x.id}">${cover(x)}<span><span class="mut sm">${x.type === 'series' ? 'Schaue ich gerade' : 'Lese ich gerade'}</span><strong>${tt(x)}</strong><span class="mut">${esc(x.author)}</span><span class="bar"><i style="width:${pct(x)}%;background:${KD[x.type].c}"></i></span><span class="sm num">${posText(x)}</span></span></button>`).join('')}${goalLine(S.kind)}
-  <div class="chips">${ST[S.kind]
+  ${beg ? '' : `<div class="chips">${ST[S.kind]
     .filter((s) => s[0] !== 'now' && (s[0] !== 'quit' || n('quit') || S.shelf === 'quit'))
     .map(
       ([s, l]) =>
         `<button class="chip" data-a="shelf" data-v="${s}" aria-pressed="${S.shelf === s}">${l}<span class="num">${n(s)}</span></button>`,
     )
-    .join('')}</div>`
+    .join('')}</div>`}`
   }
   ${S.shelf === 'want' && S.find == null ? recView(S.kind) : ''}
   ${W ? W.bar : ''}
@@ -1043,7 +781,7 @@
           .join('')}</div>`
       : ''
   }
-  ${sh.length ? `${shelfView(sh.slice(0, S.limit))}${sh.length > S.limit ? `<p style="margin-top:26px"><button class="btn s w" data-a="limit">Mehr anzeigen</button></p>` : ''}${W ? W.note : ''}` : W ? W.empty : `<div class="empty">${q ? 'Dazu ist nichts in deinem Regal.' : S.shelf === 'want' ? 'Hier landet, was du dir für später merkst.' : 'Hier ist noch nichts.'}<br><button class="btn" data-a="go" data-v="${S.shelf === 'want' && !q ? 'entdecken' : 'neu'}">${S.shelf === 'want' && !q ? 'Vorschläge ansehen' : 'Titel hinzufügen'}</button></div>`}`;
+  ${sh.length ? `${shelfView(sh.slice(0, S.limit))}${sh.length > S.limit ? `<p style="margin-top:26px"><button class="btn s w" data-a="limit">Mehr anzeigen</button></p>` : ''}${W ? W.note : ''}` : W ? W.empty : beg ? startBox(S.kind) : `<div class="empty">${q ? 'Dazu ist nichts in deinem Regal.' : S.shelf === 'want' ? 'Hier landet, was du dir für später merkst.' : 'Hier ist noch nichts.'}<br><button class="btn" data-a="go" data-v="${S.shelf === 'want' && !q ? 'entdecken' : 'neu'}">${S.shelf === 'want' && !q ? 'Vorschläge ansehen' : 'Titel hinzufügen'}</button></div>`}`;
   };
 
   /* bei Hörbüchern heißt es gehört statt gelesen */
@@ -1056,24 +794,35 @@
   };
   /* Jahresziel */
   const GY = () => new Date().getFullYear(),
-    goal = (y, k) => S.goals[y]?.[k] || (S.demo && +y === GY() ? { book: 12, film: 20, series: 6 }[k] : 0),
+    goal = (y, k) => S.goals[y]?.[k] || 0,
     inYear = (y, k) => list().filter((x) => x.type === k && x.status === 'done' && x.finished?.startsWith(String(y))).length;
   const kn = (k, n) => (n === 1 ? KD[k].one : KD[k].many),
     knd = (k) => KD[k].dat;
+  /* Balken in Grün (im Plan) oder Gelb (etwas hinterher), der Strich zeigt, wo man heute sein müsste */
   const goalBar = (y, k) => {
     const g = goal(y, k),
-      n = inYear(y, k);
-    return `<span><span>${n} von ${g} ${knd(k)}</span><span class="mut">${plan(y, n, g)}</span></span><span class="bar"><i style="width:${Math.min(100, (n / g) * 100)}%;background:${KD[k].c}"></i></span>`;
+      n = inYear(y, k),
+      [t, c, m] = plan(y, n, g);
+    return `<span><span>${n} von ${g} ${knd(k)}</span><span class="pl">${t}</span></span><span class="bar ${c}"><i style="width:${Math.min(100, (n / g) * 100)}%${c ? '' : `;background:${KD[k].c}`}"></i>${m == null ? '' : `<u style="left:${m.toFixed(1)}%"></u>`}</span>`;
   };
-  const plan = (y, n, g) => {
-    if (n >= g) return 'Geschafft';
-    if (+y !== GY()) return `${g - n} zu wenig`;
-    const d = Math.round(n - (g * ((Date.now() - new Date(y, 0, 1)) / 864e5)) / 365);
-    return d > 0 ? `${d} vor dem Plan` : d < 0 ? `${-d} hinter dem Plan` : 'Genau im Plan';
+  /* Einordnung nach dem Stand im Jahr. Weniger als ein ganzer Titel Rückstand gilt als im Plan. */
+  const plan = (y, n, g, at = new Date()) => {
+    if (n >= g) return ['Geschafft', 'ok'];
+    if (+y !== at.getFullYear()) return [`${g - n} zu wenig`, ''];
+    const from = new Date(+y, 0, 1),
+      to = new Date(+y + 1, 0, 1),
+      part = (at - from) / (to - from),
+      d = n - g * part,
+      c = d > -1 ? 'ok' : 'go';
+    return [
+      (to - at) / 864e5 <= 14 ? 'Endspurt' : c === 'go' ? 'Etwas mehr Tempo' : d >= Math.max(2, g / 8) ? 'Gut voraus' : 'Läuft nach Plan',
+      c,
+      Math.max(0.6, Math.min(99.4, part * 100)),
+    ];
   };
   const goalLine = (k) =>
     goal(GY(), k)
-      ? `<button class="goal num" data-a="go" data-v="statistik" aria-label="Jahresziel">${goalBar(GY(), k)}</button>`
+      ? `<button class="goal num" data-a="go" data-v="statistik">${goalBar(GY(), k)}</button>`
       : '';
   /* Reihen */
   const nextParts = (k) => {
@@ -1136,7 +885,6 @@
     return liked(k).filter((e) => !(Date.now() - (m[e.key]?.at || 0) < 6 * 864e5));
   };
   function news(k) {
-    if (S.demo) return [];
     const m = newsAll(),
       from = Api.inDays(-210),
       t = today(),
@@ -1218,71 +966,28 @@
   }
   <div aria-live="polite">${S.busy.cha ? '<p class="load">Die Liste wird geladen</p>' : S.err.cha ? `<p class="note" style="margin:20px 0 0">${esc(TX(S.err.cha))}</p>` : ''}</div>`;
   };
-  const bkey = () => [S.kind, S.bf.year, S.kind === 'book' ? S.bf.art : 'all', S.bf.genre].join('|');
-  const recList = () => (S.demo && !S.recs[S.kind] ? DEMOREC[S.kind] : S.recs[S.kind]);
+  const recList = () => S.recs[S.kind];
   V.entdecken = () => {
     const r = recList(),
       k = S.kind,
       me = S.disc === 'me',
       nx = me ? nextParts(k) : [],
       nw = me ? news(k) : [],
-      b = S.best[bkey()],
-      Y = GY();
-    const gs =
-      k === 'series'
-        ? G.series.filter((g) => Api.tvGenres.includes(g))
-        : k === 'film'
-          ? G.film
-          : G.book.filter((g) => S.bf.art === 'all' || (S.bf.art === 'sach') === SACH.includes(g));
+      /* ohne eine einzige Bewertung gibt es nichts zu vergleichen */
+      raw0 = !r?.list?.length && !S.busy.rec && !taste(k).length;
     return `<div class="top">${kindTabs()}</div><div class="seg" role="group" aria-label="Ansicht" style="margin-bottom:26px;font-size:15px">${[
       ['me', 'Für dich'],
-      ['best', 'Bestenliste'],
-      ['ch', 'Charts'],
+      ['ch', 'Bestenliste'],
     ]
       .map(([v, l]) => `<button data-a="disc" data-v="${v}" aria-pressed="${S.disc === v}">${l}</button>`)
       .join('')}</div>
   ${
     me
       ? `${nw.length ? `<section style="margin-bottom:30px"><h2 style="margin-bottom:14px">Neu für dich</h2><div class="row" id="nwr">${nw.map((y, i) => small(y, 'news:' + i)).join('')}</div></section>` : ''}${nx.length ? `<section style="margin-bottom:30px"><h2 style="margin-bottom:14px">Weiter in der Reihe</h2><div class="row">${nx.map((y, i) => small(y, 'next:' + i)).join('')}</div></section>` : ''}
-  <form id="rf"><button class="btn w"${S.busy.rec ? ' disabled' : ''}>${r ? 'Neue Vorschläge' : 'Vorschläge holen'}</button></form>
+  ${raw0 ? '' : `<form id="rf"><button class="btn w"${S.busy.rec ? ' disabled' : ''}>${r ? 'Neue Vorschläge' : 'Vorschläge holen'}</button></form>`}
   <div aria-live="polite">${S.busy.rec ? `<p class="load">Ich gehe deine Bewertungen durch</p>` : S.err.rec ? `<p class="note" style="margin:20px 0 0">${esc(TX(S.err.rec))}</p>` : ''}</div>
-  ${r?.list?.length ? `<div style="margin-top:14px">${r.list.map((x, i) => item(x, i, 'rec')).join('')}</div>${S.demo && !S.recs[k] ? '<p class="mut sm" style="margin-top:14px">Beispielvorschläge.</p>' : ''}` : S.busy.rec ? '' : '<p class="empty">Die Vorschläge richten sich nach dem, was du gut und schlecht bewertet hast.</p>'}`
-      : S.disc === 'ch'
-        ? chartView()
-        : `<form id="bf" class="fl" style="gap:12px">${
-            k === 'book'
-              ? `<div class="seg k" role="group" aria-label="Art">${[
-                  ['all', 'Alles'],
-                  ['fikt', 'Romane'],
-                  ['sach', 'Sachbücher'],
-                ]
-                  .map(
-                    ([v, l]) => `<button type="button" data-a="art" data-v="${v}" aria-pressed="${S.bf.art === v}">${l}</button>`,
-                  )
-                  .join('')}</div>`
-              : ''
-          }
-  <div class="two"><div><label class="lab" for="by">Erschienen</label><select id="by"><option value="all"${S.bf.year === 'all' ? ' selected' : ''}>Alle Zeiten</option>${Array.from(
-    { length: 12 },
-    (_, i) => String(Y - i),
-  )
-    .concat(['2010er', '2000er', '1990er', '1980er', '1970er', '1960er', '1950er'])
-    .map((y) => `<option value="${y}"${S.bf.year === y ? ' selected' : ''}>${y}</option>`)
-    .join(
-      '',
-    )}</select></div><div><label class="lab" for="bg">Genre</label><select id="bg"><option value="">Alle Genres</option>${gs.map((g) => `<option value="${g}"${S.bf.genre === g ? ' selected' : ''}>${g}</option>`).join('')}</select></div></div>
-  ${b || S.busy.best ? '' : '<button class="btn w">Bestenliste zeigen</button>'}</form>
-  <div aria-live="polite">${S.busy.best ? `<p class="load">${S.busy.best}</p>` : S.err.best ? `<p class="note" style="margin:20px 0 0">${esc(TX(S.err.best))}</p>` : ''}</div>
-  ${
-    b?.list?.length && !S.busy.best
-      ? `<p class="mut sm" style="margin-top:18px">${nf(b.list.length)} Titel. ${b.stand ? `Sortiert nach Sternen und Zahl der Bewertungen bei Apple Books in Deutschland (Stand ${dd(b.stand)}). Wer nur wenige Bewertungen hat, rutscht nach hinten.` : k === 'book' ? 'Sortiert nach den Bewertungen bei Open Library, mit Titeln, die es auch auf Deutsch gibt.' : 'Sortiert nach den Bewertungen bei TMDB.'}</p><div>${b.list
-          .slice(0, b.n || 20)
-          .map((x, i) => item(x, i, 'best', true))
-          .join(
-            '',
-          )}</div>${b.list.length > (b.n || 20) ? '<p style="margin-top:18px"><button class="btn s w" data-a="bmore">Mehr anzeigen</button></p>' : ''}`
-      : ''
-  }`
+  ${r?.list?.length ? `<div style="margin-top:14px">${r.list.map((x, i) => item(x, i, 'rec')).join('')}</div>` : S.busy.rec ? '' : raw0 ? `<div class="beg"><h2>Noch keine Vorschläge</h2><p class="mut">Bewerte ein paar ${KD[k].many}, dann findet Stapel hier, was dazu passt.</p>${firstBtn.replace('Ersten Titel suchen', 'Titel hinzufügen')}<button class="btn s w" data-a="tobest">In der Bestenliste stöbern</button></div>` : '<p class="empty">Die Vorschläge richten sich nach dem, was du gut und schlecht bewertet hast.</p>'}`
+      : chartView()
   }`;
   };
   const small = (y, v) =>
@@ -1333,9 +1038,7 @@
       p = S.per[r] || {},
       l = p.list;
     if (!k) return null;
-    const own = S.demo
-        ? []
-        : list().filter(
+    const own = list().filter(
             (x) =>
               (x.type === 'book') === (k.type === 'book') &&
               (k.type === 'cast'
@@ -1409,8 +1112,8 @@
       !film && x.started && x.finished && x.status === 'done'
         ? Math.round((new Date(x.finished) - new Date(x.started)) / 864e5) + 1
         : 0;
-    return `<div class="${film ? 'film' : ''}"><div class="top${film ? ' ov' : ''}"><button class="ic" data-a="back" aria-label="Zurück">${ico('back')}</button><span style="flex:1"></span><button class="ic" data-a="edit" aria-label="Angaben bearbeiten">${ico('edit')}</button></div>${film ? scene(x) : ''}
-  ${own && S.demo ? '<p class="note">Das ist nur ein Beispiel. Deine Änderungen hier werden nicht gespeichert.</p>' : ''}<div class="det" style="--a:${a}"><div class="hero">${cover(x, true)}${own && !S.demo ? `${coverBox(x, id)}` : ''}</div><div>
+    return `<div class="${film ? 'film' : 'buch'}"><div class="top${film ? ' ov' : ''}"><button class="ic" data-a="back" aria-label="Zurück">${ico('back')}</button><span style="flex:1"></span><button class="ic" data-a="edit" aria-label="Angaben bearbeiten">${ico('edit')}</button></div>${film ? scene(x) : ''}
+  <div class="det" style="--a:${a}"><div class="hero">${cover(x, true)}${own ? `${coverBox(x, id)}` : ''}</div><div>
   <h1 lang="${LG ? 'en' : 'de'}" style="hyphens:auto;overflow-wrap:anywhere">${tt(x)}</h1>${tn2(x) ? `<p class="en" lang="${LG ? 'de' : 'en'}">${tt2(x)}</p>` : ''}<p style="font-size:18px;margin-top:8px">${makers(x)}</p><p class="meta num">${info(x)}</p>${crowdLine(x, id)}
   ${x.reason ? `<p style="margin:-6px 0 22px;font-weight:550">${esc(TX(x.reason))}</p>` : ''}
   ${draft ? recNote(x) : ''}${draft ? '<span class="lab">In dein Regal legen als</span>' : ''}${segs('status', stOf(x), x.status, 'Status', x.type === 'film' ? 'k' : 'q')}
@@ -1448,7 +1151,7 @@
   }
   ${own && !film && au && !x.minutes ? '<p class="note" style="margin:16px 0 0">' + (heard(x) ? `Hörzeit etwa ${Math.max(1, Math.round(heard(x) / 60))} Stunden, geschätzt. Über den Stift oben kannst du sie genau eintragen.` : 'Trag über den Stift oben die Hörzeit ein, dann zählt das Hörbuch in deiner Statistik mit.') + '</p>' : ''}
   ${x.rec?.length ? `<p class="rby">${x.rec.map((r) => `<span>Empfohlen von <b>${esc(r.n)}</b>${r.t ? `: „${esc(r.t)}“` : ''}</span>`).join('')}</p>` : ''}
-  ${S.recIn && !(own && S.demo) && x.title ? '<p style="margin-top:24px"><button class="btn s w" data-a="reco">Empfehlen</button></p>' : ''}
+  ${S.recIn && x.title ? '<p style="margin-top:24px"><button class="btn s w" data-a="reco">Empfehlen</button></p>' : ''}
   ${rvView(x, id)}
   <section class="sec"><h2>Inhalt</h2>${LG && x.sumEn?.t ? txt(x.sumEn.t) + `<p class="mut sm src" style="margin-top:10px">Quelle: ${okUrl(x.sumEn.url) ? `<a href="${esc(x.sumEn.url)}" target="_blank" rel="noopener">${esc(x.sumEn.name)}</a>` : esc(x.sumEn.name)}</p>` : x.summary && !foreign(x) ? (LG && x.sumSrc ? `<p class="mut sm" style="margin-bottom:10px">${x.sumEn ? 'Diesen Text gibt es nur auf Deutsch.' : 'Der englische Text wird gesucht.'}</p>` : '') + txt(x.summary) + (x.sumSrc ? `<p class="mut sm src" style="margin-top:10px">Quelle: ${okUrl(x.sumSrc.url) ? `<a href="${esc(x.sumSrc.url)}" target="_blank" rel="noopener">${esc(x.sumSrc.name)}</a>` : esc(x.sumSrc.name)}</p>` : '') : S.busy[ss] || x.blurb ? '' : S.txt === id ? '<p class="load">Der Text wird gesucht</p>' : '<p class="mut">Dazu gibt es noch keinen Text. Über den Stift oben kannst du selbst einen eintragen.</p>'}${x.blurb && okUrl(x.blurb) && thin(x) && !(LG && x.sumEn?.t) ? `<p style="margin-top:14px"><a class="btn s" href="${esc(x.blurb)}" target="_blank" rel="noopener">Klappentext lesen</a></p><p class="mut sm" style="margin-top:8px">Öffnet die Seite der Deutschen Nationalbibliothek.</p>` : ''}${S.busy[ss] ? '<p class="load">Angaben werden geladen</p>' : S.err[ss] ? `<p class="mut sm" style="margin:8px 0 12px">${esc(TX(S.err[ss]))}</p><button class="btn s" data-a="sum">Noch einmal versuchen</button>` : ''}</section>
   ${film ? watchView(x, id) + castView(x) : ''}
@@ -1755,7 +1458,7 @@
   const rvOwn = (v) => (typeof v?.t === 'string' && rvClean(v.t) ? strip2({ t: rvClean(v.t).slice(0, 1000), s: v.s ? 1 : undefined, d: v.d }) : undefined);
   const rvCount = (n) => (n >= RVMAX - (RVMAX > 300 ? 100 : 50) ? `${n} von ${RVMAX}` : '');
   const rvEdit = (x, id) => {
-    if (!S.rvs || S.demo || !/^(done|quit)$/.test(x.status)) return '';
+    if (!S.rvs || !/^(done|quit)$/.test(x.status)) return '';
     const d = rvDraft(id),
       v = x.rev?.t ? x.rev : null,
       who = x.hidden ? 'Der Titel ist vor Freunden verborgen, die Kurzrezension auch' : 'Für deine Freunde sichtbar';
@@ -2227,6 +1930,20 @@
       hv = b != null ? vals[b] : tot,
       hl = (hv === 1 && one) || lab;
     const gl = genreTop(S.gk);
+    const zg =
+    all
+      ? ''
+      : S.ge
+        ? `<section class="sec"><h2>Jahresziel ${gy}</h2><form id="gf" class="fl" style="gap:14px"><div class="two" style="grid-template-columns:repeat(3,minmax(0,1fr))">${KS.map((k) => `<div><label class="lab" for="g-${k}">${KD[k].many}</label><input id="g-${k}" type="number" inputmode="numeric" min="0" max="999" value="${goal(gy, k) || ''}"></div>`).join('')}</div><button class="btn w">Ziel sichern</button></form></section>`
+        : has2
+          ? `<section class="sec"><h2>Jahresziel ${gy}</h2>${KS.filter((k) => goal(gy, k))
+              .map((k) => `<div class="goal num">${goalBar(gy, k)}</div>`)
+              .join('')}${+gy === Y && KS.some((k) => inYear(gy, k) < goal(gy, k)) ? '<p class="mut sm" style="margin:-4px 0 18px">Der Strich zeigt, wo du heute sein müsstest.</p>' : ''}<button class="btn s" data-a="ge">Ziel ändern</button></section>`
+          : +gy === Y
+            ? `<section class="sec"><h2>Jahresziel ${gy}</h2><p class="mut" style="margin:-6px 0 14px">Wie viele Bücher, Filme und Serien nimmst du dir vor?</p><button class="btn s" data-a="ge">Ziel setzen</button></section>`
+            : '';
+    if (none())
+      return `<div class="top" style="margin-bottom:18px"><h1>Statistik</h1></div><div class="beg"><h2>Noch keine Zahlen</h2><p class="mut">Sobald du etwas einträgst, siehst du hier dein Jahr: Seiten, Genres und Bewertungen.</p>${firstBtn}</div>${zg}`;
     return `<div class="top" style="margin-bottom:18px"><h1>Statistik</h1></div>
   <div class="chips" style="margin-bottom:26px">${[...years, 'all'].map((y) => `<button class="chip num" data-a="year" data-v="${y}" aria-pressed="${S.year === y}">${y === 'all' ? 'Gesamt' : y}</button>`).join('')}</div>
   <div aria-live="polite"><p style="font-size:18px;font-weight:600">${hl}</p><p class="fig num" data-n="${hv}" data-k="${S.metric === 'hours' ? 1 : 0}">${nf(hv, S.metric === 'hours' ? 1 : 0)}</p><p class="mut" style="margin-top:8px">${sub}</p></div>
@@ -2242,21 +1959,9 @@
         `<button data-a="metric" data-v="${k}" aria-pressed="${S.metric === k}">${k === 'hours' ? 'Gehört' : l}</button>`,
     )
     .join('')}</div>
-  ${hint ? `<p class="mut sm" style="margin-top:12px">${hint}</p>` : ''}${S.demo ? '<p class="mut sm" style="margin-top:12px">Berechnet aus Beispieldaten.</p>' : ''}
+  ${hint ? `<p class="mut sm" style="margin-top:12px">${hint}</p>` : ''}
   ${!all && P.length ? `<button class="wrap" data-a="recap"><span>Dein Jahr ${gy} im Rückblick</span>${ico('next')}</button>` : ''}
-  ${
-    all
-      ? ''
-      : S.ge
-        ? `<section class="sec"><h2>Jahresziel ${gy}</h2><form id="gf" class="fl" style="gap:14px"><div class="two" style="grid-template-columns:repeat(3,minmax(0,1fr))">${KS.map((k) => `<div><label class="lab" for="g-${k}">${KD[k].many}</label><input id="g-${k}" type="number" inputmode="numeric" min="0" max="999" value="${goal(gy, k) || ''}"></div>`).join('')}</div><button class="btn w">Ziel sichern</button></form></section>`
-        : has2
-          ? `<section class="sec"><h2>Jahresziel ${gy}</h2>${KS.filter((k) => goal(gy, k))
-              .map((k) => `<div class="goal num">${goalBar(gy, k)}</div>`)
-              .join('')}<button class="btn s" data-a="ge">Ziel ändern</button></section>`
-          : +gy === Y
-            ? `<section class="sec"><h2>Jahresziel ${gy}</h2><p class="mut" style="margin:-6px 0 14px">Wie viele Bücher, Filme und Serien nimmst du dir vor?</p><button class="btn s" data-a="ge">Ziel setzen</button></section>`
-            : ''
-  }
+  ${zg}
   <div class="cols"><section class="sec"><h2>Auf einen Blick</h2><div class="tiles num">${[
     [bk, 'book'],
     [fm, 'film'],
@@ -2467,7 +2172,7 @@
         `<button class="kv mn" data-a="${a}" data-v="${v}"><span>${t}</span><b class="num">${b}</b>${ico('next')}</button>`;
     return `<div class="top"><button class="ic" data-a="go" data-v="${S.tab || 'regal'}" aria-label="Zurück">${ico('back')}</button><h1>Mehr</h1></div><div style="max-width:600px">
   <div class="mg">${row('', 'Jahresrückblick', GY(), 'recap')}${row('zitate', 'Zitate', q || '')}</div>
-  <div class="mg">${row('m-dienste', 'Meine Streamingdienste', my.length ? (my.length < 3 ? my.map((k) => DN[k]).join(', ') : my.length + ' gewählt') : 'Auswählen')}${miss().length && !S.demo ? row('m-cover', 'Cover und Angaben ergänzen', S.busy.gen ? 'Läuft' : miss().length + ' Titel') : ''}</div>
+  <div class="mg">${row('m-dienste', 'Meine Streamingdienste', my.length ? (my.length < 3 ? my.map((k) => DN[k]).join(', ') : my.length + ' gewählt') : 'Auswählen')}${miss().length ? row('m-cover', 'Cover und Angaben ergänzen', S.busy.gen ? 'Läuft' : miss().length + ' Titel') : ''}</div>
   <div class="mg">${row('m-goodreads', 'Goodreads importieren')}${row('m-letterboxd', 'Letterboxd importieren')}${row('m-historie', 'Historie exportieren')}${row('m-sichern', 'Daten sichern')}${canHome() ? row('m-home', 'Auf den Home-Bildschirm') : ''}</div>
   <div class="mg">${row('m-farbe', 'Erscheinungsbild', themes.find((t) => t[0] === theme())[1])}${row('m-sprache', 'Sprache', KEEP(LG ? 'English' : 'Deutsch'))}${row('m-konto', Store.cloud ? 'Dein Konto' : 'Nur auf diesem Gerät', esc(S.name || ''))}${row('regal', 'Rundgang', '', 'tour')}${row('m-neues', 'Was ist neu')}${S.fb ? row('m-feedback', 'Feedback senden') : ''}${S.fb?.owner ? row('m-eingang', 'Feedback lesen', fbOpen().length || '') : ''}${row('m-quellen', 'Quellen')}${row('m-kontakt', 'Kontakt und Datenschutz')}</div>
   <p class="mut sm">Version ${VERSION}. Neue Versionen lädt die App von selbst.</p></div>`;
@@ -2538,7 +2243,7 @@
         LG ? 'en' : 'de',
         'Sprache',
         'k',
-      )}<p class="mut sm" style="margin:16px 0 0">Die Auswahl gilt nur für dieses Gerät. Auf Englisch siehst du auch Titel und Inhaltstexte auf Englisch, wenn es sie gibt. Bestenlisten, Charts und Streaminganbieter gelten weiter für Deutschland.</p>`,
+      )}<p class="mut sm" style="margin:16px 0 0">Die Auswahl gilt nur für dieses Gerät. Auf Englisch siehst du auch Titel und Inhaltstexte auf Englisch, wenn es sie gibt. Bestenliste und Streaminganbieter gelten weiter für Deutschland.</p>`,
     );
   V['m-historie'] = () => {
     const pdf = S.hf === 'pdf',
@@ -2573,9 +2278,7 @@
           ? 'Zum Lesen, Drucken und Verschicken: alles Beendete nach Jahren sortiert, ohne deine Notizen.'
           : `CSV-Datei mit Bewertungen, Daten, Kurzrezensionen und deinen Notizen${S.hy ? '' : ', auch vom Merkzettel'}. Du kannst sie unter „Goodreads importieren“ wieder einlesen. Bücher nimmt auch Goodreads an, wähle dafür oben „Bücher“.`
       }</p>${
-        S.demo
-          ? '<p class="note">Zurzeit siehst du Beispiele. Sobald du eigene Titel hast, kannst du sie hier exportieren.</p>'
-          : P.length
+        P.length
             ? `<p style="margin:0 0 14px"><strong class="num">${histSum(P)}</strong></p><button class="btn w" data-a="hexp">Exportieren</button>`
             : '<p class="empty" style="padding:16px 0">In dieser Auswahl gibt es noch nichts.</p>'
       }`,
@@ -2813,19 +2516,62 @@
         .then(() => d.remove());
     }
   }
-  /* Leiste mit Bücher, Filme und Serien: verschwindet beim Runterscrollen und kommt beim Hochscrollen sofort wieder */
-  let lastY = 0;
-  function bar(now) {
-    const y = Math.max(0, scrollY),
-      c = document.body.classList,
-      end = y + innerHeight > document.documentElement.scrollHeight - 40;
-    c.toggle('scd', y > 24);
-    if (now === true || y < 90) c.remove('hid');
-    else if (y > lastY + 4) c.add('hid');
-    else if (y < lastY - 4 && !end) c.remove('hid');
-    else return;
-    lastY = y;
+  /* Leiste mit Bücher, Filme und Serien: läuft beim Scrollen mit dem Finger mit, statt auf einmal zu verschwinden.
+     barOff ist das Stück, um das sie nach oben geschoben ist. Bleibt sie halb stehen, gleitet sie zur näheren Seite. */
+  let lastY = 0,
+    barOff = 0,
+    barEl = null,
+    barH = 0,
+    barT = 0,
+    held = false;
+  function barSet(v, glide) {
+    if (barEl?.parentNode !== app) {
+      barEl = app.querySelector(':scope > .top:has(.big)');
+      /* beim Scrollen steht sie 14 Punkte höher (top in style.css), dazu ein Punkt für die Trennlinie */
+      barH = barEl ? barEl.offsetHeight - 13 : 0;
+    }
+    barOff = v;
+    if (!barEl) return;
+    barEl.classList.toggle('gl', !!glide);
+    barEl.style.translate = v ? `0 ${-v}px` : '';
+    barEl.style.setProperty('--p', barH ? Math.min(1, v / barH) : 0);
   }
+  function barRest() {
+    clearTimeout(barT);
+    if (held || !barOff || barOff >= barH) return;
+    barSet(barOff > barH / 2 && scrollY > barH ? barH : 0, true);
+  }
+  function bar(now) {
+    /* über den Rand hinaus gezogen zählt nicht, sonst käme die Leiste am Seitenende beim Zurückfedern */
+    const y = Math.max(0, Math.min(scrollY, document.documentElement.scrollHeight - innerHeight)),
+      d = y - lastY;
+    lastY = y;
+    document.body.classList.toggle('scd', y > 24);
+    clearTimeout(barT);
+    if (now === true) return barSet(0);
+    if (d) barSet(barEl?.querySelector(':focus-visible') ? 0 : Math.max(0, Math.min(barH || 200, y - 14, barOff + d)));
+    barT = setTimeout(barRest, 110);
+  }
+  addEventListener('touchstart', () => (held = true), { passive: true });
+  for (const t of ['touchend', 'touchcancel'])
+    addEventListener(
+      t,
+      (e) => {
+        held = e.touches.length > 0;
+        clearTimeout(barT);
+        barT = setTimeout(barRest, 110);
+      },
+      { passive: true },
+    );
+  addEventListener('focusin', (e) => barOff && e.target.closest?.('.top') === barEl && e.target.matches(':focus-visible') && barSet(0, true));
+  /* nur beim Drehen, nicht wenn der Browser seine Adresszeile ein- und ausklappt */
+  let barW = innerWidth;
+  addEventListener('resize', () => {
+    if (barW === innerWidth) return;
+    barW = innerWidth;
+    barEl = null;
+    bar(true);
+  });
   addEventListener(
     'scroll',
     () => {
@@ -2985,6 +2731,7 @@
     const goal0 = first && /^[td]-/.test(r) && again2 !== r ? 0 : keep;
     if (Math.abs(scrollY - goal0) > 1) scrollTo(0, goal0);
     if (first || goal0 < 90) bar(true);
+    else barSet(barOff);
     lastY = scrollY;
     /* Reihen behalten ihre Position, nur neue ähnliche Titel beginnen links */
     app.querySelectorAll('.row,.chips,.rcs').forEach((e, i) => {
@@ -3152,33 +2899,7 @@
           return;
         }
         S.recs[k] = { list: l, at: today() };
-        if (!S.demo) Store.setMeta('recs', Object.fromEntries(KS.map((k) => [k, S.recs[k] || null])));
-      },
-    );
-  }
-  /* Bestenliste eines Jahres: Wer sie zuerst braucht, holt sie bei Apple und legt sie in den Abgleich, dann haben sie alle Geräte */
-  const oldShelf = (m) => !m || (Date.now() - new Date(m.at)) / 864e5 > 45;
-  async function yearShelf(y) {
-    let m = Store.meta('best-' + y);
-    if (Api.apple && oldShelf(m) && !(await Api.bestFile())) {
-      const b = await Api.harvest(y).catch(() => []);
-      if (b.length > 19) {
-        m = { at: today(), b };
-        Store.setMeta('best-' + y, m);
-      }
-    }
-    return m;
-  }
-  function best() {
-    const k = S.kind,
-      key = bkey();
-    load(
-      'best',
-      'Die Liste wird geladen',
-      async () => Api.best(k, S.bf, k === 'book' && +S.bf.year ? await yearShelf(S.bf.year) : null),
-      (l) => {
-        if (l.length) S.best[key] = { list: l, stand: l.stand, at: Date.now() };
-        else S.err.best = 'Dazu gibt es zu wenige Bewertungen. Probiere einen größeren Zeitraum.';
+        Store.setMeta('recs', Object.fromEntries(KS.map((k) => [k, S.recs[k] || null])));
       },
     );
   }
@@ -3229,7 +2950,7 @@
     const A = [kt(a.title), kt(a.titleEn)].filter(Boolean);
     return [kt(b.title), kt(b.titleEn)].some((t) => t && A.includes(t));
   };
-  const has = (x) => (S.demo && /^(neu$|d-)/.test(route()) ? undefined : list().find((y) => same(x, y)));
+  const has = (x) => list().find((y) => same(x, y));
   /* Inhalt, Cover, Reihe, Anbieter und fehlende Angaben */
   function details(id, draft, x, bg) {
     load(
@@ -3365,7 +3086,7 @@
   }
   function autoEn() {
     const { id, draft, x } = curItem();
-    if (!LG || !/^[td]-/.test(route()) || !x?.title || x.sumEn || S.demo || S.edit || S.auto['e' + id] || S.busy['sum' + id])
+    if (!LG || !/^[td]-/.test(route()) || !x?.title || x.sumEn || S.edit || S.auto['e' + id] || S.busy['sum' + id])
       return;
     if (x.type !== 'book' && !Api.keys.tmdb) return;
     S.auto['e' + id] = 1;
@@ -3381,7 +3102,7 @@
   }
   function autoSim() {
     const { id, draft, x } = curItem();
-    if (!/^[td]-/.test(route()) || !x?.title || S.edit || x.sq === SQ || S.auto['s' + id] || (S.demo && x.similar)) return;
+    if (!/^[td]-/.test(route()) || !x?.title || S.edit || x.sq === SQ || S.auto['s' + id]) return;
     if (S.busy['sum' + id] || S.busy['sim' + id] || (!x.full && !S.auto[id]) || (x.type !== 'book' && !Api.keys.tmdb)) return;
     S.auto['s' + id] = 1;
     similar(id, draft, x, true);
@@ -3446,9 +3167,9 @@
           if (Object.keys(p).length) {
             save(x.id, { ...y, ...p });
             n++;
-          } else if (!S.demo) save(x.id, { ...y, nf: 1 });
+          } else save(x.id, { ...y, nf: 1 });
           paint(x.id);
-        } else if (!S.demo) save(x.id, { ...y, nf: 1 });
+        } else save(x.id, { ...y, nf: 1 });
       } catch (e) {
         if (e.code === 'no_key' || e.status === 401) continue;
         if (e.status === 429 || navigator.onLine === false) break;
@@ -3764,7 +3485,7 @@
     } else if (lib()[id]) save(id, strip({ ...lib()[id], ...p }));
   }
   function open(x) {
-    const h = S.demo ? null : has(x);
+    const h = has(x);
     if (h) {
       if (/^p-/.test(route())) S.from = route();
       go('t-' + h.id);
@@ -3794,13 +3515,11 @@
       S.limit = 120;
       S.res = null;
       S.err.add = '';
-      S.bf.genre = '';
       S.cg = '';
-      S.err.cha = S.err.best = S.err.rec = '';
+      S.err.cha = S.err.rec = '';
       fx = 1;
       render();
       if (route() === 'entdecken' && S.disc === 'ch') loadChart();
-      if (route() === 'entdecken' && S.disc === 'best' && !S.best[bkey()]) best();
     },
     shelf(v) {
       S.gm = false;
@@ -3902,7 +3621,6 @@
       const l = {
         res: S.res,
         rec: recList()?.list,
-        best: S.best[bkey()]?.list,
         ch: chart()?.list,
         fnow: S.friends?.find((f) => f.id === S.fr)?.now,
         fdone: S.friends?.find((f) => f.id === S.fr)?.done,
@@ -3993,7 +3711,6 @@
       fx = 1;
       render();
       if (v === 'ch') loadChart();
-      if (v === 'best' && !S.best[bkey()]) best();
     },
     ch(v) {
       S.ch[S.kind] = v;
@@ -4014,18 +3731,6 @@
       const c = chart();
       c.n = (c.n || 50) + 50;
       render();
-    },
-    bmore() {
-      const b = S.best[bkey()];
-      b.n = (b.n || 20) + 20;
-      render();
-    },
-    art(v) {
-      S.bf.art = v;
-      S.bf.genre = '';
-      S.err.best = '';
-      if (S.best[bkey()]) render();
-      else best();
     },
     ge() {
       S.ge = true;
@@ -4212,12 +3917,12 @@
       S.del = curItem().id;
       render();
     },
-    nodemo() {
-      S.demo = false;
-      Store.setMeta('start', { leer: true });
-      toast('Beispiele entfernt');
-      if (route() === 'regal') render();
-      else location.replace('#regal');
+    /* aus dem leeren Regal in die Bestenliste */
+    tobest() {
+      toTop = true;
+      S.disc = 'ch';
+      go('entdecken');
+      loadChart();
     },
     del0() {
       S.del = null;
@@ -4225,8 +3930,7 @@
     },
     del2() {
       const { id } = curItem();
-      if (S.demo) delete DEMO[id];
-      else save(id, null);
+      save(id, null);
       S.del = null;
       toast('Gelöscht');
       location.replace('#' + (S.tab || 'regal'));
@@ -4810,7 +4514,6 @@
     async imp() {
       const rows = S.imp.rows;
       let n = 0;
-      S.demo = false;
       const it = rows[Symbol.iterator]();
       const work = async () => {
         for (const [id, x] of it) {
@@ -5162,7 +4865,7 @@
      Was gerade nicht auf der Seite steht (ohne Anmeldung zum Beispiel „Freunde“), wird ausgelassen. */
   const TOUR = [
     ['.top [data-a=kind]', 'Bücher, Filme, Serien', 'Hier wechselst du zwischen deinen drei Regalen.'],
-    ['nav a[href="#entdecken"]', 'Entdecken', 'Bestenlisten, Neues und Vorschläge, die zu deinen Präferenzen passen.'],
+    ['nav a[href="#entdecken"]', 'Entdecken', 'Bestenliste, Neues und Vorschläge, die zu deinen Präferenzen passen.'],
     ['nav a[href="#neu"]', 'Neu', 'Hier trägst du ein, was du liest oder schaust. Was du noch vorhast, kommt auf den Merkzettel.'],
     ['nav a[href="#statistik"]', 'Statistik', 'Deine Zahlen für jedes Jahr, dein Jahresziel und der Jahresrückblick.'],
     ['.top [data-v=freunde]', 'Freunde', 'Lade Freunde ein, sieh, was sie lesen und schauen, und empfiehl ihnen Titel.'],
@@ -5186,7 +4889,7 @@
     if ($('#tour') || $('#sheet') || S.view || !S.ready || route() !== 'regal' || !tourList().length) return;
     tourSeen();
     scrollTo(0, 0);
-    document.body.classList.remove('scd', 'hid');
+    bar(true);
     document.body.insertAdjacentHTML('beforeend', '<div class="tour" id="tour"><i class="th"></i><i class="tz"></i><div class="tb" role="dialog" aria-modal="true" aria-labelledby="tt" aria-describedby="tp" tabindex="-1"></div></div>');
     /* ein Tipp auf den hellen Knopf geht weiter, daneben passiert nichts */
     $('#tour').addEventListener('click', (e) => {
@@ -5195,6 +4898,7 @@
     });
     app.inert = $('nav').inert = true;
     tourStep(0);
+    document.fonts?.ready.then(tourPlace);
   }
   function tourStep(i) {
     const l = tourList(),
@@ -5236,7 +4940,7 @@
   /* nur für neue Konten: noch kein eigener Titel und den Rundgang noch nicht gesehen */
   function firstTour() {
     setTimeout(() => {
-      if (!S.ready || !S.demo || S.offline || S.edit || S.find != null || pendingInvite || document.hidden || Store.meta('rundgang')) return;
+      if (!S.ready || !none() || S.imp || S.offline || S.edit || S.find != null || pendingInvite || document.hidden || Store.meta('rundgang')) return;
       tour();
     }, 700);
   }
@@ -5262,7 +4966,7 @@
       return;
     }
     /* ohne eigene Titel und ohne Merker: neu dabei, also kein Rückblick auf Updates */
-    if ((!had && S.demo) || S.view || !S.ready || S.edit || pendingInvite || document.hidden || $('#sheet') || $('#tour') || /^(d-|rueckblick)/.test(route())) return;
+    if ((!had && none()) || S.view || !S.ready || S.edit || pendingInvite || document.hidden || $('#sheet') || $('#tour') || /^(d-|rueckblick)/.test(route())) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
     newsSeen();
     sheet(
@@ -5521,7 +5225,7 @@
     return c;
   }
   function reset() {
-    for (const k of ['items', 'drafts', 'recs', 'best', 'goals', 'part', 'moved', 'auto', 'err', 'busy']) S[k] = {};
+    for (const k of ['items', 'drafts', 'recs', 'goals', 'part', 'moved', 'auto', 'err', 'busy']) S[k] = {};
     S.friends = S.fr = S.inv = S.fa = S.recIn = S.rq = S.ff = S.showfr = S.rvs = S.rvx = S.bl = S.ml = null;
     S.fof = {};
     S.rvo = {};
@@ -5534,7 +5238,6 @@
       for (const k of Object.keys(localStorage)) if (k.startsWith('stapel-rv:')) localStorage.removeItem(k);
     } catch {}
     S.fl = {};
-    S.demo = false;
     S.ready = false;
     S.del = null;
     cur = null;
@@ -5627,7 +5330,6 @@
         });
     }
     if (f.id === 'lf') login($('#l-mail').value.trim(), $('#l-pw').value, $('#l-name')?.value.trim());
-    if (f.id === 'bf') best();
     if (f.id === 'zf') {
       const t = S.zt.trim(),
         { x } = curItem();
@@ -5750,13 +5452,6 @@
       render();
       loadChart();
     }
-    if (t.id === 'by' || t.id === 'bg') {
-      S.bf[t.id === 'by' ? 'year' : 'genre'] = t.value;
-      S.err.best = '';
-      t.blur();
-      if (S.best[bkey()]) render();
-      else best();
-    }
     if (t.id === 'note') flush();
     if (t.id === 'rvs') rvDraft(curItem().id, { t: $('#rvt').value, s: t.checked ? 1 : undefined });
     if (t.id === 'cov' && t.files[0]) setCover(t.files[0]);
@@ -5796,7 +5491,7 @@
   });
   async function setCover(f) {
     const { id, draft, x } = curItem();
-    if (draft || !x || S.demo) return;
+    if (draft || !x) return;
     S.busy.cov = 1;
     render();
     try {
@@ -6011,7 +5706,7 @@
       }
     }
     if (!good) throw Error('csv');
-    const old = list().filter((x) => x.type === 'film' && !S.demo),
+    const old = list().filter((x) => x.type === 'film'),
       rows = [];
     let dup = 0,
       stars = 0,
@@ -6385,50 +6080,17 @@
     if (d.recovery) return;
     S.items = d.items;
     S.offline = d.offline;
-    S.demo = !Object.keys(d.items).length && !S.imp?.run && !Store.meta('start')?.leer;
     const m = (k) => Store.meta(k);
     if (m('goals')?.years) S.goals = m('goals').years;
     const rc = m('recs');
     if (rc) for (const k of KS) if (rc[k] && !S.recs[k]) S.recs[k] = rc[k];
     S.ready = true;
     soft();
-    if (S.demo) demoCovers();
-  }
-  /* Beispiele bekommen echte Cover, einmal geladen und auf dem Gerät gemerkt */
-  let demoRun = 0;
-  async function demoCovers() {
-    if (demoRun++) return;
-    let c = {};
-    try {
-      c = JSON.parse(localStorage.getItem('regal-demo')) || {};
-    } catch {}
-    for (const id in c) if (DEMO[id]) DEMO[id] = { ...DEMO[id], ...c[id] };
-    soft();
-    const l = Object.entries(DEMO)
-      .map(([id, x]) => ({ id, ...x }))
-      .filter((x) => !picOf(x) && (x.type === 'book' || Api.keys.tmdb));
-    for (const x of l) {
-      if (!S.demo) return;
-      try {
-        const f = await Api.find(x);
-        if (f && DEMO[x.id]) {
-          const p = strip2({ img: f.img, back: f.back, ol: f.ol, tmdb: f.tmdb });
-          DEMO[x.id] = { ...DEMO[x.id], ...p };
-          c[x.id] = p;
-          soft();
-        }
-      } catch (e) {
-        if (e.status === 429) break;
-      }
-      await new Promise((r) => setTimeout(r, 200));
-    }
-    try {
-      localStorage.setItem('regal-demo', JSON.stringify(c));
-    } catch {}
   }
   Store.full = () => toast('Der Speicher auf diesem Gerät ist voll.');
   async function boot() {
     try {
+      localStorage.removeItem('regal-demo');
       const l = localStorage.getItem('regal-look');
       if (/^(cover|spine|list)$/.test(l)) S.look = l;
       if (l === 'stack') S.look = 'list';
@@ -6499,7 +6161,7 @@
   async function warm() {
     if (
       warming ||
-      S.demo ||
+      none() ||
       !S.ready ||
       document.hidden ||
       !navigator.serviceWorker?.controller ||
@@ -6537,7 +6199,7 @@
   const openId = () => (/^t-/.test(route()) ? route().slice(2) : ''),
     pick = (l) => l.find((y) => y.id === openId()) || l[0];
   async function faster() {
-    if (S.demo || !S.ready || document.hidden || S.imp || S.busy.gen || S.busy.add || Date.now() < swapAt || moving()) return;
+    if (none() || !S.ready || document.hidden || S.imp || S.busy.gen || S.busy.add || Date.now() < swapAt || moving()) return;
     const gone = (y) => !y.img || lost.has(y.img),
       slow = (y) => gone(y) || /covers\.openlibrary\.org|books\.google\.com/.test(y.img),
       open = list().filter((y) => y.type === 'book' && !y.cover && y.author && slow(y)),
@@ -6601,7 +6263,7 @@
     looking.delete(x.id);
   }
   function titles() {
-    if (S.demo || !S.ready || document.hidden || S.imp || S.busy.gen || S.busy.add || S.edit || Date.now() < titleAt || moving())
+    if (none() || !S.ready || document.hidden || S.imp || S.busy.gen || S.busy.add || S.edit || Date.now() < titleAt || moving())
       return;
     /* einmalig: Klassiker, die beim Import falsch eingeordnet wurden */
     for (const y of list())
@@ -6623,7 +6285,7 @@
     textBg = 0;
   async function texts() {
     if (
-      S.demo ||
+      none() ||
       !S.ready ||
       document.hidden ||
       S.imp ||
@@ -6667,7 +6329,7 @@
   let streamAt = Date.now() + 5000;
   async function streams() {
     if (
-      S.demo ||
+      none() ||
       !S.ready ||
       document.hidden ||
       S.imp ||
@@ -6702,7 +6364,7 @@
   let likeAt = Date.now() + 4e4;
   setInterval(async () => {
     if (
-      S.demo ||
+      none() ||
       !S.ready ||
       document.hidden ||
       S.imp ||
@@ -6735,7 +6397,7 @@
   let newsAt = Date.now() + 12000;
   const newsOff = {};
   setInterval(async () => {
-    if (S.demo || !S.ready || document.hidden || S.imp || S.edit || S.busy.gen || S.busy.add || Date.now() < newsAt || moving())
+    if (none() || !S.ready || document.hidden || S.imp || S.edit || S.busy.gen || S.busy.add || Date.now() < newsAt || moving())
       return;
     const see = route() === 'entdecken' && S.disc === 'me',
       ks = [S.kind, ...KS.filter((k) => k !== S.kind)].filter((k) => !newsOff[k] && (k === 'book' ? Api.apple : Api.keys.tmdb));
@@ -6763,7 +6425,7 @@
   }, 1500);
   /* Große Letterboxd-Importe: beim nächsten Öffnen dort weitermachen, wo die App geschlossen wurde */
   setTimeout(function more() {
-    if (!S.ready || S.demo || S.busy.gen || S.imp) return void setTimeout(more, 2e4);
+    if (!S.ready || none() || S.busy.gen || S.imp) return void setTimeout(more, 2e4);
     if (Api.keys.tmdb && Object.values(S.items).some((x) => x.lb && !x.nf)) A.fill();
   }, 15000);
   /* Empfehlungen: beim Öffnen und sonst alle drei Minuten nachsehen */
@@ -6776,15 +6438,6 @@
       if (S.fb === undefined || S.fb?.owner) loadFb();
     }
   });
-  /* Bestenlisten der letzten Jahre nach und nach vorbereiten, alle vier Minuten ein Jahr */
-  let shelfAt = Date.now() + 6e4;
-  setInterval(async () => {
-    if (!Api.apple || S.demo || !S.ready || document.hidden || S.imp || S.busy.best || S.busy.add || Date.now() < shelfAt) return;
-    shelfAt = Date.now() + 24e4;
-    const y = Array.from({ length: 12 }, (_, i) => String(GY() - i)).find((v) => oldShelf(Store.meta('best-' + v)));
-    if (y) await yearShelf(y);
-  }, 10000);
-
   /* Neue Version selbst holen: beim Zurückkommen in die App und alle fünf Minuten nachsehen.
      Neu geladen wird nur, wenn gerade nichts eingegeben, gesucht oder importiert wird. */
   let fresh = '',
