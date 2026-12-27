@@ -540,13 +540,18 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '27.12.2026, 15:09 Uhr';
+  const VERSION = '27.12.2026, 15:20 Uhr';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
      dann stehen sie nur unter „Was ist neu“.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 35,
+      d: '2026-12-27',
+      l: [['tour', 'Rundgang ergänzt', 'Jetzt auch mit Merkzettel und Statistik.', 'klein']],
+    },
     {
       n: 34,
       d: '2026-12-27',
@@ -5145,8 +5150,9 @@
      Was gerade nicht auf der Seite steht (ohne Anmeldung zum Beispiel „Freunde“), wird ausgelassen. */
   const TOUR = [
     ['.top [data-a=kind]', 'Bücher, Filme, Serien', 'Hier wechselst du zwischen deinen drei Regalen.'],
-    ['nav a[href="#entdecken"]', 'Entdecken', 'Bestenlisten, Neues und Vorschläge, die zu deinen Sternen passen.'],
-    ['nav a[href="#neu"]', 'Neu', 'Hier trägst du ein, was du liest oder schaust. Suchen, antippen, fertig.'],
+    ['nav a[href="#entdecken"]', 'Entdecken', 'Bestenlisten, Neues und Vorschläge, die zu deinen Präferenzen passen.'],
+    ['nav a[href="#neu"]', 'Neu', 'Hier trägst du ein, was du liest oder schaust. Was du noch vorhast, kommt auf den Merkzettel.'],
+    ['nav a[href="#statistik"]', 'Statistik', 'Deine Zahlen für jedes Jahr, dein Jahresziel und der Jahresrückblick.'],
     ['.top [data-v=freunde]', 'Freunde', 'Lade Freunde ein, sieh, was sie lesen und schauen, und empfiehl ihnen Titel.'],
     ['.top [data-v=mehr]', 'Mehr', 'Goodreads mitnehmen, Streamingdienste wählen und alle Einstellungen. Den Rundgang findest du hier auch wieder.'],
   ];
