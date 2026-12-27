@@ -539,11 +539,21 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '27.12.2026, 10:32 Uhr';
+  const VERSION = '27.12.2026, 13:29 Uhr';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 31,
+      d: '2026-12-27',
+      l: [['out', 'Streamingdienste öffnen', 'Antippen öffnet den Dienst, der Titel ist zum Suchen kopiert.']],
+    },
+    {
+      n: 30,
+      d: '2026-12-27',
+      l: [['people', 'Gerade dabei', 'Bei Freunden getrennt nach Büchern und Serien, mit Fortschritt.']],
+    },
     {
       n: 29,
       d: '2026-12-27',
@@ -1545,16 +1555,83 @@
     };
   }
   /* Läden, bei denen man leiht oder kauft */
-  const shopKey = (p) =>
-    /^apple tv/i.test(p)
+  /* Startseite je Dienst. Bewusst nicht der Titel: Solche Links fehlen oft oder sind veraltet (bis Update 30 aus Wikidata).
+     Am iPhone entscheidet die Adresse, ob die App aufgeht: Netflix nimmt nur Unterseiten wie /browse/, Disney+, Prime Video und
+     Paramount+ ihre Startseite. */
+  const HOME = {
+    netflix: 'www.netflix.com/browse/',
+    prime: 'www.primevideo.com/',
+    disney: 'www.disneyplus.com/',
+    wow: 'www.wowtv.de/',
+    rtl: 'plus.rtl.de/',
+    joyn: 'www.joyn.de/',
+    joynplus: 'www.joyn.de/',
+    appletv: 'tv.apple.com/de',
+    paramount: 'www.paramountplus.com/',
+    hbo: 'www.hbomax.com/de/de',
+    ard: 'www.ardmediathek.de/',
+    ardplus: 'www.ardplus.de/',
+    zdf: 'www.zdf.de/',
+    arte: 'www.arte.tv/de/',
+    dreisat: 'www.3sat.de/',
+    funk: 'www.funk.net/',
+    kika: 'www.kika.de/',
+    crunchyroll: 'www.crunchyroll.com/de/',
+    magenta: 'www.magenta.tv/',
+    skygo: 'skygo.sky.de/',
+    discovery: 'www.discoveryplus.com/de',
+    mubi: 'mubi.com/de',
+    pluto: 'pluto.tv/de/',
+    toggo: 'www.toggo.de/',
+    tele5: 'tele5.de/',
+    servus: 'www.servustv.com/',
+    youtube: 'www.youtube.com/',
+    ytpremium: 'www.youtube.com/',
+    rakuten: 'www.rakuten.tv/de',
+    plex: 'watch.plex.tv/',
+    netzkino: 'www.netzkino.de/',
+    filmfriend: 'www.filmfriend.de/',
+    sooner: 'sooner.de/',
+    adn: 'animationdigitalnetwork.com/de/',
+    hayu: 'www.hayu.com/',
+  };
+  /* Zusatzkanäle laufen in der App des Anbieters, bei dem man sie bucht */
+  const homeOf = (p) => {
+    const k = /^apple tv|apple tv channel$/i.test(p)
       ? 'appletv'
-      : /^amazon video/i.test(p)
+      : /^amazon|amazon channel$/i.test(p)
         ? 'prime'
         : /^rakuten/i.test(p)
           ? 'rakuten'
           : /^magenta/i.test(p)
             ? 'magenta'
-            : '';
+            : dienst(p);
+    return HOME[k] ? 'https://' + HOME[k] : '';
+  };
+  /* Kopieren, bevor die Seite wechselt. Der alte Weg arbeitet sofort, der neue erst kurz danach. */
+  const copyNow = (t) => {
+    const f = document.createElement('textarea');
+    f.value = t;
+    f.readOnly = true;
+    f.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+    document.body.append(f);
+    f.select();
+    f.setSelectionRange(0, t.length);
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {}
+    f.remove();
+    return ok ? Promise.resolve() : Promise.resolve().then(() => navigator.clipboard.writeText(t));
+  };
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[data-copy]');
+    if (a)
+      copyNow(a.dataset.copy).then(
+        () => toast('Titel kopiert'),
+        () => {},
+      );
+  });
   const watchView = (x) => {
     const w = x.watch;
     if (!w) return '';
@@ -1570,25 +1647,22 @@
       for (const p of w[f]) {
         const k = f === 'rent' ? '' : dienst(p),
           n = k ? DN[k] : p;
-        m.set(n, { n, me: !!k && my.includes(k), go: w.go?.[k || (/channel$/i.test(p) ? '' : shopKey(p))] });
+        m.set(n, { n, me: !!k && my.includes(k), go: homeOf(p) });
       }
       return [...m.values()].sort((a, b) => b.me - a.me);
     };
-    /* direkt zum Titel, sonst über die Übersicht von TMDB. Dort führt jedes Logo zum Titel beim Anbieter. */
-    const via = okUrl(w.src?.[0]?.url) && /themoviedb/.test(w.src[0].url) ? w.src[0].url : '';
     const pill = (p) => {
-      const u = okUrl(p.go) ? p.go : via,
-        c = p.me ? ' class="me"' : '';
-      return u
-        ? `<a${c} href="${esc(u)}" target="_blank" rel="noopener"${p.go ? ' data-go="1"' : ''} aria-label="${esc(p.n)}, ${p.go ? 'direkt öffnen' : 'über TMDB öffnen'}">${esc(p.n)}${p.go ? ico('out') : ''}</a>`
+      const c = p.me ? ' class="me"' : '';
+      return p.go
+        ? `<a${c} href="${p.go}" target="_blank" rel="noopener" data-copy="${esc(x.title)}" aria-label="${esc(p.n)} öffnen, Titel wird kopiert">${esc(p.n)}${ico('out')}</a>`
         : `<span${c}>${esc(p.n)}</span>`;
     };
-    const some = G3.some(([f]) => w[f]?.length);
+    const some = G3.some(([f]) => w[f]?.some(homeOf));
     return `<section class="sec"><h2>Wo läuft das?</h2>${
       G3.filter(([f]) => w[f]?.length)
         .map(([f, l]) => `<span class="lab">${l}</span><div class="pv">${names(f).map(pill).join('')}</div>`)
         .join('') || '<p style="margin-bottom:12px">Zurzeit bei keinem bekannten Anbieter in Deutschland.</p>'
-    }${some && via ? `<p class="mut sm" style="margin:-4px 0 6px">Tippe auf einen Anbieter, um den Titel dort zu öffnen. Mit Pfeil geht es direkt hin, sonst über die Übersicht von TMDB: Dort tippst du auf das Logo.</p>` : ''}<p class="mut sm src">Stand ${dd(w.at)}, Deutschland. Quelle: <a href="${esc(okUrl(w.src?.[0]?.url) ? w.src[0].url : 'https://www.justwatch.com/de')}" target="_blank" rel="noopener">JustWatch</a></p></section>`;
+    }${some ? `<p class="mut sm" style="margin:-4px 0 6px">Tippe auf einen Dienst, um ihn zu öffnen. Stapel kopiert dabei den Titel, du fügst ihn dort in die Suche ein.</p>` : ''}<p class="mut sm src">Stand ${dd(w.at)}, Deutschland. Quelle: <a href="${esc(okUrl(w.src?.[0]?.url) ? w.src[0].url : 'https://www.justwatch.com/de')}" target="_blank" rel="noopener">JustWatch</a></p></section>`;
   };
   /* Cover aussuchen: gefundene zur Auswahl, dazu ein eigenes Bild */
   const coverBox = (x, id) => {
@@ -1810,6 +1884,20 @@
           .join('')}</span><span>${l.length === 1 ? '1 Freund' : `${nf(l.length)} Freunde`}</span><span class="mut" aria-hidden="true">›</span></button>`
       : '';
   };
+  /* Gerade dabei auf der Freundesseite: je Kategorie eine kurze Liste mit Fortschritt */
+  const NOWMAX = 4;
+  const nowList = (f, k) => {
+    const l = f.now.map((x, i) => ({ x, i })).filter((e) => e.x.type === k),
+      all = S.fnx === f.id + k || l.length <= NOWMAX + 1;
+    return l.length
+      ? `<h3 class="lab">${KD[k].many}</h3>${(all ? l : l.slice(0, NOWMAX))
+          .map(
+            ({ x, i }) =>
+              `<button class="fnw" data-a="open" data-v="fnow:${i}">${cover(x)}<span><strong>${tt(x)}</strong><span class="mut sm num">${posText(x)}</span><span class="bar"><i style="width:${pct(x)}%;background:${KD[k].c}"></i></span></span></button>`,
+          )
+          .join('')}${all ? '' : `<button class="btn s w" data-a="fnall" data-v="${k}" style="margin:6px 0 10px">Alle ${l.length} anzeigen</button>`}`
+      : '';
+  };
   const FST = {
     '': (v) => `<button class="btn" data-a="fask" data-v="${v}">Anfragen</button>`,
     angefragt: (v) => `<button class="btn s" data-a="funask" data-v="${v}" aria-label="Anfrage zurückziehen">Angefragt</button>`,
@@ -1825,7 +1913,7 @@
     if (f && S.ff) return fofView(f);
     if (f)
       return `<div class="top"><button class="ic" data-a="fback" aria-label="Zurück">${ico('back')}</button>${avatar(f.name, 'l')}<h1>${esc(f.name)}</h1></div><p class="num" style="font-weight:600;margin-bottom:26px">${yearLine(f)}</p>${fofRow(f)}
-  ${f.now.length ? `<section><h2 style="margin-bottom:14px">Gerade dabei</h2><div class="row">${f.now.map((x, i) => fcard(x, i, 'fnow')).join('')}</div></section>` : ''}
+  ${f.now.length ? `<section><h2>Gerade dabei</h2>${KS.map((k) => nowList(f, k)).join('')}</section>` : ''}
   ${
     KS.map((k) => {
       const l = f.done.map((x, i) => ({ x, i })).filter((e) => e.x.type === k);
@@ -2504,10 +2592,14 @@
       )}${
         pc
           ? `<ol class="steps"><li>Öffne <a href="https://www.goodreads.com/review/import" target="_blank" rel="noopener">Import and export bei Goodreads</a> und melde dich an. Du findest die Seite auch über „My Books“, links unter „Tools“.</li><li>Klicke auf <b>Export Library</b>. Bei vielen Büchern dauert es ein paar Minuten.</li><li>Darunter erscheint ein Link mit Datum. Klicke darauf, dann lädt die CSV-Datei herunter.</li><li>Öffne Stapel am selben Computer und wähle die Datei hier aus. Die Bücher sind danach auch auf deinem Handy.</li></ol>`
-          : `<ol class="steps"><li><a href="${GRL}" target="_blank" rel="noopener">Bei Goodreads anmelden</a>. Danach öffnet sich die Seite „Import and export“.${ios && !canHome() ? ' Tippe vorher unten auf das <b>Safari-Symbol</b> (Kompass), damit die Seite richtig in Safari aufgeht.' : ''}</li><li>Tippe auf <b>Export Library</b> und warte, bis darunter <b>Your export from …</b> steht.</li><li>${
+          : `<ol class="steps"><li>${
+              ios && !canHome()
+                ? `<a href="${GRL}" target="_blank" rel="noopener">Goodreads öffnen</a> und dort zuerst unten auf das <b>Safari-Symbol</b> (Kompass) tippen. Melde dich erst danach an, dann erscheint die Seite „Import and export“.`
+                : `<a href="${GRL}" target="_blank" rel="noopener">Bei Goodreads anmelden</a>. Danach öffnet sich die Seite „Import and export“.`
+            }</li><li>Tippe auf <b>Export Library</b> und warte, bis darunter <b>Your export from …</b> steht.</li><li>${
               android
                 ? 'Tippe auf diesen Link. Die Datei landet in deinen Downloads.'
-                : '<b>Halte diesen Link gedrückt</b> und wähle <b>Verknüpfte Datei laden</b>. Die Datei landet in der App „Dateien“ unter „Downloads“.'
+                : '<b>Halte diesen Link gedrückt</b> und wähle <b>Verknüpfte Datei laden</b>. Steht dort stattdessen <b>In Safari öffnen</b>, wähle das, sonst klappt es nicht. Die Datei landet in der App „Dateien“ unter „Downloads“.'
             }</li><li>Komm zurück und wähle sie hier aus.</li></ol>`
       }
   ${impBox(`<label class="btn" style="cursor:pointer">Datei auswählen<input id="csv" type="file"${ios ? '' : ' accept=".csv,.json,text/csv,application/json"'} style="position:absolute;width:1px;height:1px;opacity:0"></label>`)}
@@ -2822,7 +2914,6 @@
     if (/^[td]-/.test(r))
       setTimeout(() => {
         autoRv();
-        autoGo();
         autoCast();
         autoCrowd();
         autoEn();
@@ -3205,32 +3296,6 @@
   }
   /* Ähnliche Titel erst, wenn die Angaben geladen sind: Dann kennt die App Autor, Genre und Inhalt, und die Kataloge werden
      nicht doppelt gefragt */
-  function autoGo() {
-    const { id, draft, x } = curItem(),
-      w = x?.watch;
-    if (
-      !/^[td]-/.test(route()) ||
-      !w ||
-      w.go ||
-      S.demo ||
-      S.auto['w' + id] === 1 ||
-      ![w.flat, w.free, w.rent].some((l) => l?.length)
-    )
-      return;
-    if (S.busy['sum' + id]) return;
-    /* schon gefragt, die Links sind nur beim Auffrischen der Anbieter verloren gegangen */
-    const had = S.auto['w' + id];
-    S.auto['w' + id] = 1;
-    (had ? Promise.resolve(had) : Api.goto(x))
-      .then((go) => {
-        S.auto['w' + id] = go;
-        const now = draft && !S.moved[id] ? S.drafts[id] : lib()[S.moved[id] || id];
-        if (!now?.watch) return;
-        patchId(id, draft, { watch: { ...now.watch, go } });
-        soft();
-      })
-      .catch(() => {});
-  }
   /* Englisch: Inhaltstext und englischen Titel einmal je Titel nachladen, gespeichert als sumEn */
   /* Titel von vor Update 22 kennen ihre Besetzung noch nicht */
   /* Bewertung der anderen beim Öffnen holen und nach 30 Tagen erneuern */
@@ -4021,6 +4086,10 @@
       S.rvo[v] = 1;
       render();
       document.getElementById('rv-' + v)?.focus({ preventScroll: true });
+    },
+    fnall(v) {
+      S.fnx = S.fr + v;
+      render();
     },
     async grcopy() {
       try {

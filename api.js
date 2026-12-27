@@ -763,27 +763,6 @@ window.Api = (() => {
     const day = TODAY(), at = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
     return { at, v: 2, flat: n(w?.flatrate), free: n([...(w?.free || []), ...(w?.ads || [])]), rent: n([...(w?.rent || []), ...(w?.buy || [])]), cinema: [], src: [{ title: 'JustWatch', url: w?.link || 'https://www.justwatch.com/de' }] };
   }
-  /* Direkte Links zu Streaminganbietern: Wikidata kennt für viele Titel die Kennung des Anbieters und das Muster seiner Adresse.
-     Ergebnis: { netflix: 'https://…' }. Was fehlt, läuft über die Übersicht von TMDB (watch.src). */
-  const HOSTS = { netflix: 'netflix.com', disney: 'disneyplus.com', prime: 'primevideo.com|amazon.de', appletv: 'tv.apple.com', hbo: 'hbomax.com', rtl: 'plus.rtl.de', joyn: 'joyn.de', paramount: 'paramountplus.com', ard: 'ardmediathek.de', zdf: 'zdf.de', arte: 'arte.tv', mubi: 'mubi.com', crunchyroll: 'crunchyroll.com', rakuten: 'rakuten.tv', magenta: 'magenta.tv', dreisat: '3sat.de', filmfriend: 'filmfriend.de', plex: 'watch.plex.tv' };
-  const goQuery = (type, id) => `SELECT ?f ?v WHERE { ?i wdt:${kind(type) === 'tv' ? 'P4983' : 'P4947'} "${+id}" . ?p wikibase:directClaim ?d ; wdt:P1630 ?f . FILTER(REGEX(STR(?f), "${Object.values(HOSTS).join('|').replace(/\./g, '[.]')}")) ?i ?d ?v . }`;
-  function goLinks(rows) {
-    const out = {};
-    for (const r of rows) {
-      const v = String(r.v?.value || ''); let u; if (!v || !String(r.f?.value).includes('$1')) continue;
-      try { u = new URL(r.f.value.replace('$1', /^[\w.:/-]+$/.test(v) ? v : encodeURIComponent(v))); } catch { continue; }
-      if (!/^https?:$/.test(u.protocol)) continue; u.protocol = 'https:';
-      const h = u.hostname, k = Object.keys(HOSTS).find(n => HOSTS[n].split('|').some(d => h === d || h.endsWith('.' + d))); if (!k || out[k]) continue;
-      /* Kennungen, die nur in einem Land gelten oder aus der Zeit vor einem Umbau stammen, führen ins Leere */
-      if (k === 'prime' && !/gti/.test(u.href)) continue;
-      if (k === 'hbo' && /urn:|urn%3A/i.test(u.href)) continue;
-      if (k === 'disney' && !/entity|[0-9a-f]{8}-[0-9a-f]{4}-/.test(u.href)) continue;
-      if (k === 'appletv') u.pathname = u.pathname.replace(/^\/(?=(movie|show|episode)\/)/, '/de/');
-      out[k] = u.href;
-    }
-    return out;
-  }
-  const goto = async x => { const id = x.tmdb || (await findScreen(x))?.tmdb; return id ? goLinks(await sparql(goQuery(x.type, id))) : {}; };
   /* App auf Englisch: Inhaltstext und englischer Titel. sumEn ohne t heißt: gesucht, aber nichts gefunden. */
   async function englishText(x) {
     if (x.type !== 'book') {
@@ -974,7 +953,7 @@ window.Api = (() => {
     similar: x => x.type === 'book' ? similarBooks(x) : similarScreen(x),
     likeMore: shopLike, likeSteps: STEPS,
     best: (type, f, own) => type === 'book' ? bestBooks(f, own) : bestScreen(type, f),
-    harvest, bestFile, streams, englishText, goto, goQuery, goLinks,
+    harvest, bestFile, streams, englishText,
     trendingBooks, crowd, get apple() { return shopOn(); }, get viaRelay() { return !APPLE && !!relay; }, needRelay: !APPLE, setRelay: (f, g) => { relay = f; relayNew = g; }, soldBooks, newBooks, newFilms, newSeason, inDays, shop: appleOne, covers: coverChoices, text: bookText, german, by: (type, name, x) => type === 'book' ? byAuthor(name, x?.author === name ? x.ol : '') : byMaker(name, x), deTitle, classic,
     /* große Bilder für die Titelseite */
     large: u => String(u || '').replace(/-M\.jpg$/, '-L.jpg').replace('/t/p/w342/', '/t/p/w500/').replace(/(mzstatic\.com\/.*)\/\d+x\d+bb/, '$1/1000x1000bb'),
