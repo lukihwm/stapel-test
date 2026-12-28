@@ -210,10 +210,14 @@ window.Store = (() => {
     async feed() { if (!cloud || !user) return null; let { data, error } = await sb.rpc('news_feed'); if (error && (error.code === 'PGRST202' || error.code === '42883')) ({ data, error } = await sb.rpc('friend_feed')); if (error) { if (error.code === 'PGRST202' || error.code === '42883') return null; fail(error); } return data || []; },
     async like(owner, item, on) { const { data, error } = await sb.rpc('like_news', { owner, item, is_on: on }); if (error) fail(error); return data === true; },
     /* Melden und Blockieren gibt es erst mit dem SQL zu Update 28. null heißt: noch nicht vorhanden. */
-    /* Antworten und die Freunde zu einem Titel gibt es erst mit dem SQL zu Update 51. null heißt: nicht (mehr) sichtbar */
+    /* Antworten und die Freunde zu einem Titel gibt es erst mit dem SQL zu Update 51, Nachrichten mit dem zu Update 52. null heißt: nicht (mehr) sichtbar */
     async replies(owner, item) { const { data, error } = await sb.rpc('item_replies', { owner, item }); if (error) fail(error); return data; },
     async reply(owner, item, body) { const { data, error } = await sb.rpc('send_reply', { owner, item, body }); if (error) fail(error); return data; },
     async unreply(reply) { const { error } = await sb.rpc('delete_reply', { reply }); if (error) fail(error); },
+    async chats() { if (!cloud || !user) return null; const { data, error } = await sb.rpc('my_chats'); if (error) { if (error.code === 'PGRST202' || error.code === '42883') return null; fail(error); } return data || []; },
+    async chat(friend, before, known) { const { data, error } = await sb.rpc('open_chat', { friend, before: before || null, known: known || null }); if (error) fail(error); return data; },
+    async say(friend, body, item) { const { data, error } = await sb.rpc('send_message', { friend, body: body || '', item: item || null }); if (error) fail(error); return data; },
+    async unsay(message) { const { error } = await sb.rpc('delete_message', { message }); if (error) fail(error); },
     async titleFriends(kind, titles, tmdb, ol, isbn) { const { data, error } = await sb.rpc('title_friends', { kind, titles, tmdb: tmdb ? String(tmdb) : null, ol: ol || null, isbn: isbn || null }); if (error) fail(error); return data || []; },
     async reportText(ref, kind, reason, message) { const { error } = await sb.rpc('report_text', { ref, kind, reason, message: message || '' }); if (error) fail(error); },
     async blocks() { if (!cloud || !user) return null; const { data, error } = await sb.rpc('my_blocks'); if (error) { if (error.code === 'PGRST202' || error.code === '42883') return null; fail(error); } return data || []; },

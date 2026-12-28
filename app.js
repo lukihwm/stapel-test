@@ -218,6 +218,10 @@
     feed: undefined,
     /* re: Antworten gibt es (SQL zu Update 51 ist da), wr: Freunde je Titel */
     re: false,
+    /* Nachrichten: Übersicht (null heißt SQL zu Update 52 fehlt), offene Gespräche je Freund, angefangene Texte */
+    chats: undefined,
+    tk: {},
+    cd: {},
     wr: {},
     edit: null,
     form: null,
@@ -274,13 +278,18 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '28.12.2026, 11:44 Uhr';
+  const VERSION = '28.12.2026, 13:20 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
      dann stehen sie nur unter „Was ist neu“. 'symbol' steht beim neuen Logo, siehe symOld.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 52,
+      d: '2026-12-28',
+      l: [['talk', 'Nachrichten an Freunde', 'Schreibt euch und schickt Bücher, Filme oder Serien mit.']],
+    },
     {
       n: 51,
       d: '2026-12-28',
@@ -2409,26 +2418,250 @@
     f.style.height = Math.min(f.scrollHeight, 132) + 'px';
   }
 
+  /* Nachrichten zu zweit */
+  const chatNew = () => (S.chats || []).reduce((n, c) => n + c.n, 0),
+    chatId = () => (/^chat-([\w-]{8,60})$/.exec(route()) || [])[1] || '',
+    chatName = (id) => S.friends?.find((f) => f.id === id)?.name || S.chats?.find((c) => c.id === id)?.name || '',
+    chatBtn = () =>
+      S.chats && S.friends?.length
+        ? `<button class="ic nk" data-a="go" data-v="nachrichten" aria-label="${chatNew() ? `Nachrichten, ${chatNew()} neue` : 'Nachrichten'}">${ico('talk')}${chatNew() ? `<u class="num">${Math.min(99, chatNew())}</u>` : ''}</button>`
+        : '';
+  let chatsAt = 0;
+  async function loadChats() {
+    if (!Store.cloud || !Store.user || !S.ready) return;
+    chatsAt = Date.now();
+    const u = Store.user.id;
+    try {
+      const l = await Store.chats(),
+        n =
+          l &&
+          l
+            .filter((c) => c?.id)
+            .map((c) => ({ id: String(c.id), name: String(c.name || 'Ohne Namen').slice(0, 40), t: rvClean(String(c.text || '')).replace(/\s+/g, ' '), x: String(c.title || ''), me: c.me === true, at: String(c.at), n: c.id === chatId() && !document.hidden ? 0 : Math.max(0, +c.new || 0) }));
+      if (Store.user?.id !== u) return;
+      delete S.err.chats;
+      if (S.chats !== undefined && JSON.stringify(n) === JSON.stringify(S.chats)) return;
+      S.chats = n;
+    } catch (e) {
+      if (S.chats) return;
+      S.err.chats = netErr(e);
+    }
+    navDot();
+    if (/^(freunde|nachrichten|[td]-.*)$/.test(route())) soft();
+  }
+  const chatWhen = (t) => {
+    const [h, w] = feedWhen(t),
+      d = new Date(t);
+    return h === 'Heute' ? KEEP(d.toLocaleTimeString(LG ? 'en-GB' : 'de-DE', { hour: '2-digit', minute: '2-digit' })) : h === 'Gestern' ? h : h === 'Diese Woche' ? w : KEEP(d.toLocaleDateString(LG ? 'en-GB' : 'de-DE', { day: 'numeric', month: 'short' }));
+  };
+  V.nachrichten = () => {
+    if (S.chats === null) return null;
+    const l = S.chats;
+    return `<div class="top"><button class="ic" data-a="up" data-v="freunde" aria-label="Zurück">${ico('back')}</button><h1>Nachrichten</h1>${S.friends?.length ? `<button class="ic nk" data-a="chneu" aria-label="Neue Nachricht">${ico('plus')}</button>` : ''}</div>${
+      !l
+        ? S.err.chats
+          ? `<p class="note">${esc(TX(S.err.chats))}</p>`
+          : '<p class="load">Wird geladen</p>'
+        : l.length
+          ? `<div class="zes">${l.map((c) => `<button class="ze${c.n ? ' neu' : ''}" data-a="go" data-v="chat-${esc(c.id)}">${avatar(c.name)}<span class="zet"><strong>${esc(c.name)}</strong><span>${c.me ? 'Du: ' : ''}${c.t ? esc(c.t) : `„${esc(c.x)}“`}</span></span><span class="zew mut">${chatWhen(c.at)}${c.n ? `<i role="img" aria-label="${c.n} neue"></i>` : ''}</span></button>`).join('')}</div>`
+          : `<p class="empty" style="padding:24px 0">Noch keine Nachrichten. Schreib einem Freund oder schick ihm ein Buch, einen Film oder eine Serie.</p>${S.friends?.length ? '<button class="btn w" data-a="chneu">Neue Nachricht</button>' : ''}`
+    }`;
+  };
+  /* Ein Gespräch füllt den Bildschirm. Die Hülle bleibt beim Neuzeichnen stehen, nur die Liste wird getauscht (chPaint),
+     sonst schlösse sich am iPhone beim Schreiben die Tastatur. */
+  const chatView = (id) => {
+    const n = chatName(id);
+    if (S.chats === null || (S.friends && S.chats && !n)) return null;
+    return `<div class="cha" id="cha"><div class="chk"><button class="ic" data-a="back" aria-label="Zurück">${ico('back')}</button>${n ? `<button class="chp" data-a="chfr" data-v="${esc(id)}" aria-label="Seite von ${esc(n)}">${avatar(n)}<h1>${esc(n)}</h1></button>` : ''}</div><div class="chl" id="chl" role="log" aria-label="Nachrichten"></div><form id="chf" class="ein"><button type="button" class="rund" data-a="chtit" aria-label="Titel schicken">${ico('plus')}</button><textarea id="cht" rows="1" maxlength="2000" placeholder="Nachricht" aria-label="Nachricht"></textarea><button class="rund sw" aria-label="Senden">${ico('send')}</button></form></div>`;
+  };
+  const chGet = (id) => (S.tk[id] ??= { list: null, more: false, stamp: '', out: [] });
+  const chMsg = (m) => ({ id: String(m.id), me: m.me === true, t: rvClean(String(m.text || '')), at: String(m.at), x: m.card?.title ? { ...safeCard(m.card), rating: Math.max(0, Math.min(5, +m.card.rating || 0)) } : null });
+  async function chLoad(old) {
+    const id = chatId(),
+      c = id && chGet(id);
+    if (!c || c.busy || !Store.user || !S.ready || S.view || (!old && c.out.some((m) => !m.err))) return;
+    c.busy = 1;
+    const u = Store.user.id;
+    try {
+      const q = await Store.chat(id, old ? c.list[0].at : null, old ? null : c.stamp || null);
+      if (Store.user?.id !== u || S.tk[id] !== c) return;
+      delete c.err;
+      if (!q) {
+        delete c.busy;
+        S.tk[id] = undefined;
+        if (chatId() === id) {
+          toast('Dieses Gespräch gibt es nicht mehr.');
+          statt('nachrichten');
+          loadChats();
+        }
+        return;
+      }
+      if (q.list) {
+        const l = q.list.filter((m) => m?.id).map(chMsg);
+        if (old) {
+          c.list = [...l, ...c.list];
+          c.more = q.more === true;
+        } else {
+          const t0 = l.length ? +new Date(l[0].at) : 0,
+            /* Ältere behalten, aber nur ohne Lücke zu den neu geladenen */
+            fr = q.more && (c.list || []).some((m) => m.id === l[0]?.id) ? c.list.filter((m) => +new Date(m.at) < t0) : [];
+          c.list = [...fr, ...l];
+          if (!fr.length) c.more = q.more === true;
+          c.stamp = q.stamp;
+        }
+      }
+      const e = !old && S.chats?.find((e) => e.id === id);
+      if (e?.n) {
+        e.n = 0;
+        navDot();
+      }
+    } catch (e) {
+      if (!c.list) c.err = netErr(e);
+    } finally {
+      delete c.busy;
+    }
+    if (chatId() === id) chPaint(old ? 'alt' : '');
+  }
+  /* how: ende springt nach unten, alt hält die Stelle, wenn oben Älteres dazukommt */
+  function chPaint(how) {
+    const id = chatId(),
+      e = $('#chl'),
+      c = id && chGet(id);
+    if (!e || !c) return;
+    let last = 0,
+      day = '';
+    const h = !c.list
+      ? c.err
+        ? `<p class="note">${esc(TX(c.err))}</p>`
+        : '<p class="load">Wird geladen</p>'
+      : `${c.more ? '<button class="btn s chm" data-a="chalt">Frühere anzeigen</button>' : ''}${
+          [...c.list, ...c.out]
+            .map((m) => {
+              const d = new Date(m.at),
+                dd = d.toDateString(),
+                z = KEEP(d.toLocaleTimeString(LG ? 'en-GB' : 'de-DE', { hour: '2-digit', minute: '2-digit' })),
+                [g, w] = feedWhen(m.at),
+                tag = dd !== day || d - last > 36e5 ? `<span class="cht">${g === 'Heute' || g === 'Gestern' ? g : g === 'Diese Woche' ? w : KEEP(d.toLocaleDateString(LG ? 'en-GB' : 'de-DE', { day: 'numeric', month: 'long' }))}, ${z}</span>` : '';
+              day = dd;
+              last = d;
+              const v = esc(m.id),
+                y = m.x && has(m.x);
+              return `${tag}${m.x ? `<div class="chx${m.me ? ' ich' : ''}"><button class="awk" data-a="chop" data-v="${v}">${cover(m.x)}<span><strong>${tt(m.x)}</strong><span class="mut">${m.x.author ? esc(m.x.author) : KD[m.x.type].one}</span>${m.x.rating ? stars(m.x.rating) : ''}</span></button><button class="rvd" data-a="cho" data-v="${v}" aria-label="Mehr zu dieser Nachricht">${ico('dots')}</button>${m.me ? '' : y ? `<p class="mut sm">${y.status === 'want' ? 'Auf deinem Merkzettel' : 'In deinem Regal'}</p>` : `<button class="btn w" data-a="chadd" data-v="${v}">Auf den Merkzettel</button>`}</div>` : ''}${m.t ? `<button class="chb${m.me ? ' ich' : ''}${m.out && !m.err ? ' weg' : ''}" data-a="cho" data-v="${v}">${esc(m.t)}</button>` : ''}${m.err ? `<p class="che"><span>Nicht gesendet.</span> <button data-a="chre" data-v="${v}">Noch einmal</button> <button data-a="chdel" data-v="${v}">Löschen</button></p>` : c.o === m.id ? `<p class="che${m.me ? '' : ' lks'}">${m.t ? `<button data-a="chcopy" data-v="${v}">Kopieren</button>` : ''}${m.me ? `<button data-a="chdel" data-v="${v}">Löschen</button>` : S.bl ? `<button data-a="chmeld" data-v="${v}">Melden oder blockieren</button>` : ''}</p>` : ''}`;
+            })
+            .join('') || `<p class="empty">Schreib die erste Nachricht oder schick mit dem Plus einen Titel.</p>`
+        }`;
+    if (e._h === h) return;
+    const unten = how === 'ende' || !e._h || e.scrollHeight - e.scrollTop - e.clientHeight < 90,
+      rest = e.scrollHeight - e.scrollTop;
+    swap((e._h = h), e);
+    if (how === 'alt') e.scrollTop = e.scrollHeight - rest;
+    else if (unten) e.scrollTop = e.scrollHeight;
+  }
+  /* sofort anzeigen, dann senden. Ohne Netz bleibt sie mit „Noch einmal“ stehen. */
+  let chN = 0;
+  async function chSend(id, m) {
+    const c = chGet(id);
+    if (!c.out.includes(m)) c.out.push(m);
+    delete m.err;
+    if (chatId() === id) chPaint('ende');
+    try {
+      const q = await Store.say(id, m.t, m.card);
+      c.out = c.out.filter((e) => e !== m);
+      c.stamp = '';
+      if (q?.id) c.list = [...(c.list || []).filter((e) => e.id !== q.id), chMsg(q)];
+      const e = S.chats?.find((e) => e.id === id),
+        n = { id, name: chatName(id), t: m.t.replace(/\s+/g, ' '), x: m.x?.title || '', me: true, at: q?.at || m.at, n: 0 };
+      if (S.chats) S.chats = [{ ...e, ...n }, ...S.chats.filter((e) => e.id !== id)];
+    } catch (e) {
+      if (/nicht sichtbar/.test(e?.message)) {
+        c.out = c.out.filter((e) => e !== m);
+        toast('Ihr seid nicht mehr befreundet.');
+      } else {
+        m.err = 1;
+        if (/zu viele/.test(e?.message)) toast('Heute hast du schon viel geschrieben. Versuche es morgen noch einmal.');
+      }
+    }
+    if (chatId() === id) chPaint();
+  }
+  const chNeu = (t, x, card) => ({ id: 'neu' + ++chN, out: 1, me: true, t, x: x || null, card: card || null, at: new Date().toISOString() });
+  function chWrite() {
+    const id = chatId(),
+      f = $('#cht'),
+      t = rvClean(f?.value || '');
+    if (!id || !t) return;
+    f.value = '';
+    delete S.cd[id];
+    grown(f);
+    chSend(id, chNeu(t));
+  }
+  /* Titel aus dem eigenen Regal schicken */
+  const cardOf = (x) => {
+    const card = { type: x.type, img: picOf(x).startsWith('https://') ? picOf(x) : undefined };
+    for (const k of ['title', 'titleEn', 'author', 'year', 'genre', 'pages', 'minutes', 'seasons', 'episodes', 'back', 'tone', 'tmdb', 'ol']) if (x[k]) card[k] = x[k];
+    return card;
+  };
+  function chTitles() {
+    const l = list()
+        .filter((x) => x.title)
+        .sort((a, b) => (b.finished || b.added || '').localeCompare(a.finished || a.added || '')),
+      zeig = () => {
+        const q = kt($('#chq').value),
+          m = l.filter((x) => !q || kt(x.title + ' ' + (x.titleEn || '') + ' ' + (x.author || '')).includes(q)).slice(0, 40);
+        $('#chtl').innerHTML = HTML(m.map((x) => `<button data-a="chcard" data-v="${esc(x.id)}">${cover(x)}<span><strong>${tt(x)}</strong><span class="mut sm">${x.author ? esc(x.author) : KD[x.type].one}</span></span></button>`).join('') || '<p class="mut" style="padding:14px 0">Nichts gefunden.</p>');
+        $('#chtl').scrollTop = 0;
+      };
+    sheet(`<h2>Titel schicken</h2><input id="chq" type="search" autocomplete="off" placeholder="In deinen Titeln suchen" aria-label="In deinen Titeln suchen" style="margin:14px 0 6px"><div id="chtl" class="chtl"></div>`);
+    zeig();
+    $('#chq').addEventListener('input', zeig);
+  }
+  /* Tastatur offen: Das Gespräch nimmt genau den sichtbaren Bereich ein */
+  function chFit() {
+    const e = $('#cha'),
+      v = window.visualViewport;
+    if (!e || !v) return;
+    const zu = innerHeight - v.height > 120,
+      l = $('#chl'),
+      rest = l.scrollHeight - l.scrollTop - l.clientHeight;
+    e.classList.toggle('kb', zu);
+    e.style.top = zu ? v.offsetTop + 'px' : '';
+    e.style.height = zu ? v.height + 'px' : '';
+    if (rest < 90 || zu !== chFit.zu) l.scrollTop = l.scrollHeight;
+    chFit.zu = zu;
+  }
+  for (const t of ['resize', 'scroll']) window.visualViewport?.addEventListener(t, chFit);
   document.addEventListener(
     'submit',
     (e) => {
-      if (e.target.id !== 'awf') return;
+      if (e.target.id !== 'chf' && e.target.id !== 'awf') return;
       e.preventDefault();
       e.stopPropagation();
-      awSend();
+      e.target.id === 'chf' ? chWrite() : awSend();
     },
     true,
   );
   document.addEventListener('input', (e) => {
-    if (e.target.id === 'awt') grown(e.target);
+    if (e.target.id !== 'cht' && e.target.id !== 'awt') return;
+    grown(e.target);
+    if (e.target.id === 'cht') S.cd[chatId()] = e.target.value;
   });
   /* Senden darf die Tastatur nicht schließen. Am Rechner sendet Enter, mit Umschalttaste gibt es eine neue Zeile. */
   document.addEventListener('pointerdown', (e) => e.target.closest('.ein .sw') && e.preventDefault());
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.target.id !== 'awt' || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || !/^(cht|awt)$/.test(e.target.id) || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     e.preventDefault();
     e.target.form.requestSubmit();
   });
+  setInterval(() => {
+    if (document.hidden) return;
+    if (chatId()) chLoad();
+    if (Date.now() - chatsAt > (route() === 'nachrichten' ? 6e3 : 3e4) && S.chats !== null && !S.view) loadChats();
+  }, 4000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    chLoad();
+    if (Date.now() - chatsAt > 5e3 && S.chats !== null) loadChats();
+  });
+
   let feedAt = 0;
   async function loadFeed() {
     if (!Store.cloud || !Store.user || !S.ready) return;
@@ -2501,7 +2734,7 @@
     if (f && S.fa) return friendAll(f);
     if (f && S.ff) return fofView(f);
     if (f)
-      return `<div class="top"><button class="ic" data-a="fback" aria-label="Zurück">${ico('back')}</button>${avatar(f.name, 'l')}<h1>${esc(f.name)}</h1></div><p class="num" style="font-weight:600;margin-bottom:26px">${yearLine(f)}</p>${fofRow(f)}
+      return `<div class="top"><button class="ic" data-a="fback" aria-label="Zurück">${ico('back')}</button>${avatar(f.name, 'l')}<h1>${esc(f.name)}</h1>${S.chats ? `<button class="ic nk" data-a="go" data-v="chat-${esc(f.id)}" aria-label="Nachricht an ${esc(f.name)}">${ico('talk')}</button>` : ''}</div><p class="num" style="font-weight:600;margin-bottom:26px">${yearLine(f)}</p>${fofRow(f)}
   ${f.now.length ? `<section><h2>Gerade dabei</h2>${KS.map((k) => nowList(f, k)).join('')}</section>` : ''}
   ${
     KS.map((k) => {
@@ -2517,8 +2750,8 @@
         : '';
     }).join('') || (f.now.length ? '' : '<p class="empty">Hier ist noch nichts zu sehen.</p>')
   }
-  <p class="sec">${S.del === 'freund' ? `<span class="lab">${esc(f.name)} entfernen? Ihr seht euch dann gegenseitig nicht mehr.</span><span class="two"><button class="btn" data-a="unf">Entfernen</button><button class="btn s" data-a="del0">Behalten</button></span>` : '<button class="mut" data-a="askunf" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Aus deinen Freunden entfernen</button>'}</p>${S.del === 'freund' || !S.bl ? '' : `<p>${meldLink(f.id, 'mut')}</p>`}`;
-    return `<div class="top"><h1>Freunde</h1></div>${fs?.length ? friendRow() : ''}
+  <p class="sec">${S.del === 'freund' ? `<span class="lab">${esc(f.name)} entfernen? Ihr seht euch dann gegenseitig nicht mehr.${S.chats ? ' Eure Nachrichten werden gelöscht.' : ''}</span><span class="two"><button class="btn" data-a="unf">Entfernen</button><button class="btn s" data-a="del0">Behalten</button></span>` : '<button class="mut" data-a="askunf" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Aus deinen Freunden entfernen</button>'}</p>${S.del === 'freund' || !S.bl ? '' : `<p>${meldLink(f.id, 'mut')}</p>`}`;
+    return `<div class="top"><h1>Freunde</h1>${chatBtn()}</div>${fs?.length ? friendRow() : ''}
   ${reqView()}${recView()}${
     fs?.length
       ? S.feed === null
@@ -3507,7 +3740,7 @@
   function navDot() {
     if (route() === 'freunde' && !S.fr && !S.view && !document.hidden) heartSeen();
     const a = $('nav a[href="#freunde"]'),
-      t = S.rq?.length ? ', neue Anfrage' : S.ready && recGroups().length ? ', neue Empfehlungen' : replyNew() ? ', neue Antworten' : heartNew() ? ', neue Herzen' : '';
+      t = S.rq?.length ? ', neue Anfrage' : S.ready && recGroups().length ? ', neue Empfehlungen' : chatNew() ? ', neue Nachrichten' : replyNew() ? ', neue Antworten' : heartNew() ? ', neue Herzen' : '';
     if (!a || a.dataset.dot === t) return;
     a.dataset.dot = t;
     a.classList.toggle('dot', !!t);
@@ -3543,7 +3776,7 @@
         S.ge = false;
       }
     }
-    if (V[r] && !/^(mehr|m-\w+|zitate|rueckblick)$/.test(r)) S.tab = r === 'freundesliste' ? 'freunde' : r;
+    if (V[r] && !/^(mehr|m-\w+|zitate|rueckblick)$/.test(r)) S.tab = /^(freundesliste|nachrichten)$/.test(r) ? 'freunde' : r;
     navDot();
     homeBar();
     if (S.view) {
@@ -3578,10 +3811,18 @@
     } else if (r.startsWith('p-')) {
       if (!S.per[r]?.list && !S.err['per' + r]) setTimeout(() => perLoad(r));
       h = personView(r);
+    } else if (/^chat-/.test(r)) {
+      h = chatView(r.slice(5));
+      S.tab = 'freunde';
     } else h = V[r]?.();
     if (!h) {
       statt(S.tab || 'regal');
       return;
+    }
+    document.body.classList.toggle('chan', /^chat-/.test(r));
+    if (cur === r && /^chat-/.test(r) && h === drawn && $('#cha')) {
+      wegStep();
+      return chPaint();
     }
     if (/^[td]-/.test(r))
       setTimeout(() => {
@@ -3632,6 +3873,15 @@
     app.querySelectorAll('.row,.chips,.rcs,.fro').forEach((e, i) => {
       if (rowx[i]?.[1] && rowx[i][0] === e.id && !(simNew && e.id === 'simr')) e.scrollLeft = rowx[i][1];
     });
+    if (/^chat-/.test(r)) {
+      if (!S.friends) loadFriends();
+      if (S.chats === undefined) loadChats();
+      $('#cht').value = S.cd[chatId()] || '';
+      grown($('#cht'));
+      chPaint('ende');
+      chFit();
+      chLoad();
+    }
     if (first && again2 === r && castX[0] === r && $('#castr')) $('#castr').scrollLeft = castX[1];
     wegStep();
     if (first) again2 = '';
@@ -3647,6 +3897,10 @@
       if (/^t-/.test(r)) setTimeout(() => (titles(), faster()), 50);
       if (/^freunde/.test(r)) loadFriends();
       if (r === 'freunde') loadFeed();
+      if (r === 'nachrichten') {
+        if (!S.friends) loadFriends();
+        loadChats();
+      }
       if (r === 'entdecken' && S.disc === 'ch') loadChart();
     }
     if (fid)
@@ -4154,6 +4408,7 @@
   async function loadRecs() {
     if (!Store.cloud || !Store.user || !S.ready) return;
     recAt = Date.now();
+    if (S.chats === undefined) loadChats();
     loadReqs();
     loadRv();
     loadBl();
@@ -4286,11 +4541,11 @@
     ['sonst', 'Etwas anderes'],
   ];
   const blockBox = () =>
-    `<button class="btn s w" data-a="mblock" id="mbl">${esc(S.ml.name)} blockieren</button><p class="mut sm" style="margin-top:12px">Beim Blockieren endet eine Freundschaft, und ihr seht nichts mehr voneinander. Stapel sagt der anderen Person nichts davon.</p>`;
+    `<button class="btn s w" data-a="mblock" id="mbl">${esc(S.ml.name)} blockieren</button><p class="mut sm" style="margin-top:12px">Beim Blockieren endet eine Freundschaft, und ihr seht nichts mehr voneinander.${S.chats ? ' Eure Nachrichten werden gelöscht.' : ''} Stapel sagt der anderen Person nichts davon.</p>`;
   function meldSheet() {
     const m = S.ml;
     sheet(
-      `<h2>Melden oder blockieren</h2><p class="mut" style="margin:4px 0 14px">${m.r ? `Kurzrezension von ${esc(m.name)}` : m.tx ? `Antwort von ${esc(m.name)}` : esc(m.name)}</p><div class="rto why" role="group" aria-label="Grund auswählen">${WHY.map(([k, t]) => `<button data-a="mwhy" data-v="${k}" aria-pressed="false"><span>${t}</span><i>${ico('ok')}</i></button>`).join('')}</div><label class="lab" for="mnote" style="margin-top:18px">Ein Satz dazu, wenn du magst</label><input id="mnote" maxlength="300" autocomplete="off"><p class="sm" id="rerr" role="alert"></p><button class="btn w" id="mgo" data-a="msend" style="margin-bottom:10px">Melden</button>${blockBox()}`,
+      `<h2>Melden oder blockieren</h2><p class="mut" style="margin:4px 0 14px">${m.r ? `Kurzrezension von ${esc(m.name)}` : m.tx ? (m.tx.k === 'antwort' ? `Antwort von ${esc(m.name)}` : `Nachricht von ${esc(m.name)}`) : esc(m.name)}</p><div class="rto why" role="group" aria-label="Grund auswählen">${WHY.map(([k, t]) => `<button data-a="mwhy" data-v="${k}" aria-pressed="false"><span>${t}</span><i>${ico('ok')}</i></button>`).join('')}</div><label class="lab" for="mnote" style="margin-top:18px">Ein Satz dazu, wenn du magst</label><input id="mnote" maxlength="300" autocomplete="off"><p class="sm" id="rerr" role="alert"></p><button class="btn w" id="mgo" data-a="msend" style="margin-bottom:10px">Melden</button>${blockBox()}`,
     );
   }
   /* überall wegnehmen, wo die Person gerade steht */
@@ -4298,7 +4553,10 @@
     S.friends = S.friends && S.friends.filter((f) => f.id !== id);
     S.rvs = S.rvs && S.rvs.filter((r) => r.from !== id);
     S.feed = S.feed && S.feed.filter((r) => r.from !== id);
+    S.chats = S.chats && S.chats.filter((c) => c.id !== id);
     for (const e of Object.values(S.wr)) if (e.l) e.l = e.l.filter((f) => f.from !== id);
+    delete S.tk[id];
+    if (chatId() === id) statt('nachrichten');
     S.rq = S.rq && S.rq.filter((r) => r.id !== id);
     for (const e of Object.values(S.fof)) e.list = e.list.filter((p) => p.id !== id);
     delete S.fof[id];
@@ -4969,12 +5227,90 @@
       S.ml = { id: r.from, name: r.name, r: null, tx: { k: 'antwort', id: v } };
       meldSheet();
     },
+    chneu() {
+      sheet(`<h2>Neue Nachricht</h2><div class="rto chw" style="margin-top:12px">${S.friends.map((f) => `<button data-a="chzu" data-v="${esc(f.id)}">${avatar(f.name)}<span>${esc(f.name)}</span></button>`).join('')}</div>`);
+    },
+    chzu(v) {
+      unsheet();
+      go('chat-' + v);
+    },
     chfr(v) {
       S.fr = v;
       S.fa = S.ff = S.del = null;
       loadFof(v);
       loadShelf(v);
       go('freunde');
+    },
+    chtit() {
+      chTitles();
+    },
+    chcard(v) {
+      const x = list().find((x) => x.id === v),
+        id = chatId();
+      unsheet();
+      if (!x || !id) return;
+      const c = { ...cardOf(x), ...(x.status === 'done' && rat(x) ? { rating: rat(x) } : {}) };
+      chSend(id, chNeu('', { ...safeCard(c), rating: c.rating || 0 }, c));
+    },
+    cho(v) {
+      const c = chGet(chatId());
+      c.o = c.o === v ? '' : v;
+      chPaint();
+    },
+    async chcopy(v) {
+      const c = chGet(chatId()),
+        m = c.list?.find((m) => m.id === v);
+      c.o = '';
+      chPaint();
+      try {
+        await navigator.clipboard.writeText(m.t);
+        toast('Kopiert');
+      } catch {
+        toast('Kopieren hat nicht geklappt.');
+      }
+    },
+    async chdel(v) {
+      const id = chatId(),
+        c = chGet(id);
+      if (c.out.some((m) => m.id === v)) {
+        c.out = c.out.filter((m) => m.id !== v);
+        return chPaint();
+      }
+      const alt = c.list;
+      c.list = c.list.filter((m) => m.id !== v);
+      c.stamp = '';
+      chPaint();
+      try {
+        await Store.unsay(v);
+        loadChats();
+      } catch (e) {
+        c.list = alt;
+        chPaint();
+        toast(netErr(e));
+      }
+    },
+    chre(v) {
+      const id = chatId(),
+        m = chGet(id).out.find((m) => m.id === v);
+      if (m) chSend(id, m);
+    },
+    chmeld(v) {
+      const id = chatId();
+      S.ml = { id, name: chatName(id), r: null, tx: { k: 'nachricht', id: v } };
+      meldSheet();
+    },
+    chalt() {
+      chLoad(true);
+    },
+    chop(v) {
+      const m = [...(chGet(chatId()).list || []), ...chGet(chatId()).out].find((m) => m.id === v);
+      if (m?.x) open(mineFrom(m.x));
+    },
+    chadd(v) {
+      const m = chGet(chatId()).list?.find((m) => m.id === v);
+      if (!m?.x || has(m.x)) return;
+      save(nid(), strip({ ...mineFrom(m.x), status: 'want', added: today(), format: m.x.type === 'book' ? 'read' : undefined, rec: [{ n: chatName(chatId()) }] }));
+      chPaint();
     },
     async grcopy() {
       try {
@@ -5629,6 +5965,8 @@
         S.friends = S.friends.filter((f) => f.id !== S.fr);
         S.rvs = S.rvs && S.rvs.filter((r) => r.from !== S.fr);
         S.feed = S.feed && S.feed.filter((r) => r.from !== S.fr);
+        S.chats = S.chats && S.chats.filter((c) => c.id !== S.fr);
+        delete S.tk[S.fr];
         S.wr = {};
         S.fr = S.del = null;
         render();
@@ -6999,8 +7337,10 @@
     S.sup = S.dkt = false;
     S.friends = S.fr = S.inv = S.fa = S.recIn = S.rq = S.ff = S.showfr = S.rvs = S.rvx = S.bl = S.ml = null;
     S.fof = {};
-    S.feed = S.fdn = undefined;
+    S.feed = S.fdn = S.chats = undefined;
     S.re = false;
+    S.tk = {};
+    S.cd = {};
     S.wr = {};
     S.aw = null;
     S.find = null;
@@ -8495,6 +8835,7 @@
       !$('#sheet') &&
       !$('#tour') &&
       !Object.keys(S.busy).length &&
+      !Object.values(S.cd).some((t) => t?.trim()) &&
       !/^(d-|rueckblick)/.test(route()) &&
       !(route() === 'regal' && S.find)
     );

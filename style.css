@@ -4124,3 +4124,264 @@ h2 select#gy {
   font-size: 13px;
   font-weight: 600;
 }
+/* Nachrichten: Knopf mit Zahl oben rechts */
+.ic.nk {
+  position: relative;
+  margin-left: auto;
+}
+.nk u {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--p4);
+  color: #000;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+/* Übersicht */
+.ze {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 13px;
+  align-items: center;
+  padding: 14px 0;
+  text-align: start;
+  border-bottom: 1px solid var(--line);
+}
+.ze > .av {
+  width: 52px;
+  height: 52px;
+  font-size: 22px;
+}
+.zet strong,
+.zet > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zet strong {
+  font-weight: 650;
+}
+.zet > span {
+  margin-top: 2px;
+  font-size: 15.5px;
+  color: var(--mut);
+}
+.ze.neu .zet > span {
+  color: var(--ink);
+  font-weight: 550;
+}
+.zew {
+  align-self: start;
+  padding-top: 3px;
+  font-size: 14px;
+  text-align: end;
+}
+.zew i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: 8px 0 0 auto;
+  border-radius: 50%;
+  background: var(--p4);
+}
+/* Gespräch: füllt den Bildschirm, nur die Liste scrollt */
+.cha {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  animation: none;
+}
+.chan nav {
+  display: none;
+}
+.chk {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: calc(16px + env(safe-area-inset-top)) 20px 12px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.chp {
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: start;
+}
+.chp h1 {
+  margin: 0;
+  font-size: 21px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chp .av {
+  width: 38px;
+  height: 38px;
+  font-size: 16px;
+}
+.chl {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 16px 20px;
+}
+.chl > :first-child {
+  margin-top: auto;
+}
+.chl > .empty,
+.chl > .load {
+  margin: auto;
+  text-align: center;
+}
+.cht {
+  align-self: center;
+  margin: 12px 0 5px;
+  font-size: 13.5px;
+  color: var(--mut);
+}
+.chb,
+.chx {
+  align-self: flex-start;
+  max-width: 78%;
+  box-sizing: border-box;
+  border-radius: 21px;
+  background: var(--field);
+}
+.chb {
+  padding: 10px 15px;
+  line-height: 1.38;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chb.ich,
+.chx.ich {
+  align-self: flex-end;
+}
+.chb.ich {
+  background: light-dark(#c3efd0, #1f4a2d);
+}
+.chb.weg {
+  opacity: 0.55;
+}
+.chx {
+  position: relative;
+  width: 78%;
+  padding: 12px 14px;
+}
+.chx .awk {
+  width: calc(100% - 26px);
+  margin: 0;
+  grid-template-columns: 54px minmax(0, 1fr);
+  text-align: start;
+}
+.chx .awk .mut,
+.chx .awk .st {
+  display: block;
+  margin-top: 2px;
+}
+.chx .awk .st {
+  display: flex;
+  margin-top: 6px;
+}
+.chx .rvd {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+.chx .btn {
+  min-height: 44px;
+  margin: 12px 0 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 15px;
+}
+.chx > p {
+  margin: 11px 0 0;
+}
+.che {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 4px;
+  font-size: 14.5px;
+  color: var(--mut);
+}
+.che.lks {
+  align-self: flex-start;
+}
+.che button {
+  min-height: 40px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chm {
+  align-self: center;
+}
+#chf {
+  flex: none;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+.kb #chf {
+  padding-bottom: 10px;
+}
+.chtl {
+  height: 50vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.chtl button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 9px 0;
+  text-align: start;
+}
+.chtl strong {
+  display: block;
+  font-weight: 600;
+}
+.chw .av {
+  width: 40px;
+  height: 40px;
+}
+@media (min-width: 900px) {
+  .chan nav {
+    display: flex;
+  }
+  .cha {
+    left: 104px;
+  }
+  .chk,
+  .chl,
+  #chf {
+    padding-left: max(20px, calc(50% - 340px));
+    padding-right: max(20px, calc(50% - 340px));
+  }
+}
