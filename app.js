@@ -288,7 +288,7 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '29.12.2026, 15:35 Uhr (Test mit Chat)';
+  const VERSION = '29.12.2026, 16:10 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
@@ -296,9 +296,20 @@
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
     {
+      n: 56,
+      d: '2026-12-29',
+      l: [
+        ['talk', 'Nachrichten löschen', 'Im Chat nach links wischen und das Kreuz antippen.'],
+        ['rank', 'Jahresziel in Seiten', 'Zähl beim Lesen Seiten statt Bücher, wenn du magst.'],
+        ['next', 'Wischen statt tippen', 'Wisch zur Seite, um zwischen den Bereichen zu wechseln.'],
+        ['rank', 'Statistik aufgeräumt', 'Das Jahr wählst du jetzt neben der Überschrift.', 'klein'],
+        ['people', 'Freunde sofort da', 'Die Seite öffnet sich ohne Laden.', 'klein'],
+      ],
+    },
+    {
       n: 55,
       d: '2026-12-29',
-      l: [['list', 'Weniger im Regal', '„Lese ich gerade“ steht jetzt in schmalen Zeilen.', 'klein']],
+      l: [['list', 'Weniger im Regal', '„Lese ich gerade“ zeigt nur noch die Cover.', 'klein']],
     },
     {
       n: 54,
@@ -333,7 +344,7 @@
       d: '2026-12-28',
       l: [
         ['spine', 'Bretter oder Schrank', 'Form und Holz deines Regals wählst du jetzt getrennt.'],
-        ['plant', 'Sammlung nach Anlass sortiert', 'Mit neuem Kerzenleuchter. Die Katze gibt es für 15 Stücke.', 'klein'],
+        ['plant', 'Sammlung nach Anlass sortiert', 'Mit neuem Kerzenleuchter. Die Katze gibt es für 15 Andenken.', 'klein'],
         ['find', 'Leben im Regal', 'Fische schwimmen, und die Katze schläft nicht immer.', 'klein'],
       ],
     },
@@ -364,7 +375,7 @@
       d: '2026-12-27',
       l: [
         ['back', 'Zurück heißt zurück', 'Wischen und Pfeil führen überall genau eine Seite zurück.'],
-        ['plant', 'Deko direkt ins Regal ziehen', 'Halte ein Stück in deiner Sammlung und zieh es hoch.', 'klein'],
+        ['plant', 'Deko direkt ins Regal ziehen', 'Halte ein Andenken in deiner Sammlung und zieh es hoch.', 'klein'],
         ['spine', 'Dein Regal steht vorn', 'Wählst du danach Kacheln oder Liste, bleibt es dabei.', 'klein'],
         ['globe', '„Neu für dich“ aufgeräumt', 'Ohne fremdsprachige Ausgaben und Sammelbände.', 'klein'],
       ],
@@ -375,7 +386,7 @@
       l: [
         ['spine', 'Bücherregal aus Holz', 'Eiche, Nussbaum oder Birke, unten in deiner Sammlung.'],
         ['plant', 'Deko zum Freischalten', 'Erlies dir Pflanzen, Pokale und Fische fürs Regal.'],
-        ['people', 'Regale deiner Freunde', 'Tipp auf ein Stück, dann siehst du, wofür es steht.'],
+        ['people', 'Regale deiner Freunde', 'Tipp auf ein Andenken, dann siehst du, wofür es steht.'],
         ['lock', 'Hörbuch als Notiz', 'Die Seiten zählen mit, Freunde sehen es nicht.', 'klein'],
         ['globe', 'Mehr Sprachen', 'Auf der Seite eines Titels zur Auswahl.', 'klein'],
         ['find', 'Fehlende Seitenzahlen', 'Stapel sucht sie jetzt selbst.', 'klein'],
@@ -845,13 +856,6 @@
     /* beim Hören kennt man die Seite nicht, deshalb Prozent. Gespeichert wird trotzdem die Seite. */
     return !t || x.format === 'audio' ? `${nf(Math.round(pct(x)))} % geschafft` : `Seite ${nf(p)} von ${nf(t)}`;
   };
-  /* für die Zeile oben im Regal: nur der Stand, ohne „von …“ */
-  const posKurz = (x) => {
-    const p = x.pos || 0;
-    if (x.type !== 'series') return inPct(x) ? `${nf(Math.round(pct(x)))} %` : `Seite ${nf(p)}`;
-    if (!p || !x.eps?.length) return `Folge ${p}`;
-    return sePos(x).replace(/ \(.*/, '');
-  };
   const pct = (x) => Math.min(100, ((x.pos || 0) / (total(x) || 100)) * 100);
   /* Stand zum Eintippen: bei Büchern die Seite, beim Hören und ohne Seitenzahl Prozent. Gespeichert wird immer pos. */
   const inPct = (x) => !total(x) || x.format === 'audio',
@@ -1000,7 +1004,7 @@
     if (t === 'g') return [dkKeys().filter((q) => !/[gx]/.test(dkDef(q).z[0]) && dkGot(q)).length, z];
     if (t === 'p') {
       /* zählt das Ziel für Bücher. Wer sich nur Filme oder Serien vornimmt, braucht alle davon. */
-      const ks = goal(z, 'book') ? ['book'] : KS.filter((q) => goal(z, q)),
+      const ks = goal(z, 'pages') ? ['pages'] : goal(z, 'book') ? ['book'] : KS.filter((q) => goal(z, q)),
         w = ks.map((q) => [inYear(z, q), goal(z, q)]).sort((a, b) => a[0] / a[1] - b[0] / b[1]);
       return w[0] || [0, 0];
     }
@@ -1222,12 +1226,12 @@
         : `
   ${
     now.length
-      ? `<section class="nowl"><h2>${S.kind === 'book' ? 'Lese ich gerade' : 'Schaue ich gerade'}</h2>${now
+      ? `<section class="nowl"><h2>${S.kind === 'book' ? 'Lese ich gerade' : 'Schaue ich gerade'}</h2><div class="nowr">${now
           .map(
             (x) =>
-              `<div class="now"><button class="nowo" data-a="go" data-v="t-${x.id}" aria-label="${tt(x)}"></button>${cover(x)}<strong>${tt(x)}</strong>${x.type === 'book' ? `<button class="nowp num" data-a="stand" data-v="${x.id}" aria-label="${posText(x)}, ändern">${posKurz(x)}</button>` : `<span class="nowp num">${posKurz(x)}</span>`}</div>`,
+              `<button class="now" data-a="${x.type === 'book' ? 'stand' : 'go'}" data-v="${x.type === 'book' ? '' : 't-'}${x.id}" aria-label="${tt(x)}, ${posText(x)}">${cover(x)}<span class="bar"><i style="width:${pct(x)}%;background:${KD[x.type].c}"></i></span></button>`,
           )
-          .join('')}</section>`
+          .join('')}</div></section>`
       : ''
   }${goalLine(S.kind)}
   ${beg ? '' : `<div class="chz"><div class="chips">${ST[S.kind]
@@ -1281,9 +1285,14 @@
   /* Jahresziel */
   const GY = () => new Date().getFullYear(),
     goal = (y, k) => S.goals[y]?.[k] || 0,
-    inYear = (y, k) => list().filter((x) => x.type === k && x.status === 'done' && x.finished?.startsWith(String(y))).length;
+    inYear = (y, k) =>
+      k === 'pages'
+        ? list().reduce((a, x) => a + (x.type === 'book' && x.status === 'done' && x.finished?.startsWith(String(y)) ? pgs(x) : 0), 0)
+        : list().filter((x) => x.type === k && x.status === 'done' && x.finished?.startsWith(String(y))).length,
+    /* Das Ziel fürs Lesen zählt Bücher (book) oder Seiten (pages), nie beides. Freunde sehen nur das Ziel in Büchern. */
+    GKS = ['book', 'pages', 'film', 'series'];
   const kn = (k, n) => (n === 1 ? KD[k].one : KD[k].many),
-    knd = (k) => KD[k].dat;
+    knd = (k) => (k === 'pages' ? 'Seiten' : KD[k].dat);
   /* Balken in Grün (im Plan) oder Gelb (etwas hinterher), der Strich zeigt, wo man heute sein müsste */
   /* Im laufenden Jahr lässt sich schon das Ziel fürs nächste setzen */
   const goalYear = () => (S.year === String(GY()) && S.gn === String(GY() + 1) ? S.gn : S.year);
@@ -1292,29 +1301,29 @@
   const goalBar = (y, k) => {
     const g = goal(y, k),
       n = inYear(y, k),
-      [t, c, m] = plan(y, n, g);
-    return `<span><span>${n} von ${g} ${knd(k)}</span><span class="pl">${t}</span></span><span class="bar ${c}"><i style="width:${Math.min(100, (n / g) * 100)}%${c ? '' : `;background:${KD[k].c}`}"></i>${m == null ? '' : `<u style="left:${m.toFixed(1)}%"></u>`}</span>`;
+      [t, c, m] = plan(y, n, g, k === 'pages' ? 300 : 1);
+    return `<span><span>${nf(n)} von ${nf(g)} ${knd(k)}</span><span class="pl">${t}</span></span><span class="bar ${c}"><i style="width:${Math.min(100, (n / g) * 100)}%${c ? '' : `;background:${KD[k === 'pages' ? 'book' : k].c}`}"></i>${m == null ? '' : `<u style="left:${m.toFixed(1)}%"></u>`}</span>`;
   };
-  /* Einordnung nach dem Stand im Jahr. Weniger als ein ganzer Titel Rückstand gilt als im Plan. */
-  const plan = (y, n, g, at = new Date()) => {
+  /* Einordnung nach dem Stand im Jahr. Weniger als ein ganzer Titel Rückstand gilt als im Plan, bei Seiten u = 300 dafür. */
+  const plan = (y, n, g, u = 1, at = new Date()) => {
     if (+y > at.getFullYear()) return ['Startet an Neujahr', ''];
     if (n >= g) return ['Geschafft', 'ok'];
-    if (+y !== at.getFullYear()) return [`${g - n} zu wenig`, ''];
+    if (+y !== at.getFullYear()) return [`${nf(g - n)} zu wenig`, ''];
     const from = new Date(+y, 0, 1),
       to = new Date(+y + 1, 0, 1),
       part = (at - from) / (to - from),
       d = n - g * part,
-      c = d > -1 ? 'ok' : 'go';
+      c = d > -u ? 'ok' : 'go';
     return [
-      (to - at) / 864e5 <= 14 ? 'Endspurt' : c === 'go' ? 'Etwas mehr Tempo' : d >= Math.max(2, g / 8) ? 'Gut voraus' : 'Läuft nach Plan',
+      (to - at) / 864e5 <= 14 ? 'Endspurt' : c === 'go' ? 'Etwas mehr Tempo' : d >= Math.max(2 * u, g / 8) ? 'Gut voraus' : 'Läuft nach Plan',
       c,
       Math.max(0.6, Math.min(99.4, part * 100)),
     ];
   };
-  const goalLine = (k) =>
-    goal(GY(), k)
-      ? `<button class="goal num" data-a="go" data-v="statistik">${goalBar(GY(), k)}</button>`
-      : '';
+  const goalLine = (k) => {
+    if (k === 'book' && goal(GY(), 'pages')) k = 'pages';
+    return goal(GY(), k) ? `<button class="goal num" data-a="go" data-v="statistik">${goalBar(GY(), k)}</button>` : '';
+  };
   /* Reihen */
   const nextParts = (k) => {
     const seen = new Set(),
@@ -2428,9 +2437,11 @@
     const v = esc(heartId(e));
     return `<div class="rei">${e.me ? '' : heartBtn(e)}<button class="hrt" data-a="antw" data-v="${v}" aria-label="${e.rn ? `Antworten, ${e.rn}` : 'Antworten'}">${ico('talk')}<span class="num">${e.rn || ''}</span></button></div>${e.last ? `<button class="vor" data-a="antw" data-v="${v}">${avatar(e.last.me ? S.name || e.last.name : e.last.name)}<span><b>${e.last.me ? 'Du' : esc(e.last.name)}</b> ${esc(e.last.t)}</span></button>` : ''}`;
   };
+  /* Platzhalter in der Form der Seite, damit beim Laden nichts springt */
+  const skel = () => `<div class="sk" role="status"><span class="nur">Wird geladen</span>${'<p><i></i><span></span><b></b></p>'.repeat(4)}</div>`;
   const feedView = () => {
     const l = S.feed;
-    if (!l) return S.err.feed ? `<p class="note">${esc(TX(S.err.feed))}</p>` : '<p class="load">Wird geladen</p>';
+    if (!l) return S.err.feed ? `<p class="note">${esc(TX(S.err.feed))}</p>` : skel();
     if (!l.length)
       return `<p class="empty" style="padding:24px 0">Noch nichts Neues. Sobald deine Freunde etwas beenden, bewerten oder rezensieren, steht es hier.</p>`;
     let g = '';
@@ -2643,6 +2654,8 @@
       e = $('#chl'),
       c = id && chGet(id);
     if (!e || !c) return;
+    /* solange ein Finger auf einer Nachricht liegt, nicht neu zeichnen, sonst reißt das Wischen ab */
+    if (chHalt && Date.now() - chHalt < 3000) return void setTimeout(() => chatId() === id && chPaint(how), 500);
     let last = 0,
       day = '';
     const h = !c.list
@@ -2660,8 +2673,13 @@
               day = dd;
               last = d;
               const v = esc(m.id),
-                y = m.x && has(m.x);
-              return `${tag}${m.x ? `<div class="chx${m.me ? ' ich' : ''}"><button class="awk" data-a="chop" data-v="${v}">${cover(m.x)}<span><strong>${tt(m.x)}</strong><span class="mut">${m.x.author ? esc(m.x.author) : KD[m.x.type].one}</span>${m.x.rating ? stars(m.x.rating) : ''}</span></button>${m.err || (m.me ? m.out : !S.bl) ? '' : `<button class="rvd" data-a="${m.me ? 'chweg' : 'chmeld'}" data-v="${v}" aria-label="${m.me ? 'Diesen Titel löschen' : 'Melden oder blockieren'}">${ico('dots')}</button>`}${m.me ? '' : y ? `<p class="mut sm">${y.status === 'want' ? 'Auf deinem Merkzettel' : 'In deinem Regal'}</p>` : `<button class="btn w" data-a="chadd" data-v="${v}">Auf den Merkzettel</button>`}</div>` : ''}${m.t ? `<button class="chb${m.me ? ' ich' : ''}${m.out && !m.err ? ' weg' : ''}" data-a="cho" data-v="${v}">${esc(m.t)}</button>` : ''}${m.err ? `<p class="che"><span>Nicht gesendet.</span> <button data-a="chre" data-v="${v}">Noch einmal</button> <button data-a="chdel" data-v="${v}">Löschen</button></p>` : c.o === m.id ? `<p class="che${m.me ? '' : ' lks'}">${m.t ? `<button data-a="chcopy" data-v="${v}">Kopieren</button>` : ''}${m.me ? `<button data-a="chdel" data-v="${v}">Löschen</button>` : S.bl ? `<button data-a="chmeld" data-v="${v}">Melden oder blockieren</button>` : ''}</p>` : ''}`;
+                y = m.x && has(m.x),
+                /* nach links wischen: eigene löschen, fremde melden. Der Kreis bestätigt. */
+                geht = !m.out && !m.err && (m.me || S.bl),
+                wm = geht ? ` data-w="${v}"` : '',
+                zu = geht && c.w === m.id ? ' auf' : '',
+                wk = geht ? `<button class="wk" data-a="${m.me ? 'chdel' : 'chmeld'}" data-v="${v}" aria-label="${m.me ? 'Nachricht löschen' : 'Melden oder blockieren'}">${m.me ? ico('x') : '!'}</button>` : '';
+              return `${tag}${m.x ? `<div class="chx${m.me ? ' ich' : ''}${zu}"${wm}><button class="awk" data-a="chop" data-v="${v}">${cover(m.x)}<span><strong>${tt(m.x)}</strong><span class="mut">${m.x.author ? esc(m.x.author) : KD[m.x.type].one}</span>${m.x.rating ? stars(m.x.rating) : ''}</span></button>${m.me ? '' : y ? `<p class="mut sm">${y.status === 'want' ? 'Auf deinem Merkzettel' : 'In deinem Regal'}</p>` : `<button class="btn w" data-a="chadd" data-v="${v}">Auf den Merkzettel</button>`}${wk}</div>` : ''}${m.t ? `<div class="chy${m.me ? ' ich' : ''}${zu}"${wm}><button class="chb${m.me ? ' ich' : ''}${m.out && !m.err ? ' weg' : ''}" data-a="cho" data-v="${v}">${esc(m.t)}</button>${m.x ? '' : wk}</div>` : ''}${m.err ? `<p class="che"><span>Nicht gesendet.</span> <button data-a="chre" data-v="${v}">Noch einmal</button> <button data-a="chdel" data-v="${v}">Löschen</button></p>` : c.o === m.id ? `<p class="che${m.me ? '' : ' lks'}">${m.t ? `<button data-a="chcopy" data-v="${v}">Kopieren</button>` : ''}${m.me ? `<button data-a="chdel" data-v="${v}">Löschen</button>` : S.bl ? `<button data-a="chmeld" data-v="${v}">Melden oder blockieren</button>` : ''}</p>` : ''}`;
             })
             .join('') || `<p class="empty">Schreib die erste Nachricht oder schick mit dem Plus einen Titel.</p>`
         }`;
@@ -2738,6 +2756,83 @@
       for (const c of $('#cha0').children) c.setAttribute('aria-pressed', c === b);
       zeig();
     });
+  }
+  /* Nachricht nach links wischen: Sie rückt zur Seite, daneben erscheint der Kreis zum Bestätigen.
+     Ein Tipp daneben oder Wischen nach rechts schließt ihn. Während des Wischens bleibt der Baum unverändert, sonst bricht iOS ab. */
+  let chHalt = 0;
+  {
+    let w = null;
+    const zeig = (id) => {
+        const c = chatId() && chGet(chatId());
+        if (!c || c.w === id) return;
+        c.w = id;
+        for (const e of $('#chl')?.querySelectorAll('[data-w]') || []) e.classList.toggle('auf', e.dataset.w === id);
+        /* Vergleichsstand vergessen, damit das nächste Zeichnen die offene Nachricht kennt */
+        if ($('#chl')) $('#chl')._h = '';
+      },
+      los = (e) => {
+        e.style.transition = e.style.transform = '';
+        e.classList.remove('zieh');
+      },
+      an = (x, y, t) => {
+        const e = t.closest?.('#chl [data-w]');
+        if (w?.on) los(w.e);
+        w = null;
+        const c = chatId() && chGet(chatId());
+        if (c?.w && !t.closest?.('.wk')) {
+          zeig('');
+          /* neben den Kreis getippt: nur schließen */
+          halt();
+        }
+        if (e && !t.closest('.wk')) {
+          w = { e, x, y, on: false, d: 0 };
+          chHalt = Date.now();
+        }
+      },
+      /* der Tipp, der nur schließt oder das Wischen beendet, öffnet nichts */
+      halt = () => {
+        const h = (ev) => {
+          ev.stopPropagation();
+          ev.preventDefault();
+        };
+        addEventListener('click', h, { capture: true, once: true });
+        setTimeout(() => removeEventListener('click', h, { capture: true }), 420);
+      },
+      zieh = (x, y) => {
+        if (!w) return;
+        const dx = x - w.x,
+          dy = y - w.y;
+        if (!w.on) {
+          if (Math.abs(dy) > 12 || dx > 12) return (w = null);
+          if (dx > -10 || -dx < 1.5 * Math.abs(dy)) return;
+          w.on = true;
+          w.e.classList.add('zieh');
+        }
+        w.d = Math.min(0, dx);
+        w.e.style.transition = 'none';
+        w.e.style.transform = `translateX(${Math.max(-56, w.d) + Math.min(0, w.d + 56) * 0.2}px)`;
+      },
+      ab = () => {
+        chHalt = 0;
+        if (!w) return;
+        const { e, on, d } = w;
+        w = null;
+        if (!on) return;
+        los(e);
+        halt();
+        if (d < -34) {
+          zeig(e.dataset.w);
+          navigator.vibrate?.(8);
+        }
+      };
+    document.addEventListener('touchstart', (ev) => (ev.touches.length > 1 ? (w = null) : an(ev.touches[0].clientX, ev.touches[0].clientY, ev.target)), { passive: true });
+    document.addEventListener('touchmove', (ev) => zieh(ev.touches[0].clientX, ev.touches[0].clientY), { passive: true });
+    document.addEventListener('touchend', ab, { passive: true });
+    document.addEventListener('touchcancel', () => {
+      if (w) los(w.e);
+      w = null;
+      chHalt = 0;
+    }, { passive: true });
   }
   /* Tastatur offen: Das Gespräch nimmt genau den sichtbaren Bereich ein */
   function chFit() {
@@ -2840,6 +2935,7 @@
       if (S.feed !== undefined && JSON.stringify(n) === JSON.stringify(S.feed)) return;
       S.feed = n;
       if (n?.some((e) => e.rn != null)) S.re = true;
+      frSave();
     } catch (e) {
       if (S.feed) return;
       S.err.feed = netErr(e);
@@ -2882,9 +2978,9 @@
       ? S.feed === null
         ? inviteBlock()
         : feedView()
-      : (S.busy.fr && !fs
-          ? '<p class="load">Wird geladen</p>'
-          : S.err.fr
+      : Store.cloud && !fs && !S.err.fr
+        ? `<div class="fro sko" aria-hidden="true">${'<span></span>'.repeat(5)}</div>${skel()}`
+        : (S.err.fr
             ? `<p class="note">${esc(TX(S.err.fr))}</p>`
             : '<p class="empty" style="padding:24px 0">Noch ist niemand dabei. Verschicke einen Einladungslink, dann seht ihr gegenseitig euren Fortschritt.</p>') + inviteBlock()
   }`;
@@ -3104,7 +3200,8 @@
         .filter((e) => e[1])
         .sort((a, b) => b[1] - a[1]),
       gy = goalYear(),
-      has2 = !all && KS.some((k) => goal(gy, k));
+      has2 = !all && GKS.some((k) => goal(gy, k)),
+      sz = !!goal(gy, 'pages');
     const kv = (l, v) => `<div class="kv"><span class="mut">${l}</span><b class="num">${v}</b></div>`,
       kl = (l, x, v) =>
         `<button class="kv" data-a="go" data-v="t-${x.id}"><span class="mut">${l}</span><b>${tt(x)}${v ? `<span class="mut num" style="font-weight:400">, ${v}</span>` : ''}</b></button>`;
@@ -3144,18 +3241,18 @@
     all
       ? ''
       : S.ge
-        ? `<section class="sec">${goalHead(gy)}<form id="gf" class="fl" style="gap:14px"><div class="two" style="grid-template-columns:repeat(3,minmax(0,1fr))">${KS.map((k) => `<div><label class="lab" for="g-${k}">${KD[k].many}</label><input id="g-${k}" type="number" inputmode="numeric" min="0" max="999" value="${goal(gy, k) || ''}"></div>`).join('')}</div><button class="btn w">Ziel sichern</button></form></section>`
+        ? `<section class="sec">${goalHead(gy)}<form id="gf" class="fl" style="gap:14px"><div><span class="lab" id="gzl">Beim Lesen zählen</span><div class="seg" role="group" aria-labelledby="gzl">${[['book', 'Bücher'], ['pages', 'Seiten']].map(([k, t]) => `<button type="button" data-a="gz" data-v="${k}" aria-pressed="${(k === 'pages') === sz}">${t}</button>`).join('')}</div></div><div class="two" style="grid-template-columns:repeat(3,minmax(0,1fr))">${GKS.map((k) => `<div${k === (sz ? 'book' : 'pages') ? ' hidden' : ''}><label class="lab" for="g-${k}">${k === 'pages' ? 'Seiten' : KD[k].many}</label><input id="g-${k}" type="number" inputmode="numeric" min="0" max="${k === 'pages' ? 99999 : 999}" value="${goal(gy, k) || ''}"></div>`).join('')}</div><p class="mut sm" id="gzh"${sz ? '' : ' hidden'}>Es zählen die Seiten der Bücher, die du beendet hast.</p><button class="btn w">Ziel sichern</button></form></section>`
         : has2
-          ? `<section class="sec">${goalHead(gy)}${KS.filter((k) => goal(gy, k))
+          ? `<section class="sec">${goalHead(gy)}${GKS.filter((k) => goal(gy, k))
               .map((k) => `<div class="goal num">${goalBar(gy, k)}</div>`)
-              .join('')}${+gy === Y && KS.some((k) => inYear(gy, k) < goal(gy, k)) ? '<p class="mut sm" style="margin:-4px 0 18px">Der Strich zeigt, wo du heute sein müsstest.</p>' : ''}<button class="btn s" data-a="ge">Ziel ändern</button></section>`
+              .join('')}${+gy === Y && GKS.some((k) => inYear(gy, k) < goal(gy, k)) ? '<p class="mut sm" style="margin:-4px 0 18px">Der Strich zeigt, wo du heute sein müsstest.</p>' : ''}<button class="btn s" data-a="ge">Ziel ändern</button></section>`
           : +gy >= Y
             ? `<section class="sec">${goalHead(gy)}<p class="mut" style="margin:-6px 0 14px">Wie viele Bücher, Filme und Serien nimmst du dir vor?</p><button class="btn s" data-a="ge">Ziel setzen</button></section>`
             : '';
     if (none())
       return `<div class="top" style="margin-bottom:18px"><h1>Statistik</h1></div><div class="beg"><h2>Noch keine Zahlen</h2><p class="mut">Sobald du etwas einträgst, siehst du hier dein Jahr: Seiten, Genres und Bewertungen.</p>${firstBtn}</div>${zg}`;
-    return `<div class="top" style="margin-bottom:18px"><h1>Statistik</h1></div>
-  <div class="chips" style="margin-bottom:26px">${[...years, 'all'].map((y) => `<button class="chip num" data-a="year" data-v="${y}" aria-pressed="${S.year === y}">${y === 'all' ? 'Gesamt' : y}</button>`).join('')}</div>
+    return `<div class="top" style="margin-bottom:18px"><h1 class="hy"><span>Statistik</span> <select id="yr" aria-label="Jahr der Statistik">${['all', ...years].map((y) => `<option value="${y}"${S.year === String(y) ? ' selected' : ''}>${y === 'all' ? 'Gesamt' : y}</option>`).join('')}</select></h1></div>
+  
   <div aria-live="polite"><p style="font-size:18px;font-weight:600">${hl}</p><p class="fig num" data-n="${hv}" data-k="0">${nf(hv)}</p><p class="mut" style="margin-top:8px">${sub}</p></div>
   <div class="bars${on != null && on >= 0 ? ' on' : ''}">${vals
     .map(
@@ -3334,7 +3431,9 @@
       R.bb && ['Bestes Buch', KEEP(tn(R.bb))],
       R.bf && ['Bester Film', KEEP(tn(R.bf))],
       R.bs && ['Beste Serie', KEEP(tn(R.bs))],
-      goal(R.y, 'book') && ['Ziel', `${R.bk.length} von ${goal(R.y, 'book')} Büchern`],
+      goal(R.y, 'pages')
+        ? ['Ziel', `${nf(R.pages)} von ${nf(goal(R.y, 'pages'))} Seiten`]
+        : goal(R.y, 'book') && ['Ziel', `${R.bk.length} von ${goal(R.y, 'book')} Büchern`],
     ].filter(Boolean);
   const marks = () => {
     const e = $('.story');
@@ -3877,6 +3976,7 @@
     if (t) a.setAttribute('aria-label', TX('Freunde' + t));
     else a.removeAttribute('aria-label');
   }
+  let wisch = '';
   function render(bg) {
     if (D) {
       if (bg === true) {
@@ -3974,9 +4074,17 @@
         (ae.id
           ? '#' + CSS.escape(ae.id)
           : ae.dataset?.a && `[data-a="${ae.dataset.a}"][data-v="${CSS.escape(ae.dataset.v || '')}"]`),
-      rowx = cur === r ? [...app.querySelectorAll('.row,.chips,.rcs,.fro')].map((e) => [e.id, e.scrollLeft]) : [];
+      rowx = cur === r ? [...app.querySelectorAll('.row,.chips,.rcs,.fro,.nowr')].map((e) => [e.id, e.scrollLeft]) : [];
     const first = cur !== r;
-    app.classList.toggle('in', first || !!fx);
+    /* nach dem Wischen kommt die ganze Seite von der Seite herein, ohne das übliche Einblenden */
+    app.classList.remove('wl', 'wr');
+    app.classList.toggle('in', (first && !wisch) || !!fx);
+    if (first && wisch) {
+      app.style.transition = app.style.transform = app.style.opacity = '';
+      void app.offsetWidth;
+      app.classList.add(wisch);
+    }
+    wisch = '';
     const mv = first || fx;
     fx = 0;
     swap(h);
@@ -4000,7 +4108,7 @@
     else barSet(barOff);
     lastY = scrollY;
     /* Reihen behalten ihre Position, nur neue ähnliche Titel beginnen links */
-    app.querySelectorAll('.row,.chips,.rcs,.fro').forEach((e, i) => {
+    app.querySelectorAll('.row,.chips,.rcs,.fro,.nowr').forEach((e, i) => {
       if (rowx[i]?.[1] && rowx[i][0] === e.id && !(simNew && e.id === 'simr')) e.scrollLeft = rowx[i][1];
     });
     if (/^chat-/.test(r)) {
@@ -4520,20 +4628,63 @@
     }
     return n;
   }
+  /* Freunde sofort zeigen: Der letzte Stand von Freunden und Neuigkeiten liegt auf dem Gerät, höchstens sieben Tage alt.
+     Beim Öffnen steht er gleich da, der neue kommt still nach. Beim Abmelden löscht reset() ihn. */
+  const frKey = () => 'stapel-freunde:' + Store.user?.id;
+  function frSave() {
+    if (!S.ready || !Store.user || !S.friends || !S.feed) return;
+    try {
+      const t = JSON.stringify({ at: Date.now(), f: S.friends, n: S.feed });
+      t.length < 4e5 ? localStorage.setItem(frKey(), t) : localStorage.removeItem(frKey());
+    } catch {}
+  }
+  function frRead() {
+    if (!Store.cloud || !Store.user || S.friends || S.feed !== undefined) return;
+    try {
+      const c = JSON.parse(localStorage.getItem(frKey()) || 'null');
+      if (!c || !(Date.now() - c.at < 6048e5) || !Array.isArray(c.f) || !Array.isArray(c.n)) return;
+      S.friends = c.f;
+      S.feed = c.n;
+      if (c.n.some((e) => e.rn != null)) S.re = true;
+    } catch {}
+  }
+  /* kurz nach dem Start im Hintergrund, samt der ersten Cover, damit beim Öffnen nichts mehr nachkommt */
+  async function frAhead() {
+    if (!S.ready || S.view || route() === 'freunde') return;
+    await Promise.all([loadFriends(), loadFeed()]);
+    const kind = S.fk;
+    for (const e of (S.feed || []).filter((e) => e.x && (!kind || e.x.type === kind)).slice(0, 8)) {
+      const u = picOf(e.x);
+      if (!u || seen.has(u)) continue;
+      const i = new Image();
+      if (cors(u)) i.crossOrigin = 'anonymous';
+      i.onload = () => i.naturalWidth > 9 && seen.add(u);
+      i.src = u;
+    }
+  }
+  addEventListener('pagehide', frSave);
+  document.addEventListener('visibilitychange', () => document.hidden && frSave());
   async function loadFriends() {
-    if (!Store.cloud) return;
-    load(
+    if (!Store.cloud || (S.busy.fr && !S.friends)) return;
+    return load(
       'fr',
       'x',
       async () => {
-        S.inv ||= await Store.openInvite().catch(() => null);
-        return Store.friends();
+        try {
+          const [l, inv] = await Promise.all([Store.friends(), S.inv || Store.openInvite().catch(() => null)]);
+          S.inv ||= inv;
+          return l;
+        } catch (e) {
+          if (!S.friends) S.err.fr = netErr(e);
+          throw e;
+        }
       },
       (l) => {
         S.friends = l;
         if (S.fr && !l.some((f) => f.id === S.fr)) S.fr = null;
+        frSave();
       },
-      !!S.friends,
+      !!S.friends || !/^freunde/.test(route()),
     );
   }
   /* offene Empfehlungen holen. S.recIn bleibt leer (null), solange die Datenbank das noch nicht kann. */
@@ -5268,7 +5419,14 @@
     ge() {
       S.ge = true;
       render();
-      $('#g-book')?.focus();
+      $(goal(goalYear(), 'pages') ? '#g-pages' : '#g-book')?.focus();
+    },
+    /* nur umblenden, nicht neu zeichnen, sonst ginge Getipptes verloren */
+    gz(v) {
+      for (const b of document.querySelectorAll('[data-a=gz]')) b.setAttribute('aria-pressed', b.dataset.v === v);
+      for (const k of ['book', 'pages']) $('#g-' + k).parentNode.hidden = k !== v;
+      $('#gzh').hidden = v !== 'pages';
+      $('#g-' + v).focus();
     },
     recap() {
       S.ry = S.year !== 'all' && route() === 'statistik' ? S.year : String(GY());
@@ -5458,15 +5616,7 @@
         toast('Kopieren hat nicht geklappt.');
       }
     },
-    chweg(v) {
-      const m = chGet(chatId()).list?.find((m) => m.id === v);
-      if (!m?.x) return;
-      sheet(
-        `<h2>Diesen Titel löschen?</h2><div class="awk">${cover(m.x)}<div><strong>${tt(m.x)}</strong><span class="mut">${m.x.author ? esc(m.x.author) : KD[m.x.type].one}</span></div></div><p class="mut" style="margin:16px 0 18px">Die Nachricht verschwindet bei euch beiden.</p><button class="btn w" data-a="chdel" data-v="${esc(v)}">Löschen</button>`,
-      );
-    },
     async chdel(v) {
-      unsheet();
       const id = chatId(),
         c = chGet(id);
       if (c.out.some((m) => m.id === v)) {
@@ -5587,12 +5737,17 @@
       render();
     },
     /* Stand direkt im Regal eintragen */
+    /* der Seitenwechsel schließt das Fenster */
+    standauf(v) {
+      S.from = route();
+      go('t-' + v);
+    },
     stand(v) {
       const x = lib()[v];
       if (!x) return;
       const p = inPct(x);
       sheet(
-        `<h2>Wie weit bist du?</h2><p class="mut" style="margin:4px 0 18px">${tt(x)}</p><form id="stf" data-id="${esc(v)}"><label class="stl num">${p ? '' : '<span>Seite</span>'}<input id="stn" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5" value="${posIn(x)}">${p ? '<span>% geschafft</span>' : `<span>von ${nf(total(x))}</span>`}</label><p class="sm" id="sterr" role="alert"></p><div class="stb"><button class="btn">Speichern</button><button class="btn s" type="button" data-a="standfin" data-v="${esc(v)}">Ausgelesen</button></div></form>`,
+        `<h2>Wie weit bist du?</h2><div class="awk stt">${cover(x)}<div><strong>${tt(x)}</strong><span class="mut">${esc(x.author)}</span></div></div><form id="stf" data-id="${esc(v)}"><label class="stl num">${p ? '' : '<span>Seite</span>'}<input id="stn" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5" value="${posIn(x)}">${p ? '<span>% geschafft</span>' : `<span>von ${nf(total(x))}</span>`}</label><p class="sm" id="sterr" role="alert"></p><div class="stb"><button class="btn">Speichern</button><button class="btn s" type="button" data-a="standauf" data-v="${esc(v)}">Buch öffnen</button></div><button class="btn s w stf2" type="button" data-a="standfin" data-v="${esc(v)}">Ausgelesen</button></form>`,
       );
       $('#stn').focus({ preventScroll: true });
     },
@@ -6648,7 +6803,7 @@
       h = `<div class="dth"><b>Deine Sammlung</b><span class="mut sm num">${dkN(p)} von ${DMAX} aufgestellt</span><button data-a="dkx">Fertig</button></div><div class="dti" id="dti">${DKF.map(feld).join('')}</div><div class="dtf">${
       s
         ? `<div><b>${s.n}</b><small>${s.t}</small>${dkGot(s.k) ? '' : b ? `<small class="num">${nf(a)} von ${nf(b)}</small>` : '<small>Setz dir dafür in der Statistik ein Jahresziel.</small>'}</div>${dkGot(s.k) ? `<button data-a="dkput">${set.has(s.k) ? 'Wegstellen' : FISCH.includes(s.k) && p.some((q) => FISCH.includes(q.k)) ? 'Austauschen' : 'Aufstellen'}</button>` : ''}`
-        : '<div><small>Tipp ein Stück an oder zieh es nach oben ins Regal.</small></div>'
+        : '<div><small>Tipp ein Andenken an oder zieh es nach oben ins Regal.</small></div>'
     }</div><div class="dtw" role="group" aria-label="Form und Holz des Regals">${formSeg()}<b></b>${holzBtn()}</div><div class="dtd">Hier loslassen, um es wegzustellen</div>`;
     if (!e) {
       document.body.insertAdjacentHTML('beforeend', '<div id="dktray" role="region"></div>');
@@ -7114,7 +7269,7 @@
       `<h2>Neu für dein Regal</h2><div class="dkn${set.length > 1 ? ' vi' : ''}">${set
         .slice(0, 6)
         .map((k) => `<div>${dkMini(k, set.length > 1 ? 74 : 130, set.length > 1 ? 84 : 150)}<b>${dkDef(k).n}</b><small>${dkDef(k).t}</small></div>`)
-        .join('')}</div>${voll ? '<p class="mut sm" style="margin:0 0 16px;text-align:center">Zehn Stücke stehen schon da. In deiner Sammlung kannst du tauschen.</p><button class="btn w" data-a="unsheet">Alles klar</button>' : `<button class="btn w" data-a="dkneu" data-v="${set.slice(0, 6).join(',')}">Ins Regal stellen</button><button class="btn s w" data-a="unsheet" style="margin-top:10px">Später</button>`}`,
+        .join('')}</div>${voll ? '<p class="mut sm" style="margin:0 0 16px;text-align:center">Zehn Andenken stehen schon da. In deiner Sammlung kannst du tauschen.</p><button class="btn w" data-a="unsheet">Alles klar</button>' : `<button class="btn w" data-a="dkneu" data-v="${set.slice(0, 6).join(',')}">Ins Regal stellen</button><button class="btn s w" data-a="unsheet" style="margin-top:10px">Später</button>`}`,
     );
   }
   setInterval(dkCheck, 2000);
@@ -7569,7 +7724,7 @@
     fbDraft('');
     /* angefangene Kurzrezensionen bleiben nicht auf dem Gerät */
     try {
-      for (const k of Object.keys(localStorage)) if (k.startsWith('stapel-rv:')) localStorage.removeItem(k);
+      for (const k of Object.keys(localStorage)) if (/^stapel-(rv|freunde):/.test(k)) localStorage.removeItem(k);
       localStorage.removeItem('stapel-genre');
     } catch {}
     S.fl = {};
@@ -7586,6 +7741,82 @@
     go('d-' + id);
   }
   /* schon im Bereich: noch einmal unten tippen scrollt nach oben */
+  /* Wischen wechselt zwischen den vier Bereichen im Menü, nur auf deren erster Seite. Nicht vom Bildschirmrand aus, dort gehört
+     die Geste dem Handy, und nicht über Reihen, die sich selbst wischen lassen, Reglern, Feldern und Dekostücken.
+     Alles passiv: Das Scrollen wartet nie auf diese Prüfung. */
+  {
+    const TABS = ['regal', 'entdecken', 'freunde', 'statistik'];
+    let w = null;
+    const frei = () =>
+        S.ready && !S.view && !D && !dkPre && !S.dkt && !S.edit && !S.gm && S.find == null && !S.ge && !$('#sheet') && !$('#tour') && !(route() === 'freunde' && S.fr) && !(window.visualViewport?.scale > 1.01),
+      eigen = (e) => {
+        if (e.closest('input,select,textarea,.dk,.st[role=slider]')) return true;
+        for (; e && e !== app; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return true;
+        return false;
+      },
+      los = (ms) => {
+        app.style.transition = ms ? `transform ${ms}ms ease-out, opacity ${ms}ms ease-out` : '';
+        app.style.transform = app.style.opacity = '';
+        if (ms) setTimeout(() => !w && (app.style.transition = ''), ms + 30);
+      };
+    app.addEventListener(
+      'touchstart',
+      (ev) => {
+        const q = ev.touches[0];
+        if (w?.on) los(0);
+        w = null;
+        if (ev.touches.length > 1 || q.clientX < 28 || q.clientX > innerWidth - 28 || !TABS.includes(route()) || !frei() || eigen(ev.target)) return;
+        w = { x: q.clientX, y: q.clientY, i: TABS.indexOf(route()), t: performance.now(), on: false, d: 0, sy: scrollY };
+      },
+      { passive: true },
+    );
+    app.addEventListener(
+      'touchmove',
+      (ev) => {
+        if (!w) return;
+        const q = ev.touches[0],
+          x = q.clientX - w.x,
+          y = q.clientY - w.y;
+        if (!w.on) {
+          if (Math.abs(y) > 14 || D || dkPre?.go) return (w = null);
+          if (Math.abs(x) < 14 || Math.abs(x) < 1.8 * Math.abs(y)) return;
+          w.on = true;
+          quiet = performance.now() + 900;
+        }
+        w.v = (q.clientX - (w.l ?? w.x)) / Math.max(1, performance.now() - (w.lt ?? w.t));
+        w.l = q.clientX;
+        w.lt = performance.now();
+        w.d = x;
+        const da = TABS[w.i + (x < 0 ? 1 : -1)];
+        app.style.transition = 'none';
+        app.style.transform = `translateX(${(x * (da ? 0.45 : 0.12)).toFixed(1)}px)`;
+        app.style.opacity = da ? Math.max(0.35, 1 - Math.abs(x) / 420).toFixed(2) : '';
+      },
+      { passive: true },
+    );
+    const ende = (ev) => {
+      if (!w) return;
+      const { on, d: x, v = 0, i } = w,
+        z = TABS[i + (x < 0 ? 1 : -1)];
+      w = null;
+      if (!on) return;
+      /* sonst zählt das Loslassen noch als Tipp auf das, was darunter liegt */
+      const halt = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+      };
+      addEventListener('click', halt, { capture: true, once: true });
+      setTimeout(() => removeEventListener('click', halt, { capture: true }), 60);
+      const weit = Math.abs(x) > Math.min(110, innerWidth * 0.26) || (Math.abs(x) > 36 && Math.abs(v) > 0.45 && v < 0 === x < 0);
+      if (ev.type === 'touchcancel' || !z || !weit || !frei()) return los(200);
+      /* die Verschiebung räumt render() weg, sonst blitzt die alte Seite noch einmal auf */
+      wisch = x < 0 ? 'wl' : 'wr';
+      go(z);
+      setTimeout(() => wisch && ((wisch = ''), los(0)), 500);
+    };
+    app.addEventListener('touchend', ende, { passive: true });
+    app.addEventListener('touchcancel', ende, { passive: true });
+  }
   $('nav').addEventListener('click', (e) => {
     const a = e.target.closest('a');
     if (!a) return;
@@ -7700,11 +7931,13 @@
       render();
     }
     if (f.id === 'gf') {
-      const y = goalYear();
+      const y = goalYear(),
+        inS = !$('#g-pages').parentNode.hidden;
       S.goals = {
         ...S.goals,
         [y]: {
-          book: num($('#g-book').value, 1000) || 0,
+          book: inS ? 0 : num($('#g-book').value, 1000) || 0,
+          ...(inS ? { pages: num($('#g-pages').value, 100000) || 0 } : {}),
           film: num($('#g-film').value, 1000) || 0,
           series: num($('#g-series').value, 1000) || 0,
         },
@@ -7838,6 +8071,10 @@
       S.fa.sort = t.value;
       t.blur();
       render();
+    }
+    if (t.id === 'yr') {
+      t.blur();
+      A.year(t.value);
     }
     if (t.id === 'gy') {
       S.gn = t.value;
@@ -8542,6 +8779,7 @@
     try {
       if (!S.rvs && Store.user && localStorage.getItem('stapel-kann-rv') === Store.user.id) S.rvs = [];
     } catch {}
+    frRead();
     render();
     Store.profile()
       .then((n) => {
@@ -8559,7 +8797,7 @@
       })
       .catch(() => {});
     /* für den Punkt bei neuen Herzen, erst wenn der Start durch ist */
-    setTimeout(() => S.feed === undefined && loadFeed(), 4000);
+    setTimeout(frAhead, S.friends ? 3000 : 900);
     relayOn();
     firstTour();
     await takeInvite();

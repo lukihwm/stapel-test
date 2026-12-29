@@ -436,42 +436,40 @@ input[type='range']::-moz-range-thumb {
   font-size: 13px;
 }
 .nowl {
-  max-width: 640px;
-  margin-bottom: 14px;
+  margin-bottom: 20px;
 }
 .nowl h2 {
-  margin-bottom: 4px;
+  margin-bottom: 10px;
   color: var(--mut);
   font-size: 14px;
   font-weight: 450;
   letter-spacing: 0;
 }
+/* laufende Titel nebeneinander, bei vielen lässt sich die Reihe wischen */
+.nowr {
+  display: flex;
+  gap: 16px;
+  margin: 0 -20px;
+  padding: 2px 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
 .now {
-  position: relative;
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
-  gap: 13px;
-  align-items: center;
-  min-height: 50px;
+  flex: none;
+  width: 64px;
 }
-/* die ganze Zeile öffnet das Buch, nur der Stand hat seinen eigenen Knopf */
-.nowo {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
+.now .bar {
+  margin: 8px 0 0;
 }
-.nowp {
-  color: var(--mut);
-  font-size: 14px;
-  white-space: nowrap;
+.stt {
+  grid-template-columns: 54px minmax(0, 1fr);
+  margin: 16px 0 20px;
 }
-button.nowp {
-  position: relative;
-  z-index: 2;
-  min-height: 48px;
-  padding-left: 14px;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.stt .mut {
+  display: block;
+}
+.stf2 {
+  margin-top: 10px;
 }
 .prow {
   display: flex;
@@ -512,14 +510,6 @@ button.nowp {
 }
 #sterr:not(:empty) {
   margin-top: 10px;
-}
-.now strong {
-  overflow: hidden;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .bar {
   display: block;
@@ -3952,7 +3942,8 @@ nav a.dot::after {
 }
 
 /* Jahr des Jahresziels: sieht aus wie Teil der Überschrift */
-h2 select#gy {
+h2 select#gy,
+#yr {
   width: auto;
   min-height: 0;
   margin: -6px 0 -6px 4px;
@@ -4325,11 +4316,6 @@ h2 select#gy {
   display: flex;
   margin-top: 6px;
 }
-.chx .rvd {
-  grid-column: 2;
-  height: auto;
-  margin: -12px -14px -12px 0;
-}
 .chx .btn {
   min-height: 44px;
   margin: 12px 0 0;
@@ -4446,4 +4432,212 @@ h2 select#gy {
 }
 .fdk {
   margin-top: 22px;
+}
+/* Platzhalter auf der Freundesseite. Erst nach kurzem Warten sichtbar, bei schnellem Netz sieht man sie nie. */
+.sk,
+.sko {
+  animation: skel 1.6s 0.15s ease-in-out infinite both;
+}
+.sko > span {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  margin: 0 2px 26px;
+  border-radius: 50%;
+  background: var(--field);
+}
+.sk p {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 46px;
+  gap: 14px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sk i {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--field);
+}
+.sk span:not(.nur) {
+  height: 44px;
+  margin-right: 24%;
+  border-radius: 10px;
+  background: var(--field);
+}
+.sk b {
+  height: 68px;
+  border-radius: 6px;
+  background: var(--field);
+}
+@keyframes skel {
+  0% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk,
+  .sko {
+    animation: none;
+  }
+}
+/* Wischen zwischen den Bereichen */
+#app.wl {
+  animation: wl 0.26s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+#app.wr {
+  animation: wr 0.26s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes wl {
+  from {
+    transform: translateX(26vw);
+    opacity: 0.25;
+  }
+}
+@keyframes wr {
+  from {
+    transform: translateX(-26vw);
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app.wl,
+  #app.wr {
+    animation: none;
+  }
+}
+/* Sammlung: Die Markierung hält Abstand zu Überschrift und Rand, lange Namen passen hinein */
+.df {
+  padding: 11px 8px 8px;
+}
+.df > b {
+  left: 8px;
+  margin-bottom: 9px;
+}
+.df > div {
+  gap: 2px;
+}
+.df button {
+  width: auto;
+  min-width: 80px;
+  height: 96px;
+  padding: 8px 10px 9px;
+}
+.fg button {
+  min-width: 70px;
+  padding: 4px 6px 8px;
+}
+/* Nachricht nach links wischen */
+#chl {
+  overflow-x: hidden;
+}
+.chy {
+  position: relative;
+  display: flex;
+  align-self: flex-start;
+  max-width: 78%;
+}
+.chy.ich {
+  align-self: flex-end;
+}
+.chy .chb {
+  max-width: 100%;
+}
+.chx {
+  position: relative;
+}
+.chx,
+.chy {
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.chx.auf,
+.chy.auf {
+  transform: translateX(-56px);
+}
+.chx.auf:not(.ich),
+.chy.auf:not(.ich) {
+  transform: translateX(-10px);
+}
+.wk {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: calc(50% - 22px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: light-dark(#e23b3b, #e5484d);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 750;
+  opacity: 0;
+  scale: 0.5;
+  pointer-events: none;
+  /* sonst zählt im Raster der Karte ihr Innenrand mit */
+  grid-column: auto !important;
+  transition:
+    opacity 0.16s,
+    scale 0.22s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+:not(.ich) > .wk {
+  background: var(--faint);
+  color: var(--ink);
+}
+.wk svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 2.6;
+}
+.zieh .wk {
+  opacity: 0.6;
+  scale: 0.8;
+}
+.auf .wk,
+.wk:focus-visible {
+  opacity: 1;
+  scale: 1;
+  pointer-events: auto;
+}
+:is(.chx, .chy):has(.wk:focus-visible) {
+  transform: translateX(-56px);
+}
+/* am Computer erscheint der Kreis beim Überfahren vor der Nachricht */
+@media (hover: hover) and (pointer: fine) {
+  .ich > .wk {
+    left: auto;
+    right: calc(100% + 10px);
+  }
+  :is(.chx, .chy):hover > .wk {
+    opacity: 1;
+    scale: 0.8;
+    pointer-events: auto;
+  }
+  .chx .wk::before,
+  .chy .wk::before {
+    content: '';
+    position: absolute;
+    inset: -14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chx,
+  .chy,
+  .wk {
+    transition: none;
+  }
+}
+.hy {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#yr {
+  font-size: 20px;
 }
