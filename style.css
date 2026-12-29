@@ -4827,17 +4827,21 @@ h2 select#gy,
   color: var(--ink);
   background: var(--bg);
 }
+#np {
+  display: none;
+}
 /* Menü unten: schwebt halbtransparent über dem Inhalt. Ab 900 Punkten steht es wie bisher links am Rand. */
 @media (max-width: 899.98px) {
   nav {
     left: 16px;
     right: 16px;
-    bottom: calc(10px + env(safe-area-inset-bottom) * 0.4);
+    /* knapp über dem Strich von iOS */
+    bottom: max(8px, env(safe-area-inset-bottom) - 19px);
     max-width: 460px;
     margin-inline: auto;
-    padding: 6px;
+    padding: 4px;
     border: 0;
-    border-radius: 33px;
+    border-radius: 27px;
     background: light-dark(#ffffffb8, #2d293bb0);
     -webkit-backdrop-filter: blur(22px) saturate(1.7);
     backdrop-filter: blur(22px) saturate(1.7);
@@ -4847,23 +4851,39 @@ h2 select#gy,
       0 0 0 0.5px light-dark(#0000001a, #0000);
   }
   nav a {
-    padding: 7px 0 6px;
-    font-size: 12px;
-    border-radius: 27px;
+    position: relative;
+    gap: 0;
+    padding: 4px 0;
+    font-size: 11.5px;
+    line-height: 14px;
+    border-radius: 23px;
     color: light-dark(#4a4a4a, #c3bed0);
-    transition: background 0.2s;
+    transition: color 0.25s;
   }
-  nav a[aria-current] {
+  #np {
+    display: block;
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    bottom: 4px;
+    width: calc((100% - 8px) / 4);
+    border-radius: 23px;
     background: light-dark(#00000012, #ffffff1f);
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
   }
   nav a.dot::after {
-    top: 6px;
+    top: 3px;
   }
   #home {
-    bottom: calc(86px + env(safe-area-inset-bottom));
+    bottom: calc(72px + env(safe-area-inset-bottom) * 0.3);
   }
   #toast {
-    bottom: calc(94px + env(safe-area-inset-bottom));
+    bottom: calc(76px + env(safe-area-inset-bottom) * 0.3);
+  }
+  .gmb {
+    bottom: calc(72px + env(safe-area-inset-bottom) * 0.3);
   }
 }
 /* wer am Handy weniger Durchsicht eingestellt hat, bekommt eine deckende Leiste */

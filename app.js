@@ -290,13 +290,18 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '29.12.2026, 18:04 Uhr (Test mit Chat)';
+  const VERSION = '29.12.2026, 18:46 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
      dann stehen sie nur unter „Was ist neu“. 'symbol' steht beim neuen Logo, siehe symOld.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 59,
+      d: '2026-12-29',
+      l: [['star', 'Menü in Bewegung', 'Die Markierung gleitet beim Wechseln mit.', 'klein']],
+    },
     {
       n: 58,
       d: '2026-12-29',
@@ -4296,9 +4301,7 @@
       render.t = setTimeout(() => app.classList.remove('in'), 1700);
       count();
     }
-    document
-      .querySelectorAll('nav a')
-      .forEach((a) => (a.hash === '#' + S.tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+    navTo(S.tab);
     const goal0 = first && /^[td]-/.test(r) && again2 !== r ? 0 : keep;
     if (Math.abs(scrollY - goal0) > 1) scrollTo(0, goal0);
     if (first || goal0 < 90) bar(true);
@@ -8219,6 +8222,57 @@
     S.manual = id;
     go('d-' + id);
   }
+  /* Fläche hinter dem gewählten Bereich im Menü. Beim Tippen gleitet sie hinüber und dehnt sich dabei, beim Wischen folgt sie dem
+     Finger (`npDrag`) und läuft nach dem Loslassen mit der Seite aus. Bewegt wird nur `transform`, damit es auch flüssig bleibt,
+     während die neue Seite entsteht. */
+  const np = document.createElement('i');
+  np.id = 'np';
+  $('nav').prepend(np);
+  let npi = -1,
+    npa = null,
+    npd = false;
+  const npx = (i, x = 1, y = 1) => `translate3d(${(i * 100).toFixed(2)}%,0,0) scale(${x},${y})`;
+  function npGo(i, ms) {
+    if (i === npi && !npd) return;
+    const breit = np.offsetWidth,
+      von = npi >= 0 && breit ? new DOMMatrix(getComputedStyle(np).transform).m41 / breit : i,
+      w = i - von,
+      s = Math.sign(w),
+      a = Math.min(2, Math.abs(w));
+    npa?.cancel();
+    npa = null;
+    npi = i;
+    npd = false;
+    np.style.opacity = i < 0 ? 0 : 1;
+    if (i < 0) return;
+    np.style.transform = npx(i);
+    if (a < 0.01 || calm()) return;
+    npa = ms
+      ? np.animate([{ transform: npx(von) }, { transform: npx(i) }], { duration: ms, easing: 'cubic-bezier(.22,.7,.3,1)' })
+      : np.animate(
+          [
+            { transform: npx(von), easing: 'cubic-bezier(.45,.05,.75,.6)' },
+            { transform: npx(von + w * 0.55, 1 + 0.2 * a, 0.9), offset: 0.36, easing: 'cubic-bezier(.2,.5,.4,1)' },
+            { transform: npx(i + 0.03 * s, 1.01, 1.02), offset: 0.74, easing: 'ease-in-out' },
+            { transform: npx(i) },
+          ],
+          { duration: 360 + 50 * a },
+        );
+  }
+  function npDrag(i) {
+    npa?.cancel();
+    npa = null;
+    npd = true;
+    np.style.transform = npx(clamp(0, i, 3));
+  }
+  function navTo(z, ms) {
+    const l = [...document.querySelectorAll('nav a')];
+    for (const a of l) a.hash === '#' + z ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+    npGo(
+      l.findIndex((a) => a.hash === '#' + z),
+      ms,
+    );
+  }
   /* schon im Bereich: noch einmal unten tippen scrollt nach oben */
   /* Wischen wechselt zwischen den vier Bereichen im Menü, nur auf deren erster Seite. Die Nachbarseite liegt als #nb daneben und
      bewegt sich mit, beide hängen am Finger. Nicht vom Bildschirmrand aus, dort gehört die Geste dem Handy, und nicht über Reihen,
@@ -8273,6 +8327,7 @@
         s = w?.s || nb?.s;
       app.style.transition = v;
       app.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
+      if (!ms && w) npDrag(w.i - (nb ? x / (innerWidth + FUGE) : 0));
       if (!nb) return;
       nb.e.style.transition = v;
       nb.e.style.transform = `translate3d(${(x - s * (innerWidth + FUGE)).toFixed(1)}px,0,0)`;
@@ -8349,10 +8404,11 @@
         z = nb?.z;
       stell(weit ? s * (innerWidth + FUGE) : 0, ms);
       if (!weit) {
+        npGo(npi, ms);
         lauf = setTimeout(weg, ms + 20);
         return;
       }
-      document.querySelectorAll('nav a').forEach((a) => (a.hash === '#' + z ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+      navTo(z, ms);
       lauf = setTimeout(() => {
         if (route() !== cur || !frei()) return weg();
         wisch = { box: nb.box, h: nb.h, ende: weg };
@@ -8377,7 +8433,9 @@
       toTop = true;
       return render();
     }
-    if (a.hash !== '#' + route() || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    /* die Fläche läuft schon los, bevor die Seite fertig ist */
+    if (a.hash !== '#' + route()) return navTo(a.hash.slice(1));
     e.preventDefault();
     scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
   });
