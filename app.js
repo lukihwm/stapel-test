@@ -10,8 +10,8 @@
     KEEP = (s) => '\u0001' + String(s ?? '').replace(MARK, '') + '\u0002',
     TX = (s) => (LG ? LG.text(String(s ?? '')) : String(s ?? '')).replace(MARK, ''),
     /* fertige Texte in beiden Sprachen aus datenschutz.html, gehen nicht durch die Übersetzung */
-    RAW = '<i data-raw></i>',
-    HTML = (h) => (LG ? LG.html(h) : h).replace(MARK, '').replace(RAW, () => S.ds || '');
+    RAW = (k) => `<i data-raw="${k}"></i>`,
+    HTML = (h) => (LG ? LG.html(h) : h).replace(MARK, '').replace(/<i data-raw="(\w+)"><\/i>/, (_, k) => S[k] || '');
   const esc = (s) => {
     const t = String(s ?? '')
       .replace(MARK, '')
@@ -245,6 +245,16 @@
     wf: 'all',
     gf: 'all',
     gm: false,
+    /* gewählte eigene Liste auf dem Merkzettel */
+    ls: '',
+    /* Neuigkeiten: alle, book, film oder series. Die Wahl bleibt je Gerät. */
+    fk: (() => {
+      try {
+        return /^(book|film|series)$/.exec(localStorage.getItem('stapel-news'))?.[0] || '';
+      } catch {
+        return '';
+      }
+    })(),
     fl: {},
     recIn: null,
     rq: null,
@@ -278,13 +288,28 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '28.12.2026, 13:20 Uhr (Test mit Chat)';
+  const VERSION = '29.12.2026, 14:45 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
      dann stehen sie nur unter „Was ist neu“. 'symbol' steht beim neuen Logo, siehe symOld.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 54,
+      d: '2026-12-29',
+      l: [
+        ['list', 'Eigene Listen', 'Teil deinen Merkzettel auf, zum Beispiel für den Urlaub.'],
+        ['find', 'Neuigkeiten filtern', 'Unter „Freunde“ nur Bücher, Filme oder Serien zeigen.'],
+        ['star', 'Weichere dunkle Ansicht', 'Dunkles Violett statt Schwarz.', 'klein'],
+        ['send', 'Titel schicken', 'Beim Schicken nach Büchern, Filmen oder Serien wählen.', 'klein'],
+      ],
+    },
+    {
+      n: 53,
+      d: '2026-12-28',
+      l: [['ok', 'Lesbarer und mit Regeln', 'Neu unter „Mehr“: die Regeln für alles, was Freunde sehen.', 'klein']],
+    },
     {
       n: 52,
       d: '2026-12-28',
@@ -1084,6 +1109,8 @@
     !!DKO && S.ready && !S.view && route() === 'regal' && S.kind === 'book' && S.shelf === 'done' && S.look === 'spine' && S.find == null;
   /* Häkchen auf Büchern vom Merkzettel, die man schon besitzt */
   const gotOf = (x) => x.type === 'book' && x.status === 'want' && !!x.got;
+  /* beim Markieren für eine Liste zählt das Häkchen für die Liste, sonst für den Besitz */
+  const mark = (x) => (gmOn() && S.gm !== true ? onList(x, S.gm) : gotOf(x));
   const shelfView = (l, all) =>
     look() === 'spine' && !gmOn()
       ? spines(l, {
@@ -1094,7 +1121,7 @@
         })
       : look() === 'list' && !gmOn()
         ? rowsOf(l)
-        : `<div class="grid" id="grid">${l.map((x, i) => `<button style="--i:${Math.min(i, 16)}" ${gmOn() ? `data-a="gotit" data-v="${x.id}" aria-pressed="${gotOf(x)}"` : `data-a="go" data-v="t-${x.id}"`} aria-label="${tt(x)}, ${esc(x.author)}${gotOf(x) && !gmOn() ? ', besitze ich' : ''}">${cover(x)}${gotOf(x) || gmOn() ? `<i class="got${gotOf(x) ? '' : ' no'}">${gotOf(x) ? ico('ok') : ''}</i>` : ''}${rat(x) ? stars(x.rating) : ''}</button>`).join('')}</div>`;
+        : `<div class="grid" id="grid">${l.map((x, i) => `<button style="--i:${Math.min(i, 16)}" ${gmOn() ? `data-a="gotit" data-v="${x.id}" aria-pressed="${mark(x)}"` : `data-a="go" data-v="t-${x.id}"`} aria-label="${tt(x)}, ${esc(x.author)}${gotOf(x) && !gmOn() ? ', besitze ich' : ''}">${cover(x)}${mark(x) || gmOn() ? `<i class="got${mark(x) ? '' : ' no'}">${mark(x) ? ico('ok') : ''}</i>` : ''}${rat(x) ? stars(x.rating) : ''}</button>`).join('')}</div>`;
   /* Szenenbild von TMDB, sonst eine gezeichnete Kulisse */
   function scene(x) {
     if (okUrl(x.back)) return `<div class="scn real" style="--a:${tone(x)}" aria-hidden="true">${image(x.back)}</div>`;
@@ -1172,12 +1199,12 @@
         title: (a, b) => tn(a).localeCompare(tn(b), LG ? 'en' : 'de'),
         author: (a, b) => (a.author || '').localeCompare(b.author || '', 'de'),
       }[S.sort];
-    sh.sort(k);
-    const W = !sh.length ? null : wfOn() ? wfilter(sh) : gfOn() ? gfilter(sh) : null;
+    sh.sort((a, b) => k(a, b) || dk(b).localeCompare(dk(a)) || (a.id < b.id ? -1 : 1));
+    const W = !sh.length ? null : gmOn() ? markView(sh) : wfOn() ? wfilter(sh) : gfOn() ? gfilter(sh) : null;
     if (W) sh = W.list;
     /* Empfehlungen von Freunden stehen beim Merkzettel, dann bleiben die Knöpfe dafür */
     const beg = !all.length && S.find == null && !recGroups(S.kind).length;
-    return `<div class="top">${kindTabs()}<span style="flex:1"></span><button class="ic" data-a="find" aria-label="Suchen" aria-expanded="${S.find != null}">${ico(S.find != null ? 'x' : 'find')}</button><button class="ic${fbNew() ? ' dot' : ''}" data-a="go" data-v="mehr" aria-label="Mehr${fbNew() ? ', neues Feedback' : ''}">${ico('more')}</button></div>${offNote()}${
+    return `<h1 class="nur">Regal</h1><div class="top">${kindTabs()}<span style="flex:1"></span><button class="ic" data-a="find" aria-label="Suchen" aria-expanded="${S.find != null}">${ico(S.find != null ? 'x' : 'find')}</button><button class="ic${fbNew() ? ' dot' : ''}" data-a="go" data-v="mehr" aria-label="Mehr${fbNew() ? ', neues Feedback' : ''}">${ico('more')}</button></div>${offNote()}${
       S.find != null
         ? `<form id="ff" role="search"><input id="find" type="search" enterkeyhint="search" autocomplete="off" placeholder="${{ book: 'Titel, Autor oder ISBN', film: 'Filmtitel', series: 'Serientitel' }[S.kind]}" aria-label="Suchen" value="${esc(S.find)}"></form><div id="fres">${findRes()}</div>`
         : `
@@ -1683,6 +1710,7 @@
   ${x.reason ? `<p style="margin:-6px 0 22px;font-weight:550">${esc(TX(x.reason))}</p>` : ''}
   ${draft ? recNote(x) : ''}${draft ? '<span class="lab">In dein Regal legen als</span>' : ''}${segs('status', stOf(x), x.status, 'Status', x.type === 'film' ? 'k' : 'q')}
   ${own && !film && x.status === 'want' ? `<label class="tog gott"><span>Besitze ich schon</span><input type="checkbox" id="got" role="switch"${x.got ? ' checked' : ''}></label>` : ''}
+  ${own && x.status === 'want' ? `<div class="lst"><span class="lab" id="lstl">Listen</span><div role="group" aria-labelledby="lstl">${lists(x.type).map((l) => `<button class="chip" data-a="lst" data-v="${l.id}" aria-pressed="${onList(x, l.id)}">${esc(l.n)}</button>`).join('')}<button class="chip${lists(x.type).length ? ' pl" aria-label="Neue Liste' : ''}" data-a="lsneu" data-v="t">${lists(x.type).length ? ico('plus') : 'Neue Liste'}</button></div></div>` : ''}
   ${own && !now && x.status !== 'want' ? `<div class="rate"><span class="st" id="rate" role="slider" tabindex="0" aria-label="Bewertung" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${x.rating || 0}" aria-valuetext="${nf(x.rating, 2)} von 5 Sternen" style="--r:${(x.rating || 0) * 20}%"></span><output class="num">${x.rating ? nf(x.rating, 2) : ''}</output></div>${x.rating ? `<div class="fine"><button data-a="rless" aria-label="Viertelstern weniger"${x.rating <= 0.25 ? ' disabled' : ''}>−</button><span class="mut sm">Viertelstern</span><button data-a="rplus" aria-label="Viertelstern mehr"${x.rating >= 5 ? ' disabled' : ''}>+</button><button class="mut sm txt" data-a="unrate">Entfernen</button></div>` : ''}` : ''}
   ${own ? rvEdit(x, id) : ''}
   ${own && now ? `<div style="margin:22px 0"><label class="lab num" for="pos" id="posl">${posText(x)}</label><div class="prow"><input id="pos" type="range" min="0" max="${total(x) || 100}" value="${x.pos || 0}" style="--p:${pct(x)}%">${ser ? '' : `<input id="posn" class="num" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5" value="${posIn(x)}" aria-label="${inPct(x) ? 'Prozent eintippen' : 'Seite eintippen'}">${inPct(x) ? '<span class="mut">%</span>' : ''}`}</div>${ser ? '' : `<button class="btn w" data-a="finish" style="margin-top:10px">Ausgelesen</button>`}</div>` : ''}
@@ -1793,11 +1821,13 @@
     for (const x of l) for (const k of runs(x)) if (my.includes(k)) n[k] = (n[k] || 0) + 1;
     const any = l.filter((x) => [...runs(x)].some((k) => my.includes(k))),
       keys = my.filter((k) => n[k]).sort((a, b) => n[b] - n[a]),
-      cur = S.wf === 'all' || S.wf === 'mine' || keys.includes(S.wf) ? S.wf : 'mine',
+      lc = lsCur(),
+      cur = lc ? '' : S.wf === 'all' || S.wf === 'mine' || keys.includes(S.wf) ? S.wf : 'mine',
       open = l.filter((x) => !x.watch).length;
     const chip = (v, t, c) =>
       `<button class="chip s" data-a="wf" data-v="${v}" aria-pressed="${cur === v}">${t}${c == null ? '' : `<span class="num">${c}</span>`}</button>`;
-    const bar = `<div class="chips wf" role="group" aria-label="Nach Streamingdienst filtern">${chip('all', 'Alle')}${chip('mine', 'Bei mir verfügbar', my.length ? any.length : null)}${keys.map((k) => chip(k, DN[k], n[k])).join('')}</div>`;
+    const bar = `<div class="chips wf" role="group" aria-label="Merkzettel filtern">${chip('all', 'Alle')}${lsChips(l)}${chip('mine', 'Bei mir verfügbar', my.length ? any.length : null)}${keys.map((k) => chip(k, DN[k], n[k])).join('')}</div>`;
+    if (lc) return { bar, ...lsView(l, lc) };
     const list = cur === 'all' ? l : cur === 'mine' ? any : l.filter((x) => runs(x).has(cur));
     const wait = open ? ` Bei ${open === 1 ? '1 Titel' : open + ' Titeln'} werden die Angaben noch geladen.` : '';
     const empty =
@@ -1813,21 +1843,81 @@
   }
   /* Bücher auf dem Merkzettel: nach Besitz filtern oder mehrere auf einmal markieren */
   const gfOn = () => S.kind === 'book' && S.shelf === 'want' && S.find == null,
-    gmOn = () => S.gm && gfOn() && route() === 'regal';
+    gmOn = () => !!S.gm && S.shelf === 'want' && S.find == null && route() === 'regal' && (S.gm === true ? S.kind === 'book' : !!lsBy(S.gm));
+  /* Eigene Listen auf dem Merkzettel. Die Namen stehen in meta-listen (Kennung: n Name, k Art), am Titel in li nur die Kennungen.
+     Beides sehen Freunde nie. Die Kennung beginnt mit der Zeit, danach richtet sich die Reihenfolge. */
+  const lists = (k) =>
+      Object.entries(Store.meta('listen') || {})
+        .filter(([id, l]) => /^l[a-z0-9]+$/.test(id) && l?.n && l.k === k)
+        .map(([id, l]) => ({ id, k, n: String(l.n).slice(0, 30) }))
+        .sort((a, b) => (a.id < b.id ? -1 : 1)),
+    lsBy = (id, k = S.kind) => lists(k).find((l) => l.id === id),
+    lsCur = () => (S.ls ? lsBy(S.ls) : undefined),
+    onList = (x, id) => Array.isArray(x.li) && x.li.includes(id),
+    lsSet = (x, id, on) => {
+      const l = [...new Set(Array.isArray(x.li) ? x.li : [])].filter((i) => i !== id && lsBy(i, x.type));
+      if (on) l.push(id);
+      return l.length ? l : undefined;
+    };
+  const lsChips = (l) => {
+    const a = lists(S.kind);
+    return a.length
+      ? `${a.map((e) => `<button class="chip s" data-a="ls" data-v="${e.id}" aria-pressed="${S.ls === e.id}">${esc(e.n)}<span class="num">${l.filter((x) => onList(x, e.id)).length}</span></button>`).join('')}<button class="chip s lsp" data-a="lsneu" aria-label="Neue Liste" title="Neue Liste">${ico('plus')}</button>`
+      : '<button class="chip s" data-a="lsneu">Neue Liste</button>';
+  };
+  const lsView = (l, c) => ({
+    list: l.filter((x) => onList(x, c.id)),
+    empty: `<div class="empty">Auf dieser Liste ist noch nichts.<br><button class="btn" data-a="lsauf">Titel auswählen</button><br><button class="mut lse" data-a="lsed">Liste bearbeiten</button></div>`,
+    note: '<div class="stb"><button class="btn s" data-a="lsauf">Auswählen</button><button class="btn s" data-a="lsed">Bearbeiten</button></div>',
+  });
+  const markView = (l) => ({
+    bar: '',
+    list: l,
+    empty: '',
+    note: `<div class="gmb"><p>${S.gm === true ? 'Tippe alle Bücher an, die du schon besitzt.' : `Tippe alles an, was auf „${esc(lsBy(S.gm).n)}“ soll.`}</p><button class="btn" data-a="gm">Fertig</button></div>`,
+  });
+  /* l: Liste zum Bearbeiten, id: Titel, der auf die neue Liste kommt */
+  function lsSheet(l, id) {
+    S.lsf = { id: l?.id, k: l?.k || lib()[id]?.type || S.kind, x: id };
+    sheet(
+      `<h2>${l ? 'Liste bearbeiten' : 'Neue Liste'}</h2><form id="lsf" style="margin-top:16px"><label class="lab" for="lsn">Name</label><input id="lsn" maxlength="30" autocomplete="off" enterkeyhint="done" placeholder="Zum Beispiel Urlaub" value="${l ? esc(l.n) : ''}"><p class="sm" id="lserr" role="alert"></p><button class="btn w">${l ? 'Speichern' : 'Anlegen'}</button></form>${l ? '<div id="lsw"><button class="mut lse" data-a="lsweg">Liste löschen</button></div>' : ''}`,
+    );
+    if (!l) $('#lsn').focus();
+  }
+  document.addEventListener('submit', (e) => {
+    if (e.target.id !== 'lsf') return;
+    e.preventDefault();
+    const f = S.lsf,
+      n = $('#lsn').value.replace(/\s+/g, ' ').trim(),
+      no = (t) => {
+        $('#lserr').textContent = TX(t);
+        $('#lsn').focus();
+      };
+    if (!n) return no('Gib der Liste einen Namen.');
+    if (lists(f.k).some((l) => l.id !== f.id && l.n.toLowerCase() === n.toLowerCase())) return no('Diese Liste gibt es schon.');
+    if (!f.id && lists(f.k).length >= 30) return no('Mehr als 30 Listen gehen nicht.');
+    const id = f.id || 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    Store.setMeta('listen', { ...Store.meta('listen'), [id]: { n, k: f.k } });
+    unsheet();
+    if (f.x) {
+      const x = lib()[f.x];
+      if (x) save(f.x, strip({ ...x, li: lsSet(x, id, true) }));
+    } else if (!f.id) {
+      S.ls = S.gm = id;
+      S.limit = 120;
+    }
+    render();
+  });
   function gfilter(l) {
     const have = l.filter((x) => x.got),
-      cur = S.gf,
+      lc = lsCur(),
+      cur = lc ? '' : S.gf,
       chip = (v, t, c) =>
         `<button class="chip s" data-a="gf" data-v="${v}" aria-pressed="${cur === v}">${t}${c == null ? '' : `<span class="num">${c}</span>`}</button>`;
-    if (gmOn())
-      return {
-        bar: '',
-        list: l,
-        empty: '',
-        note: '<div class="gmb"><p>Tippe alle Bücher an, die du schon besitzt.</p><button class="btn" data-a="gm">Fertig</button></div>',
-      };
+    const bar = `<div class="chips wf" role="group" aria-label="Merkzettel filtern">${chip('all', 'Alle')}${lsChips(l)}${chip('yes', 'Besitze ich', have.length)}${chip('no', 'Noch nicht', l.length - have.length)}<button class="chip s" data-a="gm">Markieren</button></div>`;
+    if (lc) return { bar, ...lsView(l, lc) };
     return {
-      bar: `<div class="chips wf" role="group" aria-label="Nach Besitz filtern">${chip('all', 'Alle')}${chip('yes', 'Besitze ich', have.length)}${chip('no', 'Noch nicht', l.length - have.length)}<button class="chip s" data-a="gm">Markieren</button></div>`,
+      bar,
       list: cur === 'yes' ? have : cur === 'no' ? l.filter((x) => !x.got) : l,
       empty: `<div class="empty">${cur === 'yes' ? 'Noch kein Buch markiert.<br><button class="btn" data-a="gm">Bücher markieren</button>' : 'Du besitzt alle Bücher auf deinem Merkzettel.'}</div>`,
       note: '',
@@ -1956,7 +2046,9 @@
   const quote = (q, b = '') =>
     `<blockquote>${esc(q.t)}<footer><span>${q.p ? 'Seite ' + nf(q.p) : ''}</span>${b}</footer></blockquote>`;
   /* Freunde */
-  const inviteUrl = (c) => location.href.split('#')[0] + '#einladung-' + c;
+  /* In der App aus dem App Store ist STAPEL_WEB die Adresse der Webseite, im Browser gibt es das nicht */
+  const NATIV = !!self.STAPEL_WEB,
+    inviteUrl = (c) => (self.STAPEL_WEB || location.href.split('#')[0]) + '#einladung-' + c;
   const fcard = (x, i, src) =>
     `<button data-a="open" data-v="${src}:${i}" aria-label="${tt(x)}${rvMark(x) ? ', mit Kurzrezension' : ''}">${cover(x)}${x.status === 'now' ? `<strong>${tt(x)}</strong><span class="mut sm num" style="display:block;line-height:1.35">${posText(x)}</span>` : x.rating || rvMark(x) ? `<span class="rvq">${x.rating ? stars(x.rating) : ''}${rvMark(x)}</span>` : ''}</button>`;
   /* zählt nur das laufende Kalenderjahr, die Datenbank beginnt am 1. Januar von selbst neu */
@@ -2321,9 +2413,11 @@
     if (!l.length)
       return `<p class="empty" style="padding:24px 0">Noch nichts Neues. Sobald deine Freunde etwas beenden, bewerten oder rezensieren, steht es hier.</p>`;
     let g = '';
-    return `${l
+    /* i bleibt die Stelle in S.feed, daran hängt das Öffnen */
+    const m = l.map((e, i) => [e, i]).filter(([e]) => !S.fk || e.x?.type === S.fk);
+    return `<div class="chips fdk" role="group" aria-label="Neuigkeiten filtern">${[['', 'Alles'], ['book', 'Bücher'], ['film', 'Filme'], ['series', 'Serien']].map(([k, t]) => `<button class="chip" data-a="fk" data-v="${k}" aria-pressed="${S.fk === k}">${t}</button>`).join('')}</div>${m.length ? '' : `<p class="empty" style="padding:24px 0">${{ book: 'Gerade gibt es nichts Neues zu Büchern.', film: 'Gerade gibt es nichts Neues zu Filmen.', series: 'Gerade gibt es nichts Neues zu Serien.' }[S.fk]}</p>`}${m
       .slice(0, S.fdn || 20)
-      .map((e, i) => {
+      .map(([e, i]) => {
         const [h, w] = feedWhen(e.at),
           t = e.x && tt(e.x),
           re = e.x && e.rn != null,
@@ -2331,7 +2425,7 @@
           own = e.me && e.x && S.items[e.key];
         return `${h !== g ? `<h2 class="fdh">${(g = h)}</h2>` : ''}<div class="fd${hs ? ' hs' : ''}${re ? ' re' : ''}">${e.me ? `<span>${avatar(S.name || e.name)}</span>` : `<button data-a="friend" data-v="${esc(e.from)}" aria-label="${esc(e.name)}">${avatar(e.name)}</button>`}<button class="fdb" data-a="${own || (e.me && !e.x) ? 'go' : e.x ? 'open' : 'friend'}" data-v="${own ? 't-' + esc(e.key) : e.me && !e.x ? 'regal' : e.x ? 'feed:' + i : esc(e.from)}"><span><span class="fdt"><b>${e.me ? 'Du' : esc(e.name)}</b> ${e.me ? feedDid(e).replace(/^hat /, 'hast ') : feedDid(e)}</span>${t ? `<strong>${t}</strong>` : ''}${e.rating ? stars(e.rating) : ''}${e.spoiler ? '<span class="mut sm fdq">Enthält Spoiler</span>' : e.t ? `<span class="mut sm fdq">„${esc(e.t)}“</span>` : ''}${w || hs ? `<span class="mut sm fdw">${w}</span>` : ''}${e.by?.length ? heartBy(e) : ''}</span>${e.x ? cover(e.x) : ''}</button>${hs ? heartBtn(e) : ''}${re ? replyRow(e) : ''}</div>`;
       })
-      .join('')}${l.length > (S.fdn || 20) ? '<p style="margin-top:20px"><button class="btn s w" data-a="fdmore">Mehr anzeigen</button></p>' : ''}`;
+      .join('')}${m.length > (S.fdn || 20) ? '<p style="margin-top:20px"><button class="btn s w" data-a="fdmore">Mehr anzeigen</button></p>' : ''}`;
   };
   /* Zeitpunkt in Worten, kurz */
   const agoT = (t) => {
@@ -2546,7 +2640,7 @@
               last = d;
               const v = esc(m.id),
                 y = m.x && has(m.x);
-              return `${tag}${m.x ? `<div class="chx${m.me ? ' ich' : ''}"><button class="awk" data-a="chop" data-v="${v}">${cover(m.x)}<span><strong>${tt(m.x)}</strong><span class="mut">${m.x.author ? esc(m.x.author) : KD[m.x.type].one}</span>${m.x.rating ? stars(m.x.rating) : ''}</span></button><button class="rvd" data-a="cho" data-v="${v}" aria-label="Mehr zu dieser Nachricht">${ico('dots')}</button>${m.me ? '' : y ? `<p class="mut sm">${y.status === 'want' ? 'Auf deinem Merkzettel' : 'In deinem Regal'}</p>` : `<button class="btn w" data-a="chadd" data-v="${v}">Auf den Merkzettel</button>`}</div>` : ''}${m.t ? `<button class="chb${m.me ? ' ich' : ''}${m.out && !m.err ? ' weg' : ''}" data-a="cho" data-v="${v}">${esc(m.t)}</button>` : ''}${m.err ? `<p class="che"><span>Nicht gesendet.</span> <button data-a="chre" data-v="${v}">Noch einmal</button> <button data-a="chdel" data-v="${v}">Löschen</button></p>` : c.o === m.id ? `<p class="che${m.me ? '' : ' lks'}">${m.t ? `<button data-a="chcopy" data-v="${v}">Kopieren</button>` : ''}${m.me ? `<button data-a="chdel" data-v="${v}">Löschen</button>` : S.bl ? `<button data-a="chmeld" data-v="${v}">Melden oder blockieren</button>` : ''}</p>` : ''}`;
+              return `${tag}${m.x ? `<div class="chx${m.me ? ' ich' : ''}"><button class="awk" data-a="chop" data-v="${v}">${cover(m.x)}<span><strong>${tt(m.x)}</strong><span class="mut">${m.x.author ? esc(m.x.author) : KD[m.x.type].one}</span>${m.x.rating ? stars(m.x.rating) : ''}</span></button>${m.err || (m.me ? m.out : !S.bl) ? '' : `<button class="rvd" data-a="${m.me ? 'chweg' : 'chmeld'}" data-v="${v}" aria-label="${m.me ? 'Diesen Titel löschen' : 'Melden oder blockieren'}">${ico('dots')}</button>`}${m.me ? '' : y ? `<p class="mut sm">${y.status === 'want' ? 'Auf deinem Merkzettel' : 'In deinem Regal'}</p>` : `<button class="btn w" data-a="chadd" data-v="${v}">Auf den Merkzettel</button>`}</div>` : ''}${m.t ? `<button class="chb${m.me ? ' ich' : ''}${m.out && !m.err ? ' weg' : ''}" data-a="cho" data-v="${v}">${esc(m.t)}</button>` : ''}${m.err ? `<p class="che"><span>Nicht gesendet.</span> <button data-a="chre" data-v="${v}">Noch einmal</button> <button data-a="chdel" data-v="${v}">Löschen</button></p>` : c.o === m.id ? `<p class="che${m.me ? '' : ' lks'}">${m.t ? `<button data-a="chcopy" data-v="${v}">Kopieren</button>` : ''}${m.me ? `<button data-a="chdel" data-v="${v}">Löschen</button>` : S.bl ? `<button data-a="chmeld" data-v="${v}">Melden oder blockieren</button>` : ''}</p>` : ''}`;
             })
             .join('') || `<p class="empty">Schreib die erste Nachricht oder schick mit dem Plus einen Titel.</p>`
         }`;
@@ -2579,6 +2673,7 @@
       } else {
         m.err = 1;
         if (/zu viele/.test(e?.message)) toast('Heute hast du schon viel geschrieben. Versuche es morgen noch einmal.');
+        if (/Wortwahl/.test(e?.message)) toast(WORT);
       }
     }
     if (chatId() === id) chPaint();
@@ -2604,15 +2699,24 @@
     const l = list()
         .filter((x) => x.title)
         .sort((a, b) => (b.finished || b.added || '').localeCompare(a.finished || a.added || '')),
-      zeig = () => {
+      arten = [['', 'Alle'], ['book', 'Bücher'], ['film', 'Filme'], ['series', 'Serien']];
+    let art = '';
+    const zeig = () => {
         const q = kt($('#chq').value),
-          m = l.filter((x) => !q || kt(x.title + ' ' + (x.titleEn || '') + ' ' + (x.author || '')).includes(q)).slice(0, 40);
+          m = l.filter((x) => (!art || x.type === art) && (!q || kt(x.title + ' ' + (x.titleEn || '') + ' ' + (x.author || '')).includes(q))).slice(0, 40);
         $('#chtl').innerHTML = HTML(m.map((x) => `<button data-a="chcard" data-v="${esc(x.id)}">${cover(x)}<span><strong>${tt(x)}</strong><span class="mut sm">${x.author ? esc(x.author) : KD[x.type].one}</span></span></button>`).join('') || '<p class="mut" style="padding:14px 0">Nichts gefunden.</p>');
         $('#chtl').scrollTop = 0;
       };
-    sheet(`<h2>Titel schicken</h2><input id="chq" type="search" autocomplete="off" placeholder="In deinen Titeln suchen" aria-label="In deinen Titeln suchen" style="margin:14px 0 6px"><div id="chtl" class="chtl"></div>`);
+    sheet(`<h2>Titel schicken</h2><input id="chq" type="search" autocomplete="off" placeholder="In deinen Titeln suchen" aria-label="In deinen Titeln suchen" style="margin:14px 0 8px"><div id="cha0" class="chips" role="group" aria-label="Nach Art filtern">${arten.map(([k, t]) => `<button class="chip" data-k="${k}" aria-pressed="${!k}">${t}</button>`).join('')}</div><div id="chtl" class="chtl"></div>`);
     zeig();
     $('#chq').addEventListener('input', zeig);
+    $('#cha0').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-k]');
+      if (!b) return;
+      art = b.dataset.k;
+      for (const c of $('#cha0').children) c.setAttribute('aria-pressed', c === b);
+      zeig();
+    });
   }
   /* Tastatur offen: Das Gespräch nimmt genau den sichtbaren Bereich ein */
   function chFit() {
@@ -2771,7 +2875,7 @@
     ios = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1),
     safari = /Version\/\d.*Safari\//.test(UA) && !/CriOS|FxiOS|EdgiOS|OPT\/|OPiOS|GSA\/|DuckDuckGo/.test(UA),
     android = /Android/.test(UA),
-    canHome = () => (ios || android) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
+    canHome = () => !NATIV && (ios || android) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
   /* Anleitung für beide Systeme. Vorgewählt ist das eigene, umschalten tauscht nur die Schritte aus. */
   const osNow = () => S.os || (android ? 'and' : 'ios');
   const homeSteps = () => {
@@ -2852,11 +2956,11 @@
   };
   const loginView = () => {
     if (S.auth === 'info')
-      return `<div class="top"><button class="ic" data-a="infoback" aria-label="Zurück">${ico('back')}</button><h1>Kontakt und Datenschutz</h1></div><div style="max-width:600px">${dsView()}</div>`;
+      return `<div class="top"><button class="ic" data-a="infoback" aria-label="Zurück">${ico('back')}</button><h1>${S.info === 'rg' ? 'Regeln' : 'Kontakt und Datenschutz'}</h1></div><div style="max-width:600px">${dsView(S.info)}</div>`;
     if (/^(pw|code|link)$/.test(S.auth)) return pwView();
     const up = S.auth === 'up';
     return `<div class="login"><h1>Stapel</h1><p class="lgt">${pendingInvite ? 'Du bist eingeladen. Leg ein Konto an oder melde dich an, dann seid ihr verbunden.' : 'Deine Bücher, Filme und Serien an einem Ort.'}</p>
-  <form id="lf" class="fl" style="gap:14px">${up ? '<div><label class="lab" for="l-name">Dein Name</label><input id="l-name" autocomplete="name" maxlength="40" required></div>' : ''}<div><label class="lab" for="l-mail">E-Mail</label><input id="l-mail" type="email" autocomplete="username" required></div><div><label class="lab" for="l-pw">Passwort</label><input id="l-pw" type="password" minlength="8" autocomplete="${up ? 'new-password' : 'current-password'}" required></div>${S.err.auth ? `<p class="note" style="margin:0">${esc(TX(S.err.auth))}</p>` : ''}<button class="btn w"${S.busy.auth ? ' disabled' : ''}>${S.busy.auth ? 'Einen Moment' : up ? 'Konto anlegen' : 'Anmelden'}</button></form>${up ? '' : uline('pwmail', 'Passwort vergessen?', 14)}<p style="margin-top:${up ? 14 : 0}px;text-align:center"><button data-a="authsw" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">${up ? 'Ich habe schon ein Konto' : 'Neues Konto anlegen'}</button></p>${langLine()}${uline('info', 'Kontakt und Datenschutz', 0)}${homeLogin()}</div>`;
+  <form id="lf" class="fl" style="gap:14px">${up ? '<div><label class="lab" for="l-name">Dein Name</label><input id="l-name" autocomplete="name" maxlength="40" value="' + esc(S.lfv?.n) + '" required></div>' : ''}<div><label class="lab" for="l-mail">E-Mail</label><input id="l-mail" type="email" autocomplete="username" value="${esc(S.lfv?.m)}" required></div><div><label class="lab" for="l-pw">Passwort</label><input id="l-pw" type="password" minlength="8" autocomplete="${up ? 'new-password' : 'current-password'}" required></div>${S.err.auth ? `<p class="note" style="margin:0">${esc(TX(S.err.auth))}</p>` : ''}<button class="btn w"${S.busy.auth ? ' disabled' : ''}>${S.busy.auth ? 'Einen Moment' : up ? 'Konto anlegen' : 'Anmelden'}</button></form>${up ? uline('info', 'Mit deinem Konto stimmst du den Regeln zu', 12).replace('data-a="info"', 'data-a="info" data-v="rg"').replace('<button', '<button class="mut sm"') : uline('pwmail', 'Passwort vergessen?', 14)}<p style="margin-top:0;text-align:center"><button data-a="authsw" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">${up ? 'Ich habe schon ein Konto' : 'Neues Konto anlegen'}</button></p>${langLine()}${uline('info', 'Kontakt und Datenschutz', 0)}${homeLogin()}</div>`;
   };
   V.zitate = () => {
     const l = list().filter((x) => x.quotes?.length);
@@ -3231,7 +3335,7 @@
     if (v) document.documentElement.dataset.theme = v;
     else delete document.documentElement.dataset.theme;
     document.querySelectorAll('meta[name=theme-color]').forEach((m) => {
-      m.content = (v || (/dark/.test(m.media) ? 'dark' : 'light')) === 'dark' ? '#000000' : '#ffffff';
+      m.content = (v || (/dark/.test(m.media) ? 'dark' : 'light')) === 'dark' ? '#17151f' : '#ffffff';
     });
   }
   try {
@@ -3250,8 +3354,8 @@
   <div class="mg">${row('', 'Jahresrückblick', GY(), 'recap')}${row('zitate', 'Zitate', q || '')}</div>
   <div class="mg">${row('m-dienste', 'Meine Streamingdienste', my.length ? (my.length < 3 ? my.map((k) => DN[k]).join(', ') : my.length + ' gewählt') : 'Auswählen')}${miss().length ? row('m-cover', 'Cover und Angaben ergänzen', S.busy.gen ? 'Läuft' : miss().length + ' Titel') : ''}</div>
   <div class="mg">${row('m-goodreads', 'Goodreads importieren')}${row('m-letterboxd', 'Letterboxd importieren')}${row('m-historie', 'Historie exportieren')}${row('m-sichern', 'Daten sichern')}${canHome() ? row('m-home', 'Auf den Home-Bildschirm') : ''}${symOld() ? row('m-symbol', 'Neues Symbol holen') : ''}</div>
-  <div class="mg">${row('m-farbe', 'Erscheinungsbild', themes.find((t) => t[0] === theme())[1])}${row('m-sprache', 'Sprache', KEEP(LG ? 'English' : 'Deutsch'))}${row('m-konto', Store.cloud ? 'Dein Konto' : 'Nur auf diesem Gerät', esc(S.name || ''))}${row('regal', 'Rundgang', '', 'tour')}${row('m-neues', 'Was ist neu')}${S.fb ? row('m-feedback', 'Feedback senden') : ''}${S.fb?.owner ? row('m-eingang', 'Feedback lesen', fbOpen().length || '') : ''}${row('m-quellen', 'Quellen')}${row('m-kontakt', 'Kontakt und Datenschutz')}</div>
-  <p class="mut sm">Version ${VERSION}. Neue Versionen lädt die App von selbst.</p></div>`;
+  <div class="mg">${row('m-farbe', 'Erscheinungsbild', themes.find((t) => t[0] === theme())[1])}${row('m-sprache', 'Sprache', KEEP(LG ? 'English' : 'Deutsch'))}${row('m-konto', Store.cloud ? 'Dein Konto' : 'Nur auf diesem Gerät', esc(S.name || ''))}${row('regal', 'Rundgang', '', 'tour')}${row('m-neues', 'Was ist neu')}${S.fb ? row('m-feedback', 'Feedback senden') : ''}${S.fb?.owner ? row('m-eingang', 'Feedback lesen', fbOpen().length || '') : ''}${row('m-quellen', 'Quellen')}${row('m-regeln', 'Regeln')}${row('m-kontakt', 'Kontakt und Datenschutz')}</div>
+  <p class="mut sm">Version ${VERSION}.${NATIV ? '' : ' Neue Versionen lädt die App von selbst.'}</p></div>`;
   };
   const newsList = (l) =>
     `<ul class="nws">${l
@@ -3452,38 +3556,43 @@
         : `<p style="margin-top:8px">Deine Daten liegen zurzeit nur in diesem Browser. Sobald in der Datei config.js deine Supabase-Zugänge stehen, kannst du dich anmelden, Geräte abgleichen und Freunde einladen.</p>`,
     );
   /* Kontakt und Datenschutz steht in datenschutz.html, damit es auch eine Adresse zum Verlinken gibt. Das Impressum erscheint, sobald dort eine Anschrift steht. */
-  async function loadDs() {
-    if (S.ds || S.busy.ds) return;
-    S.busy.ds = true;
-    S.err.ds = '';
+  async function loadDs(k = 'ds') {
+    if (S[k] || S.busy[k]) return;
+    S.busy[k] = true;
+    S.err[k] = '';
     try {
-      const r = await fetch('datenschutz.html');
+      const r = await fetch(k === 'rg' ? 'regeln.html' : 'datenschutz.html');
       if (!r.ok) throw 0;
       const d = new DOMParser().parseFromString(await r.text(), 'text/html'),
-        [a, b] = ['#stapel', '#allgemein'].map((q) => d.querySelector(q)),
-        imp = a.querySelector('.imp');
-      imp.hidden = !imp.querySelector('.adr').textContent.trim();
-      b.open = false;
-      S.ds = a.outerHTML + b.outerHTML;
+        a = d.querySelector('#stapel');
+      if (k === 'rg') S.rg = a.outerHTML;
+      else {
+        const b = d.querySelector('#allgemein'),
+          imp = a.querySelector('.imp');
+        imp.hidden = !imp.querySelector('.adr').textContent.trim();
+        b.open = false;
+        S.ds = a.outerHTML + b.outerHTML;
+      }
     } catch {
-      S.err.ds = 1;
+      S.err[k] = 1;
     }
-    S.busy.ds = false;
-    if (route() === 'm-kontakt' || S.auth === 'info') render();
+    S.busy[k] = false;
+    if (/^m-(kontakt|regeln)$/.test(route()) || S.auth === 'info') render();
   }
-  const dsView = () => {
-    if (!S.ds && !S.err.ds) setTimeout(loadDs);
-    return S.ds
-      ? RAW
-      : S.err.ds
+  const dsView = (k = 'ds') => {
+    if (!S[k] && !S.err[k]) setTimeout(() => loadDs(k));
+    return S[k]
+      ? RAW(k)
+      : S.err[k]
         ? `<p style="margin:8px 0 16px">Die Seite lässt sich gerade nicht laden.</p><button class="btn s" data-a="dsagain">Noch einmal versuchen</button><p style="margin-top:18px">${KEEP('<a href="mailto:stapel.app.mail@gmail.com" style="color:inherit">stapel.app.mail@gmail.com</a>')}</p>`
         : '<p class="load">Einen Moment</p>';
   };
+  V['m-regeln'] = () => mpage('Regeln', dsView('rg'));
   V['m-kontakt'] = () => mpage('Kontakt und Datenschutz', dsView());
   V['m-quellen'] = () =>
     mpage(
       'Quellen',
-      `<p class="src" style="margin-top:8px">Bücher: Deutsche Nationalbibliothek, Apple Books, <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>, Wikipedia (CC BY-SA) und Wikidata. ${tmdbNote} Streaminganbieter von JustWatch.</p><p class="mut sm" style="margin-top:14px">Version ${VERSION}</p>`,
+      `<p class="src" style="margin-top:8px">Bücher: Deutsche Nationalbibliothek, Apple Books, <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>, Google Books, Wikipedia (CC BY-SA) und Wikidata. ${tmdbNote} Streaminganbieter von JustWatch.</p><p class="mut sm" style="margin-top:14px">Version ${VERSION}</p>`,
     );
 
   /* Nachricht vom Speicher: nicht neu zeichnen, solange getippt oder gedrückt wird */
@@ -3918,8 +4027,11 @@
     for (const k in y) if (y[k] === undefined) delete y[k];
     return y;
   };
+  const WORT = 'Darin steht ein Wort, das hier nicht erlaubt ist.';
   const netErr = (e) =>
-    e?.code === 'no_sql'
+    /Wortwahl/.test(e?.message)
+      ? WORT
+      : e?.code === 'no_sql'
       ? 'Diese Liste ist noch nicht eingerichtet.'
       : e?.code === 'no_key'
         ? 'Für Filme und Serien fehlt noch der TMDB-Schlüssel.'
@@ -4679,8 +4791,9 @@
     }
     delete S.busy.acc;
   }
+  let itemOf = '';
   function curItem() {
-    const r = route(),
+    const r = itemOf || route(),
       id = r.slice(2),
       draft = r[0] === 'd';
     return { id, draft, x: draft ? S.drafts[id] : lib()[id] };
@@ -4729,6 +4842,7 @@
     kind(v) {
       toTop = true;
       S.kind = v;
+      S.gm = false;
       S.limit = 120;
       findType();
       S.cg = '';
@@ -4744,24 +4858,78 @@
       fx = 1;
       render();
     },
+    ls(v) {
+      S.ls = v;
+      S.limit = 120;
+      render();
+    },
+    /* Auswahl aus dem ganzen Merkzettel. Vom Titel aus kommt er gleich mit auf die neue Liste. */
+    lsneu(v) {
+      lsSheet(null, v ? curItem().id : '');
+    },
+    lsauf() {
+      S.gm = S.ls;
+      S.limit = 120;
+      toTop = true;
+      render();
+    },
+    lsed() {
+      const l = lsCur();
+      if (l) lsSheet(l);
+    },
+    lsweg() {
+      $('#lsw').innerHTML = HTML(
+        '<p style="margin:22px 0 12px">Wirklich löschen? Die Titel bleiben auf deinem Merkzettel.</p><div class="stb" style="margin:0"><button class="btn" data-a="lsdel">Löschen</button><button class="btn s" data-a="unsheet">Behalten</button></div>',
+      );
+    },
+    lsdel() {
+      const { id } = S.lsf,
+        m = { ...Store.meta('listen') };
+      delete m[id];
+      Store.setMeta('listen', m);
+      for (const [k, x] of Object.entries(lib())) if (onList(x, id)) save(k, strip({ ...x, li: lsSet(x, id, false) }));
+      S.ls = '';
+      S.gm = false;
+      unsheet();
+      render();
+    },
+    lst(v) {
+      const { x } = curItem();
+      if (!x) return;
+      patch({ li: lsSet(x, v, !onList(x, v)) });
+      render();
+    },
+    fk(v) {
+      S.fk = v;
+      S.fdn = 0;
+      try {
+        v ? localStorage.setItem('stapel-news', v) : localStorage.removeItem('stapel-news');
+      } catch {}
+      render();
+    },
     gf(v) {
       S.gf = v;
+      S.ls = '';
       S.limit = 120;
       render();
     },
     gm() {
       S.gm = !S.gm;
-      if (S.gm) S.gf = 'all';
+      if (S.gm) {
+        S.gf = 'all';
+        S.ls = '';
+      }
       render();
     },
     gotit(v) {
       const x = lib()[v];
       if (!x) return;
-      save(v, strip({ ...x, got: x.got ? undefined : true }));
+      save(v, strip(S.gm === true ? { ...x, got: x.got ? undefined : true } : { ...x, li: lsSet(x, S.gm, !onList(x, S.gm)) }));
       render();
     },
     wf(v) {
       S.wf = v;
+      S.ls = '';
       S.limit = 120;
       render();
     },
@@ -5269,7 +5437,15 @@
         toast('Kopieren hat nicht geklappt.');
       }
     },
+    chweg(v) {
+      const m = chGet(chatId()).list?.find((m) => m.id === v);
+      if (!m?.x) return;
+      sheet(
+        `<h2>Diesen Titel löschen?</h2><div class="awk">${cover(m.x)}<div><strong>${tt(m.x)}</strong><span class="mut">${m.x.author ? esc(m.x.author) : KD[m.x.type].one}</span></div></div><p class="mut" style="margin:16px 0 18px">Die Nachricht verschwindet bei euch beiden.</p><button class="btn w" data-a="chdel" data-v="${esc(v)}">Löschen</button>`,
+      );
+    },
     async chdel(v) {
+      unsheet();
       const id = chatId(),
         c = chGet(id);
       if (c.out.some((m) => m.id === v)) {
@@ -5688,7 +5864,9 @@
       render();
       if (S.pwo) $('#my-pw')?.focus();
     },
-    info() {
+    info(v) {
+      S.lfv = { n: $('#l-name')?.value || '', m: $('#l-mail')?.value || '' };
+      S.info = v === 'rg' ? 'rg' : 'ds';
       S.was = S.auth === 'up' ? 'up' : 'in';
       S.auth = 'info';
       render();
@@ -5700,7 +5878,7 @@
       scrollTo(0, 0);
     },
     dsagain() {
-      S.err.ds = '';
+      S.err.ds = S.err.rg = '';
       render();
     },
     authsw() {
@@ -5708,8 +5886,26 @@
       S.err.auth = '';
       render();
     },
-    async out() {
-      await Store.signOut();
+    /* Abmelden löscht die Kopie auf dem Gerät. Ist etwas noch nicht gesendet, etwa ohne Netz, wäre es weg: erst fragen. */
+    async out(v, b) {
+      if (v !== 'ja') {
+        if (b) {
+          b.disabled = true;
+          b.textContent = TX('Einen Moment');
+        }
+        await Store.settle();
+        if (b) {
+          b.disabled = false;
+          b.textContent = TX('Abmelden');
+        }
+        const n = Store.pending;
+        if (n)
+          return sheet(
+            `<h2>Noch nicht alles gesendet</h2><p style="margin:8px 0 20px">${n === 1 ? 'Eine Änderung liegt' : `${n} Änderungen liegen`} nur auf diesem Gerät. Meldest du dich jetzt ab, geht das verloren. Mit Internet dauert es nur ein paar Sekunden.</p><button class="btn w" data-a="unsheet" style="margin-bottom:10px">Angemeldet bleiben</button><button class="btn s w" data-a="out" data-v="ja">Trotzdem abmelden</button>`,
+          );
+      }
+      unsheet();
+      await Store.signOut(true);
       reset();
       S.view = 'login';
       render();
@@ -7047,7 +7243,7 @@
     } catch {}
   };
   let symIs = '';
-  const symOld = () => symIs === 'alt';
+  const symOld = () => !NATIV && symIs === 'alt';
   (() => {
     if (!ios || navigator.standalone !== true) return;
     try {
@@ -7413,10 +7609,18 @@
         t = rvClean($('#rvt').value);
       if (!t) return toast('Schreib erst ein paar Worte.');
       if (t.length > RVMAX) return toast(`Das sind ${t.length} Zeichen. Höchstens ${RVMAX} sind möglich.`);
-      patch({ rev: strip2({ t, s: $('#rvs').checked ? 1 : undefined, d: today() }) });
-      rvDraft(id, null);
-      render();
-      toast('Kurzrezension gespeichert');
+      const s = $('#rvs').checked ? 1 : undefined,
+        b = f.querySelector('.btn');
+      if (b) b.disabled = true;
+      Store.textOk(t).then((ok) => {
+        if (b) b.disabled = false;
+        if (!ok) return toast(WORT);
+        if (curItem()?.id !== id) return;
+        patch({ rev: strip2({ t, s, d: today() }) });
+        rvDraft(id, null);
+        render();
+        toast('Kurzrezension gespeichert');
+      });
     }
     if (f.id === 'ff') {
       S.q = S.find = $('#find').value;
@@ -7434,7 +7638,11 @@
     if (f.id === 'nf') {
       const n = $('#myname').value.trim();
       if (n)
-        Store.profile(n)
+        Store.textOk(n)
+          .then((ok) => {
+            if (!ok) throw { message: 'Wortwahl' };
+            return Store.profile(n);
+          })
           .then(() => {
             S.name = n;
             toast('Gespeichert');
@@ -7553,8 +7761,27 @@
     }
     if (t.form?.id === 'ef' && t.name) S.form = { ...S.form, [t.name]: t.value };
   });
+  /* Beim Neuzeichnen meldet der Browser eine offene Eingabe erst, wenn die nächste Seite schon da ist */
+  app.addEventListener('focusin', (e) => (e.target._r = route()));
+  function spaet(t) {
+    itemOf = t._r;
+    try {
+      const { x } = curItem(),
+        v = t.value;
+      if (!x) return;
+      if (t.id === 'pos') patch({ pos: +v });
+      else if (t.id === 'posn') {
+        if (/\d/.test(v)) patch({ pos: posOut(x, v.replace(/\D/g, '')) });
+      } else if (t.dataset.y) patch({ [t.dataset.y]: !v ? '' : (x[t.dataset.y] || '').startsWith(v) ? x[t.dataset.y] : +v === GY() ? today() : v + '-12-31' });
+      else if (t.dataset.f) patch({ [t.dataset.f]: v });
+      else if (t.id === 'lang') patch({ lang: v || undefined });
+    } finally {
+      itemOf = '';
+    }
+  }
   app.addEventListener('change', async (e) => {
     const t = e.target;
+    if (/^[td]-/.test(t._r || '') && t._r !== route()) return spaet(t);
     if (t.id === 'sort') {
       S.sort = t.value;
       t.blur();
@@ -8151,8 +8378,8 @@
     drawn = '';
     soft();
   });
-  /* fehlende Bilder: das gezeichnete Cover darunter bleibt stehen */
-  app.addEventListener(
+  /* fehlende Bilder: das gezeichnete Cover darunter bleibt stehen. Am Dokument, weil Fenster von unten nicht in #app liegen. */
+  document.addEventListener(
     'error',
     (e) => {
       if (e.target.tagName === 'IMG') {
@@ -8170,7 +8397,7 @@
     },
     true,
   );
-  app.addEventListener(
+  document.addEventListener(
     'load',
     (e) => {
       if (e.target.tagName === 'IMG') {

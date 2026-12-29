@@ -20,12 +20,12 @@
 }
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#fff, #000);
-  --ink: light-dark(#000, #fff);
-  --mut: light-dark(#666, #a0a0a0);
-  --field: light-dark(#f3f3f3, #171717);
-  --line: light-dark(#e3e3e3, #2a2a2a);
-  --faint: light-dark(#d6d6d6, #3d3d3d);
+  --bg: light-dark(#fff, #17151f);
+  --ink: light-dark(#000, #f6f3fb);
+  --mut: light-dark(#636363, #aaa5b8);
+  --field: light-dark(#f3f3f3, #24212f);
+  --line: light-dark(#e3e3e3, #322e40);
+  --faint: light-dark(#d6d6d6, #4a4559);
   /* Pastell, --p0 ist Grau für den Rest */
   --p1: light-dark(#7ab8f7, #93c8ff);
   --p2: light-dark(#8adba4, #8adfa4);
@@ -35,7 +35,7 @@
   --p6: light-dark(#ffb48f, #ffc9a8);
   --p7: light-dark(#7fd6d0, #96e0da);
   --p8: light-dark(#d3c2a6, #dccfb8);
-  --p0: light-dark(#d2d2d7, #55555a);
+  --p0: light-dark(#d2d2d7, #5d576e);
   /* heller, für große Flächen mit schwarzer Schrift */
   --s1: #bfdfff;
   --s2: #c3eecd;
@@ -139,6 +139,15 @@ html {
   padding: calc(20px + env(safe-area-inset-top)) 20px calc(104px + env(safe-area-inset-bottom));
   min-height: 100vh;
 }
+/* nur für Vorlesehilfen */
+.nur {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .top {
   display: flex;
   align-items: center;
@@ -151,7 +160,7 @@ html {
   line-height: 1.05;
   font-weight: 700;
   letter-spacing: 0;
-  color: var(--faint);
+  color: light-dark(#929292, #707070);
   min-height: 44px;
 }
 .big[aria-pressed='true'] {
@@ -1822,7 +1831,7 @@ blockquote footer button {
 .df {
   flex: none;
   border-radius: 18px;
-  background: light-dark(#f0f0f0, #202022);
+  background: light-dark(#f0f0f0, #282434);
   padding: 9px 6px 2px;
 }
 .df-n {
@@ -2166,6 +2175,10 @@ blockquote footer button {
 }
 .sp b {
   flex: none;
+  /* Manche Browser geben senkrechte Schrift nicht an Knöpfe weiter, ältere iPhones zum Beispiel. Die Ränder halten sie dann trotzdem oben und mittig. */
+  writing-mode: vertical-rl;
+  margin: 0 auto;
+  align-self: flex-start;
 }
 .sp i,
 .bk i {
@@ -4287,12 +4300,16 @@ h2 select#gy {
   opacity: 0.55;
 }
 .chx {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   width: 78%;
   padding: 12px 14px;
 }
+.chx > * {
+  grid-column: 1 / -1;
+}
 .chx .awk {
-  width: calc(100% - 26px);
+  grid-column: 1;
   margin: 0;
   grid-template-columns: 54px minmax(0, 1fr);
   text-align: start;
@@ -4307,9 +4324,9 @@ h2 select#gy {
   margin-top: 6px;
 }
 .chx .rvd {
-  position: absolute;
-  top: 2px;
-  right: 2px;
+  grid-column: 2;
+  height: auto;
+  margin: -12px -14px -12px 0;
 }
 .chx .btn {
   min-height: 44px;
@@ -4373,7 +4390,7 @@ h2 select#gy {
 }
 @media (min-width: 900px) {
   .chan nav {
-    display: flex;
+    display: grid;
   }
   .cha {
     left: 104px;
@@ -4384,4 +4401,47 @@ h2 select#gy {
     padding-left: max(20px, calc(50% - 340px));
     padding-right: max(20px, calc(50% - 340px));
   }
+}
+/* Eigene Listen */
+.chip.lsp {
+  width: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.chip.lsp svg {
+  width: 18px;
+  height: 18px;
+}
+.lst {
+  margin: 18px 0 22px;
+}
+.lst > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lst .chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lst .pl svg {
+  width: 20px;
+  height: 20px;
+}
+.lse {
+  min-height: 44px;
+  margin-top: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#lsf .btn {
+  margin-top: 16px;
+}
+#lserr:not(:empty) {
+  margin-top: 10px;
+}
+.fdk {
+  margin-top: 22px;
 }
