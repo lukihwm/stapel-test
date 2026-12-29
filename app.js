@@ -288,13 +288,18 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '29.12.2026, 14:45 Uhr (Test mit Chat)';
+  const VERSION = '29.12.2026, 15:35 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
      dann stehen sie nur unter „Was ist neu“. 'symbol' steht beim neuen Logo, siehe symOld.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 55,
+      d: '2026-12-29',
+      l: [['list', 'Weniger im Regal', '„Lese ich gerade“ steht jetzt in schmalen Zeilen.', 'klein']],
+    },
     {
       n: 54,
       d: '2026-12-29',
@@ -840,6 +845,13 @@
     /* beim Hören kennt man die Seite nicht, deshalb Prozent. Gespeichert wird trotzdem die Seite. */
     return !t || x.format === 'audio' ? `${nf(Math.round(pct(x)))} % geschafft` : `Seite ${nf(p)} von ${nf(t)}`;
   };
+  /* für die Zeile oben im Regal: nur der Stand, ohne „von …“ */
+  const posKurz = (x) => {
+    const p = x.pos || 0;
+    if (x.type !== 'series') return inPct(x) ? `${nf(Math.round(pct(x)))} %` : `Seite ${nf(p)}`;
+    if (!p || !x.eps?.length) return `Folge ${p}`;
+    return sePos(x).replace(/ \(.*/, '');
+  };
   const pct = (x) => Math.min(100, ((x.pos || 0) / (total(x) || 100)) * 100);
   /* Stand zum Eintippen: bei Büchern die Seite, beim Hören und ohne Seitenzahl Prozent. Gespeichert wird immer pos. */
   const inPct = (x) => !total(x) || x.format === 'audio',
@@ -1208,7 +1220,16 @@
       S.find != null
         ? `<form id="ff" role="search"><input id="find" type="search" enterkeyhint="search" autocomplete="off" placeholder="${{ book: 'Titel, Autor oder ISBN', film: 'Filmtitel', series: 'Serientitel' }[S.kind]}" aria-label="Suchen" value="${esc(S.find)}"></form><div id="fres">${findRes()}</div>`
         : `
-  ${now.map((x) => `<div class="now"><button class="nowo" data-a="go" data-v="t-${x.id}" aria-label="${tt(x)}"></button>${cover(x)}<span><span class="mut sm">${x.type === 'series' ? 'Schaue ich gerade' : 'Lese ich gerade'}</span><strong>${tt(x)}</strong><span class="mut">${esc(x.author)}</span><span class="bar"><i style="width:${pct(x)}%;background:${KD[x.type].c}"></i></span>${x.type === 'book' ? `<button class="nowp sm num" data-a="stand" data-v="${x.id}">${posText(x)}</button>` : `<span class="sm num">${posText(x)}</span>`}</span></div>`).join('')}${goalLine(S.kind)}
+  ${
+    now.length
+      ? `<section class="nowl"><h2>${S.kind === 'book' ? 'Lese ich gerade' : 'Schaue ich gerade'}</h2>${now
+          .map(
+            (x) =>
+              `<div class="now"><button class="nowo" data-a="go" data-v="t-${x.id}" aria-label="${tt(x)}"></button>${cover(x)}<strong>${tt(x)}</strong>${x.type === 'book' ? `<button class="nowp num" data-a="stand" data-v="${x.id}" aria-label="${posText(x)}, ändern">${posKurz(x)}</button>` : `<span class="nowp num">${posKurz(x)}</span>`}</div>`,
+          )
+          .join('')}</section>`
+      : ''
+  }${goalLine(S.kind)}
   ${beg ? '' : `<div class="chz"><div class="chips">${ST[S.kind]
     .filter((s) => s[0] !== 'now' && (s[0] !== 'quit' || n('quit') || S.shelf === 'quit'))
     .map(

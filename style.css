@@ -435,30 +435,41 @@ input[type='range']::-moz-range-thumb {
   margin-top: 9px;
   font-size: 13px;
 }
-.now {
-  display: grid;
-  grid-template-columns: 66px minmax(0, 1fr);
-  gap: 14px;
-  align-items: center;
-  width: 100%;
-  margin-bottom: 18px;
+.nowl {
+  max-width: 640px;
+  margin-bottom: 14px;
+}
+.nowl h2 {
+  margin-bottom: 4px;
+  color: var(--mut);
+  font-size: 14px;
+  font-weight: 450;
+  letter-spacing: 0;
 }
 .now {
   position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 13px;
+  align-items: center;
+  min-height: 50px;
 }
-/* die ganze Karte öffnet das Buch, nur der Stand hat seinen eigenen Knopf */
+/* die ganze Zeile öffnet das Buch, nur der Stand hat seinen eigenen Knopf */
 .nowo {
   position: absolute;
   inset: 0;
   z-index: 1;
 }
 .nowp {
+  color: var(--mut);
+  font-size: 14px;
+  white-space: nowrap;
+}
+button.nowp {
   position: relative;
   z-index: 2;
-  min-height: 40px;
-  padding: 0 16px 0 0;
-  margin: -6px 0 -10px;
-  text-align: left;
+  min-height: 48px;
+  padding-left: 14px;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -503,18 +514,12 @@ input[type='range']::-moz-range-thumb {
   margin-top: 10px;
 }
 .now strong {
-  display: block;
-  font-size: 18px;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-}
-.now .mut,
-.now .sm {
-  font-size: 13px;
-  line-height: 1.35;
-}
-.now .bar {
-  margin: 8px 0 5px;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .bar {
   display: block;
@@ -603,9 +608,6 @@ nav a[aria-current] svg {
   .grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 26px 16px;
-  }
-  .now {
-    grid-template-columns: 150px minmax(0, 1fr);
   }
 }
 @media (min-width: 900px) {
