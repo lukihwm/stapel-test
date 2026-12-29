@@ -223,6 +223,8 @@
     tk: {},
     cd: {},
     wr: {},
+    /* Lesepartner je eigenes Buch, null heißt: SQL zu Update 57 fehlt */
+    mit: {},
     edit: null,
     form: null,
     busy: {},
@@ -288,7 +290,7 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '29.12.2026, 16:10 Uhr (Test mit Chat)';
+  const VERSION = '29.12.2026, 18:04 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
@@ -296,12 +298,27 @@
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
     {
+      n: 58,
+      d: '2026-12-29',
+      l: [['star', 'Schwebendes Menü', 'Unten rund und halbtransparent.', 'klein']],
+    },
+    {
+      n: 57,
+      d: '2026-12-29',
+      l: [
+        ['people', 'Zusammen lesen', 'Lest ihr dasselbe Buch, seht ihr auf der Buchseite, wie weit die anderen sind.'],
+        ['list', 'Listen zum Auswählen', 'Mehrere Listen stehen jetzt in einem Auswahlfeld.', 'klein'],
+        ['next', 'Wischen klebt am Finger', 'Die nächste Seite kommt gleich mit.', 'klein'],
+        ['share', 'Regal als Bild', 'In der Sammlung am Regal auf „Teilen“ tippen.', 'klein'],
+      ],
+    },
+    {
       n: 56,
       d: '2026-12-29',
       l: [
-        ['talk', 'Nachrichten löschen', 'Im Chat nach links wischen und das Kreuz antippen.'],
-        ['rank', 'Jahresziel in Seiten', 'Zähl beim Lesen Seiten statt Bücher, wenn du magst.'],
-        ['next', 'Wischen statt tippen', 'Wisch zur Seite, um zwischen den Bereichen zu wechseln.'],
+        ['talk', 'Nachrichten löschen', 'Im Chat nach links wischen und das Kreuz antippen.', 'klein'],
+        ['rank', 'Jahresziel in Seiten', 'Zähl beim Lesen Seiten statt Bücher, wenn du magst.', 'klein'],
+        ['next', 'Wischen statt tippen', 'Wisch zur Seite, um zwischen den Bereichen zu wechseln.', 'klein'],
         ['rank', 'Statistik aufgeräumt', 'Das Jahr wählst du jetzt neben der Überschrift.', 'klein'],
         ['people', 'Freunde sofort da', 'Die Seite öffnet sich ohne Laden.', 'klein'],
       ],
@@ -317,7 +334,7 @@
       l: [
         ['list', 'Eigene Listen', 'Teil deinen Merkzettel auf, zum Beispiel für den Urlaub.'],
         ['find', 'Neuigkeiten filtern', 'Unter „Freunde“ nur Bücher, Filme oder Serien zeigen.'],
-        ['star', 'Weichere dunkle Ansicht', 'Dunkles Violett statt Schwarz.', 'klein'],
+        ['star', 'Weichere dunkle Ansicht', 'Dunkles Violett statt Schwarz.'],
         ['send', 'Titel schicken', 'Beim Schicken nach Büchern, Filmen oder Serien wählen.', 'klein'],
       ],
     },
@@ -577,7 +594,9 @@
       }
       return out;
     };
-  const route = () => location.hash.slice(1) || 'regal';
+  /* vorAls: solange die Nachbarseite fürs Wischen gebaut wird, gilt ihre Adresse */
+  let vorAls = '';
+  const route = () => vorAls || location.hash.slice(1) || 'regal';
   const scr = {};
   let cur = null;
   function go(h) {
@@ -1744,6 +1763,7 @@
   ${own && !now && x.status !== 'want' ? `<div class="rate"><span class="st" id="rate" role="slider" tabindex="0" aria-label="Bewertung" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${x.rating || 0}" aria-valuetext="${nf(x.rating, 2)} von 5 Sternen" style="--r:${(x.rating || 0) * 20}%"></span><output class="num">${x.rating ? nf(x.rating, 2) : ''}</output></div>${x.rating ? `<div class="fine"><button data-a="rless" aria-label="Viertelstern weniger"${x.rating <= 0.25 ? ' disabled' : ''}>−</button><span class="mut sm">Viertelstern</span><button data-a="rplus" aria-label="Viertelstern mehr"${x.rating >= 5 ? ' disabled' : ''}>+</button><button class="mut sm txt" data-a="unrate">Entfernen</button></div>` : ''}` : ''}
   ${own ? rvEdit(x, id) : ''}
   ${own && now ? `<div style="margin:22px 0"><label class="lab num" for="pos" id="posl">${posText(x)}</label><div class="prow"><input id="pos" type="range" min="0" max="${total(x) || 100}" value="${x.pos || 0}" style="--p:${pct(x)}%">${ser ? '' : `<input id="posn" class="num" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5" value="${posIn(x)}" aria-label="${inPct(x) ? 'Prozent eintippen' : 'Seite eintippen'}">${inPct(x) ? '<span class="mut">%</span>' : ''}`}</div>${ser ? '' : `<button class="btn w" data-a="finish" style="margin-top:10px">Ausgelesen</button>`}</div>` : ''}
+  ${own && !film ? mitRow(x, id) : ''}
   ${
     own && x.status !== 'want'
       ? `<div class="two" style="margin-top:18px">${film ? (ended ? yfield(x.status === 'quit' ? 'quit' : 'finished', x.status === 'quit' ? 'Abgebrochen' : 'Gesehen', x) : '') : dfield('started', 'Begonnen am', x, `max="${x.finished || today()}"`) + (x.status === 'done' ? dfield('finished', 'Beendet am', x, `max="${today()}"`) : x.status === 'quit' ? dfield('quit', 'Abgebrochen am', x, `max="${today()}"`) : '<div></div>')}
@@ -1891,6 +1911,9 @@
     };
   const lsChips = (l) => {
     const a = lists(S.kind);
+    /* ab zwei Listen ein Auswahlfeld, sonst würde die Reihe zu lang */
+    if (a.length > 1)
+      return `<select id="lsd" aria-label="Liste wählen"${S.ls && lsCur() ? ' class="an"' : ''}><option value="">Listen</option>${a.map((e) => `<option value="${e.id}"${S.ls === e.id ? ' selected' : ''}>${esc(e.n)} (${l.filter((x) => onList(x, e.id)).length})</option>`).join('')}<option value="neu">Neue Liste</option></select>`;
     return a.length
       ? `${a.map((e) => `<button class="chip s" data-a="ls" data-v="${e.id}" aria-pressed="${S.ls === e.id}">${esc(e.n)}<span class="num">${l.filter((x) => onList(x, e.id)).length}</span></button>`).join('')}<button class="chip s lsp" data-a="lsneu" aria-label="Neue Liste" title="Neue Liste">${ico('plus')}</button>`
       : '<button class="chip s" data-a="lsneu">Neue Liste</button>';
@@ -2185,6 +2208,183 @@
       )
       .join('')}</ul>${l.length > n ? '<button class="btn s" data-a="rvall" style="margin-top:14px">Alle anzeigen</button>' : ''}</section>`;
   };
+  /* Zusammen lesen (ab SQL zu Update 57): Freunde, bei denen dasselbe Buch läuft oder die etwas dazu geschrieben haben. Stellen im Buch
+     sind Anteile von 0 bis 1, damit verschiedene Ausgaben zusammenpassen. Der Text fehlt, solange man noch nicht so weit ist: Das
+     entscheidet die Datenbank nach dem Stand, der dort liegt. */
+  const mitAt = (x) => (x.status === 'done' ? 1 : pct(x) / 100),
+    mitS = (x, p) => (p >= 0.99999 ? 'Ende' : inPct(x) || !total(x) ? `${nf(Math.ceil(p * 100 - 0.01))} %` : `Seite ${nf(Math.ceil(p * total(x) - 0.02))}`),
+    mitKey = () => 'stapel-mit:' + (Store.user?.id || ''),
+    mitSeen = () => {
+      try {
+        return new Set(JSON.parse(localStorage.getItem(mitKey()) || '[]'));
+      } catch {
+        return new Set();
+      }
+    };
+  const mitOf = (x, id) => {
+    const seen = new Set();
+    return ((!x.hidden && x.title && S.mit?.[id]?.l) || [])
+      .filter((f) => rvFits(x, f))
+      .sort((a, b) => b.now - a.now || b.n.length - a.n.length || a.name.localeCompare(b.name))
+      .filter((f) => !seen.has(f.from) && seen.add(f.from));
+  };
+  /* gelesen hat man nur, was offen war */
+  const mitNew = (l) => {
+    const g = mitSeen();
+    return l.some((f) => f.n.some((n) => n.t && !g.has(n.id)));
+  };
+  const mitNames = (l) => (l.length > 2 ? `${esc(l[0].name)} und ${l.length - 1} weitere` : l.map((f) => esc(f.name)).join(' und '));
+  const mitRow = (x, id) => {
+    if (!/^(now|done)$/.test(x.status) || S.mit?.[id]?.hold === route()) return '';
+    const l = mitOf(x, id),
+      a = l.filter((f) => f.now),
+      b = l.filter((f) => f.n.length),
+      w = x.status === 'now' && a.length ? a : b;
+    if (!w.length) return '';
+    return `<button class="mit" data-a="mit" data-v="${esc(id)}"><span class="mia">${w.slice(0, 3).map((f) => avatar(f.name)).join('')}</span><span>${w === a ? `${mitNames(w)} ${w.length > 1 ? 'lesen' : 'liest'} mit` : `Bemerkungen von ${mitNames(w)}`}</span>${mitNew(l) ? '<i role="img" aria-label="Neue Bemerkungen"></i>' : ''}${ico('next')}</button>`;
+  };
+  const mitNote = (n) => ({ id: String(n?.id || ''), p: Math.max(0, Math.min(1, +n?.pos || 0)), t: typeof n?.text === 'string' ? rvClean(n.text).slice(0, 500) : '', at: String(n?.at || '') });
+  const mitTake = (q, hold) => {
+    for (const e of Array.isArray(q) ? q : []) {
+      if (!e?.book) continue;
+      S.mit[e.book] = {
+        at: Date.now(),
+        hold,
+        me: (e.mine || []).map(mitNote).filter((n) => n.id),
+        l: (e.with || [])
+          .filter((f) => f?.from)
+          .map((f) => ({ from: String(f.from), name: String(f.name || 'Ohne Namen').slice(0, 40), p: Math.max(0, Math.min(1, +f.pos || 0)), now: f.now === true, type: 'book', title: String(f.title || ''), titleEn: String(f.titleEn || ''), author: String(f.author || ''), series: String(f.series || ''), genre: String(f.genre || ''), ol: f.ol || '', isbn: f.isbn || '', n: (f.notes || []).map(mitNote).filter((n) => n.id) })),
+      };
+    }
+  };
+  async function mitLoad(ids, hold = '') {
+    if (!Store.cloud || !Store.user || !S.mit || !ids.length || navigator.onLine === false) return false;
+    const u = Store.user.id;
+    for (const i of ids) S.mit[i] = { l: [], me: [], ...S.mit[i], at: Date.now() };
+    const t0 = performance.now(),
+      q = await Store.readAlong(ids);
+    if (Store.user?.id !== u) return false;
+    if (!q) {
+      S.mit = null;
+      return false;
+    }
+    /* kommt es spät oder ist schon gescrollt, erscheint die Zeile erst beim nächsten Öffnen, damit nichts springt */
+    mitTake(q, hold && !(performance.now() - t0 < 900 && scrollY < 40) ? hold : '');
+    return true;
+  }
+  /* laufende Bücher kurz nach dem Start, damit die Zeile beim Öffnen schon steht */
+  const mitAhead = () =>
+    S.friends?.length === 0
+      ? null
+      : mitLoad(
+          list()
+            .filter((x) => x.type === 'book' && x.status === 'now' && !x.hidden)
+            .slice(0, 30)
+            .map((x) => x.id),
+        )
+          .then((ok) => ok && scrollY < 40 && /^t-/.test(route()) && soft())
+          .catch(() => {});
+  async function autoMit() {
+    const { x, id } = curItem() || {},
+      r = route();
+    if (!S.mit || !Store.user || S.friends?.length === 0 || !/^t-/.test(r) || x?.type !== 'book' || !/^(now|done)$/.test(x.status) || x.hidden || S.edit) return;
+    const e = S.mit[id];
+    if (e && Date.now() - e.at < 12e4) return;
+    try {
+      if ((await mitLoad([id], e?.l.length ? '' : r)) && route() === r) soft();
+    } catch {}
+  }
+  /* neuer Stand: erst senden, dann nachsehen, was sich dadurch öffnet */
+  let mitT = 0;
+  function mitPos(id) {
+    if (!S.mit?.[id]?.l.length) return;
+    clearTimeout(mitT);
+    mitT = setTimeout(async () => {
+      try {
+        await Store.settle();
+        if (await mitLoad([id])) soft();
+        if (S.mi?.id === id) miPaint();
+      } catch {}
+    }, 1500);
+  }
+  /* Fenster dazu. S.mi: id des Buchs, o offene Zeile */
+  async function mitOpen(id) {
+    const x = lib()[id];
+    if (!x || !S.mit) return;
+    const p = mitAt(x);
+    S.mi = { id, o: '' };
+    sheet(
+      `<h2>Zusammen lesen</h2><div id="mil" aria-live="polite"></div><form id="mif" class="ein"><textarea id="mit" rows="1" maxlength="500" placeholder="${p >= 0.99999 ? 'Zum ganzen Buch schreiben' : p ? `Zu ${mitS(x, p)} schreiben` : 'Zum Anfang schreiben'}" aria-label="Deine Bemerkung"></textarea><button class="rund sw" aria-label="Senden">${ico('send')}</button></form>`,
+      () => {
+        S.mi = null;
+        if (route() === 't-' + id) render();
+      },
+    );
+    miPaint();
+    try {
+      if (Store.pending) await Store.settle();
+      if (await mitLoad([id])) miPaint();
+    } catch (e) {
+      if (S.mi) toast(netErr(e));
+    }
+  }
+  function miPaint(neu) {
+    const e = $('#mil'),
+      o = S.mi,
+      x = o && lib()[o.id];
+    if (!e || !x) return;
+    const l = mitOf(x, o.id),
+      me = mitAt(x),
+      /* Köpfe dürfen sich nicht verdecken: von links nach rechts mit Mindestabstand, dann vom rechten Rand zurück */
+      k = [{ name: S.name || 'Du', p: me, me: 1 }, ...l].slice(0, 7).sort((a, b) => a.p - b.p),
+      D = 12,
+      at = k.map((f) => f.p * 100);
+    for (let i = 1; i < at.length; i++) at[i] = Math.max(at[i], at[i - 1] + D);
+    if (at.at(-1) > 100) at[at.length - 1] = 100;
+    for (let i = at.length - 2; i >= 0; i--) at[i] = Math.min(at[i], at[i + 1] - D);
+    const all = [...l.flatMap((f) => f.n.map((n) => ({ ...n, name: f.name, from: f.from }))), ...(S.mit[o.id]?.me || []).map((n) => ({ ...n, me: 1 }))],
+      auf = all.filter((n) => n.t).sort((a, b) => b.p - a.p || b.at.localeCompare(a.at)),
+      zu = all.filter((n) => !n.t).sort((a, b) => a.p - b.p);
+    e.innerHTML = HTML(
+      `<div class="mis" role="group" aria-label="Wer wie weit ist"><i style="width:${(me * 100).toFixed(1)}%"></i>${k.map((f, i) => `<span style="left:${at[i].toFixed(1)}%" role="img" aria-label="${f.me ? 'Du' : esc(f.name)}, ${mitS(x, f.p)}">${avatar(f.name)}<small class="num">${mitS(x, f.p).replace('Seite ', '')}</small></span>`).join('')}</div>${
+        [...auf, ...zu]
+          .map(
+            (n) =>
+              `<div class="mik"><p>${avatar(n.me ? S.name || 'Du' : n.name)}<b>${n.me ? 'Du' : esc(n.name)}</b><span class="mut num">${mitS(x, n.p)}</span>${n.t && (n.me || S.bl) ? `<button class="rvd" data-a="mio" data-v="${esc(n.id)}" aria-expanded="${o.o === n.id}" aria-label="Mehr zur Bemerkung">${ico('dots')}</button>` : ''}</p>${n.t ? `<p class="rpt">${esc(n.t)}</p>` : `<p class="mut miz">${ico('lock')}<span>Öffnet sich ${n.p >= 0.99999 ? 'am Ende' : `${inPct(x) || !total(x) ? 'bei' : 'auf'} ${mitS(x, n.p)}`}</span></p>`}${o.o === n.id ? `<p class="rpa">${n.me ? `<button data-a="midel" data-v="${esc(n.id)}">Löschen</button>` : `<button data-a="mimeld" data-v="${esc(n.id)}">Melden oder blockieren</button>`}</p>` : ''}</div>`,
+          )
+          .join('') || '<p class="mut" style="padding:6px 0 4px">Noch keine Bemerkungen. Was du schreibst, können Freunde erst lesen, wenn sie im Buch so weit sind.</p>'
+      }`,
+    );
+    if (neu) $('#sheet .sbox').scrollTop = 0;
+    const g = mitSeen(),
+      n = g.size;
+    for (const q of auf) if (!q.me) g.add(q.id);
+    if (g.size > n)
+      try {
+        localStorage.setItem(mitKey(), JSON.stringify([...g].slice(-600)));
+      } catch {}
+  }
+  async function miSend() {
+    const o = S.mi,
+      f = $('#mit'),
+      b = $('#mif .sw'),
+      t = rvClean(f.value),
+      x = o && lib()[o.id];
+    if (!x || !t || b.disabled) return;
+    b.disabled = true;
+    try {
+      await Store.settle();
+      const q = await Store.sendRemark(o.id, +mitAt(x).toFixed(5), t);
+      mitTake(q, '');
+      if (S.mi !== o) return;
+      f.value = '';
+      grown(f);
+      miPaint(true);
+    } catch (e) {
+      toast(/zu viele/.test(e?.message) ? 'Heute hast du schon viel geschrieben. Versuche es morgen noch einmal.' : /nicht sichtbar/.test(e?.message) ? 'Dieses Buch ist noch nicht gesichert. Versuche es gleich noch einmal.' : netErr(e));
+    }
+    b.disabled = false;
+  }
   /* Freunde, die den Titel beendet haben (ab SQL zu Update 51), die mit den meisten Sternen zuerst. S.wr merkt sich das je Titel zehn Minuten.
      Kommt die Antwort spät oder ist schon gescrollt, erscheint die Reihe erst beim nächsten Öffnen (hold), damit nichts springt. */
   const whoKey = (x) => (x.type !== 'book' && x.tmdb ? x.type + x.tmdb : x.type + kt(x.title) + '|' + kt(x.author || ''));
@@ -2852,22 +3052,22 @@
   document.addEventListener(
     'submit',
     (e) => {
-      if (e.target.id !== 'chf' && e.target.id !== 'awf') return;
+      if (e.target.id !== 'chf' && e.target.id !== 'awf' && e.target.id !== 'mif') return;
       e.preventDefault();
       e.stopPropagation();
-      e.target.id === 'chf' ? chWrite() : awSend();
+      e.target.id === 'chf' ? chWrite() : e.target.id === 'mif' ? miSend() : awSend();
     },
     true,
   );
   document.addEventListener('input', (e) => {
-    if (e.target.id !== 'cht' && e.target.id !== 'awt') return;
+    if (!/^(cht|awt|mit)$/.test(e.target.id)) return;
     grown(e.target);
     if (e.target.id === 'cht') S.cd[chatId()] = e.target.value;
   });
   /* Senden darf die Tastatur nicht schließen. Am Rechner sendet Enter, mit Umschalttaste gibt es eine neue Zeile. */
   document.addEventListener('pointerdown', (e) => e.target.closest('.ein .sw') && e.preventDefault());
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || !/^(cht|awt)$/.test(e.target.id) || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || !/^(cht|awt|mit)$/.test(e.target.id) || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     e.preventDefault();
     e.target.form.requestSubmit();
   });
@@ -3976,7 +4176,8 @@
     if (t) a.setAttribute('aria-label', TX('Freunde' + t));
     else a.removeAttribute('aria-label');
   }
-  let wisch = '';
+  /* beim Wischen: die Nachbarseite, die schon auf dem Bildschirm steht ({ box, h, ende }) */
+  let wisch = null;
   function render(bg) {
     if (D) {
       if (bg === true) {
@@ -4060,6 +4261,7 @@
         autoCast();
         autoCrowd();
         autoWho();
+        autoMit();
         autoEn();
         autoSim();
       });
@@ -4076,18 +4278,13 @@
           : ae.dataset?.a && `[data-a="${ae.dataset.a}"][data-v="${CSS.escape(ae.dataset.v || '')}"]`),
       rowx = cur === r ? [...app.querySelectorAll('.row,.chips,.rcs,.fro,.nowr')].map((e) => [e.id, e.scrollLeft]) : [];
     const first = cur !== r;
-    /* nach dem Wischen kommt die ganze Seite von der Seite herein, ohne das übliche Einblenden */
-    app.classList.remove('wl', 'wr');
-    app.classList.toggle('in', (first && !wisch) || !!fx);
-    if (first && wisch) {
-      app.style.transition = app.style.transform = app.style.opacity = '';
-      void app.offsetWidth;
-      app.classList.add(wisch);
-    }
-    wisch = '';
-    const mv = first || fx;
+    /* nach dem Wischen steht die Seite schon da: ihre Elemente übernehmen, ohne Einblenden und Hochzählen */
+    const da = first ? wisch : null;
+    app.classList.toggle('in', (first && !da) || !!fx);
+    const mv = (first && !da) || fx;
     fx = 0;
-    swap(h);
+    if (da?.h === h) app.replaceChildren(...da.box.childNodes);
+    else swap(h);
     drawn = h;
     tp = null;
     dkBind();
@@ -4120,6 +4317,7 @@
       chFit();
       chLoad();
     }
+    da?.ende();
     if (first && again2 === r && castX[0] === r && $('#castr')) $('#castr').scrollLeft = castX[1];
     wegStep();
     if (first) again2 = '';
@@ -4652,6 +4850,7 @@
   async function frAhead() {
     if (!S.ready || S.view || route() === 'freunde') return;
     await Promise.all([loadFriends(), loadFeed()]);
+    mitAhead();
     const kind = S.fk;
     for (const e of (S.feed || []).filter((e) => e.x && (!kind || e.x.type === kind)).slice(0, 8)) {
       const u = picOf(e.x);
@@ -4829,7 +5028,7 @@
   function meldSheet() {
     const m = S.ml;
     sheet(
-      `<h2>Melden oder blockieren</h2><p class="mut" style="margin:4px 0 14px">${m.r ? `Kurzrezension von ${esc(m.name)}` : m.tx ? (m.tx.k === 'antwort' ? `Antwort von ${esc(m.name)}` : `Nachricht von ${esc(m.name)}`) : esc(m.name)}</p><div class="rto why" role="group" aria-label="Grund auswählen">${WHY.map(([k, t]) => `<button data-a="mwhy" data-v="${k}" aria-pressed="false"><span>${t}</span><i>${ico('ok')}</i></button>`).join('')}</div><label class="lab" for="mnote" style="margin-top:18px">Ein Satz dazu, wenn du magst</label><input id="mnote" maxlength="300" autocomplete="off"><p class="sm" id="rerr" role="alert"></p><button class="btn w" id="mgo" data-a="msend" style="margin-bottom:10px">Melden</button>${blockBox()}`,
+      `<h2>Melden oder blockieren</h2><p class="mut" style="margin:4px 0 14px">${m.r ? `Kurzrezension von ${esc(m.name)}` : m.tx ? (m.tx.k === 'antwort' ? `Antwort von ${esc(m.name)}` : m.tx.k === 'bemerkung' ? `Bemerkung von ${esc(m.name)}` : `Nachricht von ${esc(m.name)}`) : esc(m.name)}</p><div class="rto why" role="group" aria-label="Grund auswählen">${WHY.map(([k, t]) => `<button data-a="mwhy" data-v="${k}" aria-pressed="false"><span>${t}</span><i>${ico('ok')}</i></button>`).join('')}</div><label class="lab" for="mnote" style="margin-top:18px">Ein Satz dazu, wenn du magst</label><input id="mnote" maxlength="300" autocomplete="off"><p class="sm" id="rerr" role="alert"></p><button class="btn w" id="mgo" data-a="msend" style="margin-bottom:10px">Melden</button>${blockBox()}`,
     );
   }
   /* überall wegnehmen, wo die Person gerade steht */
@@ -4838,7 +5037,7 @@
     S.rvs = S.rvs && S.rvs.filter((r) => r.from !== id);
     S.feed = S.feed && S.feed.filter((r) => r.from !== id);
     S.chats = S.chats && S.chats.filter((c) => c.id !== id);
-    for (const e of Object.values(S.wr)) if (e.l) e.l = e.l.filter((f) => f.from !== id);
+    for (const e of [...Object.values(S.wr), ...Object.values(S.mit || {})]) if (e.l) e.l = e.l.filter((f) => f.from !== id);
     delete S.tk[id];
     if (chatId() === id) statt('nachrichten');
     S.rq = S.rq && S.rq.filter((r) => r.id !== id);
@@ -4975,7 +5174,10 @@
     if (!x) return;
     const y = strip({ ...x, ...p });
     if (draft) S.drafts[id] = { ...x, ...p };
-    else save(id, y);
+    else {
+      save(id, y);
+      if ('pos' in p || p.status) mitPos(id);
+    }
   }
   function patchId(id, draft, p) {
     if (draft && S.moved[id]) {
@@ -4984,7 +5186,10 @@
     }
     if (draft) {
       if (S.drafts[id]) Object.assign(S.drafts[id], p);
-    } else if (lib()[id]) save(id, strip({ ...lib()[id], ...p }));
+    } else if (lib()[id]) {
+      save(id, strip({ ...lib()[id], ...p }));
+      if ('pos' in p || p.status) mitPos(id);
+    }
   }
   function open(x) {
     const h = has(x);
@@ -5680,6 +5885,49 @@
       const { x } = curItem();
       patch({ quotes: x.quotes.filter((_, j) => j !== +i) });
       render();
+    },
+    mit(v) {
+      mitOpen(v);
+    },
+    mio(v) {
+      S.mi.o = S.mi.o === v ? '' : v;
+      miPaint();
+    },
+    async midel(v, b) {
+      const o = S.mi,
+        e = S.mit?.[o?.id];
+      if (!e) return;
+      b.disabled = true;
+      try {
+        await Store.delRemark(v);
+        e.me = e.me.filter((n) => n.id !== v);
+        if (S.mi === o) miPaint();
+      } catch (err) {
+        b.disabled = false;
+        toast(netErr(err));
+      }
+    },
+    mimeld(v) {
+      const f = S.mit?.[S.mi?.id]?.l.find((f) => f.n.some((n) => n.id === v));
+      if (!f) return;
+      S.ml = { id: f.from, name: f.name, r: null, tx: { k: 'bemerkung', id: v } };
+      meldSheet();
+    },
+    dkteil() {
+      shelfShare();
+    },
+    rfarbe(v) {
+      shelfShare(+v);
+    },
+    async rteil(v) {
+      const k = S.card;
+      if (!k) return;
+      if (v === 'weg' || !k.share) return download(k);
+      try {
+        await navigator.share({ files: [k.share] });
+      } catch (e) {
+        if (e?.name !== 'AbortError') toast('Das Teilen ging gerade nicht. Versuche es noch einmal.');
+      }
     },
     async card() {
       const R = recap(true);
@@ -6800,7 +7048,7 @@
         const q = all.filter((k) => z.includes(dkDef(k).z[0]));
         return `<div class="df ${c}${c === 'fg' && glas ? ' da' : ''}" role="group" aria-label="${t}"><b><span>${t}${c === 'fg' ? '<small> · ein Glas zur Wahl</small>' : ''}</span><small class="num">${q.filter(dkGot).length} von ${q.length}</small></b><div>${q.map((k) => (c === 'fg' ? tile(k, 36 + 3 * FISCH.indexOf(k), 48 + 4 * FISCH.indexOf(k)) : tile(k, 56, 62))).join('')}</div></div>`;
       },
-      h = `<div class="dth"><b>Deine Sammlung</b><span class="mut sm num">${dkN(p)} von ${DMAX} aufgestellt</span><button data-a="dkx">Fertig</button></div><div class="dti" id="dti">${DKF.map(feld).join('')}</div><div class="dtf">${
+      h = `<div class="dth"><b>Deine Sammlung</b><span class="mut sm num">${dkN(p)} von ${DMAX}</span>${doneBooks().length ? `<button class="dtt" data-a="dkteil">${ico('share')}<span>Teilen</span></button>` : ''}<button data-a="dkx">Fertig</button></div><div class="dti" id="dti">${DKF.map(feld).join('')}</div><div class="dtf">${
       s
         ? `<div><b>${s.n}</b><small>${s.t}</small>${dkGot(s.k) ? '' : b ? `<small class="num">${nf(a)} von ${nf(b)}</small>` : '<small>Setz dir dafür in der Statistik ein Jahresziel.</small>'}</div>${dkGot(s.k) ? `<button data-a="dkput">${set.has(s.k) ? 'Wegstellen' : FISCH.includes(s.k) && p.some((q) => FISCH.includes(q.k)) ? 'Austauschen' : 'Aufstellen'}</button>` : ''}`
         : '<div><small>Tipp ein Andenken an oder zieh es nach oben ins Regal.</small></div>'
@@ -7472,6 +7720,237 @@
       clearTimeout(t);
     }
   }
+  /* Regal als Bild, 3 zu 4: Bücher des laufenden Jahres (sonst des letzten, sonst alle) mit den aufgestellten Andenken, in fünf Farben.
+     Vor Freunden verborgene Titel fehlen. Maße und Farben wie in spines. */
+  const RGF = ['#cfe5ff', '#ffd0db', '#c3eecd', '#ffe9a8', '#17151f'],
+    RGN = ['Hellblau', 'Rosa', 'Hellgrün', 'Gelb', 'Dunkel'];
+  const shelfPick = () => {
+    const all = doneBooks()
+        .filter((x) => !x.hidden)
+        .sort((a, b) => (b.finished || b.added || '').localeCompare(a.finished || a.added || '') || (a.id < b.id ? -1 : 1)),
+      of = (y) => all.filter((x) => (x.finished || '').startsWith(String(y))),
+      y = [GY(), GY() - 1].find((y) => of(y).length);
+    return { all, l: y ? of(y) : all, y };
+  };
+  const DKR = 40;
+  const svgPic = async (k, z) => {
+    const i = new Image();
+    const [w, h] = dkArt(k);
+    /* mit Rand, denn der Efeu hängt über seinen Rahmen hinaus */
+    i.src =
+      'data:image/svg+xml;charset=utf-8,' +
+      encodeURIComponent(
+        dkSvg(k, z, 'b')
+          .replace(/^<svg [^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-DKR} ${-DKR} ${w + 2 * DKR} ${h + 3 * DKR}" width="${((w + 2 * DKR) * z).toFixed(1)}" height="${((h + 3 * DKR) * z).toFixed(1)}">`),
+      );
+    try {
+      await i.decode();
+      return i;
+    } catch {
+      return null;
+    }
+  };
+  async function shelfCard(f) {
+    const { all, l, y } = shelfPick(),
+      W = 1080,
+      H = 1440,
+      M = 84,
+      R0 = 48,
+      ink = f === 4 ? '#f6f3fb' : '#17151f',
+      c = document.createElement('canvas'),
+      g = c.getContext('2d'),
+      F = '"Hanken Grotesk",system-ui,sans-serif',
+      font = (w, z) => (g.font = `${w} ${z}px ${F}`),
+      wide = (t) => g.measureText(t).width;
+    await Promise.all([500, 700].map((w) => document.fonts?.load(`${w} 40px "Hanken Grotesk"`).catch(() => {})));
+    c.width = W;
+    c.height = H;
+    /* Reihenfolge wie im Regal. Andenken bleiben alle dabei, auch wenn das Buch daneben aus einem anderen Jahr ist. */
+    const slots = dkSlots(all.map((x) => x.id), dkP()),
+      set = new Set(l.map((x) => x.id)),
+      seq = [],
+      deko = (i) => {
+        for (const k of slots[i] || []) {
+          const [w, h] = dkArt(k);
+          seq.push({ k, w: w + (w > 70 ? 14 : 8), h, bw: w });
+        }
+      };
+    all.forEach((x, i) => {
+      deko(i);
+      if (set.has(x.id)) seq.push({ x, w: Math.round(thick(x)), h: 158 + (hash(x.title) % 5) * 10 });
+    });
+    deko(all.length);
+    /* so groß, dass alles auf das Bild passt */
+    const B = 15,
+      TOP = 262,
+      /* unten Platz für Namen und für Efeu, der vom untersten Brett hängt */
+      room = H - TOP - (seq.slice(-6).some((e) => e.k === 'efeu') ? 212 : 132),
+      brett = (z) => {
+        const o = [[]];
+        let n = 0;
+        for (const e of seq) {
+          if (o.at(-1).length && (n + e.w) * z > W - 2 * R0) {
+            o.push([]);
+            n = 0;
+          }
+          o.at(-1).push(e);
+          n += e.w + 2;
+        }
+        return o;
+      },
+      high = (q) => q.reduce((a, o) => a + Math.max(...o.map((e) => e.h), 120) + 16 + B, 0);
+    let z = 2.9,
+      rows = brett(z);
+    while (z > 0.5 && high(rows) * z > room) rows = brett((z -= 0.04));
+    /* bei sehr vielen Büchern zählen die neuesten */
+    while (high(rows) * z > room && rows.length > 1) rows.pop();
+    const w = holz(),
+      pic = await picture(`holz/${['eiche', 'nussbaum', 'birke'][FORM[formOf(w)][1].indexOf(w)]}.jpg`);
+    for (const e of rows.flat()) if (e.k) e.i = await svgPic(e.k, z);
+
+    g.fillStyle = RGF[f];
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = ink;
+    g.textBaseline = 'alphabetic';
+    font(700, 78);
+    g.fillText(TX(y ? `Mein Regal ${y}` : 'Mein Regal'), M - 4, 158);
+    const s = l.reduce((a, x) => a + pgs(x), 0);
+    font(500, 38);
+    g.globalAlpha = 0.65;
+    g.fillText(TX(`${nf(l.length)} ${kn('book', l.length)}`) + (s ? ', ' + TX(`${nf(s)} ${s === 1 ? 'Seite' : 'Seiten'}`) : ''), M, 218);
+    g.globalAlpha = 1;
+    const hang = [];
+    let yy = TOP + Math.max(0, room - high(rows) * z) / 2;
+    for (const o of rows) {
+      const h = (Math.max(...o.map((e) => e.h), 120) + 16) * z,
+        by = yy + h;
+      let x0 = R0;
+      for (const e of o) {
+        e.at = x0 + ((e.w - (e.bw || e.w)) / 2) * z;
+        if (e.x) spine(e.x, x0, by - e.h * z, e.w * z, e.h * z);
+        x0 += (e.w + 2) * z;
+      }
+      /* Brett mit Maserung und Schatten */
+      g.save();
+      g.shadowColor = f === 4 ? '#000c' : '#0004';
+      g.shadowBlur = 22 * z;
+      g.shadowOffsetY = 9 * z;
+      g.fillStyle = ['#c79a63', '#5a3a28', '#ead2ab'][FORM[formOf(w)][1].indexOf(w)];
+      g.fillRect(0, by, W, B * z);
+      g.restore();
+      if (pic) {
+        const q = 520 * z,
+          k = q / pic.width;
+        g.save();
+        g.beginPath();
+        g.rect(0, by, W, B * z);
+        g.clip();
+        for (let a = 0; a < W; a += q) g.drawImage(pic, a, by - pic.height * k * 0.4, q, pic.height * k);
+        g.restore();
+      }
+      const v = g.createLinearGradient(0, by, 0, by + B * z);
+      v.addColorStop(0, '#ffffff55');
+      v.addColorStop(0.25, '#ffffff00');
+      v.addColorStop(0.6, '#00000000');
+      v.addColorStop(1, '#00000038');
+      g.fillStyle = v;
+      g.fillRect(0, by, W, B * z);
+      hang.push(...o.filter((e) => e.i).map((e) => () => g.drawImage(e.i, e.at - DKR * z, by - (e.h + DKR) * z, (e.bw + 2 * DKR) * z, (e.h + 3 * DKR) * z)));
+      yy = by + B * z;
+    }
+    /* zuletzt, weil Efeu vor dem Brett und den Büchern darunter hängt */
+    hang.forEach((f) => f());
+    g.fillStyle = ink;
+    g.globalAlpha = 0.6;
+    font(500, 34);
+    let n = String(S.name || '').trim();
+    while (n && wide(n) > 640) n = n.slice(0, -1);
+    g.fillText(n, M, H - 56);
+    g.textAlign = 'right';
+    g.fillText('Stapel', W - M, H - 56);
+    return c;
+
+    function spine(x, a, b, t, h) {
+      const [bg, fg, m] = hues(x),
+        n = tn(x);
+      g.save();
+      g.beginPath();
+      g.roundRect ? g.roundRect(a, b, t, h, [3 * z, 3 * z, z, z]) : g.rect(a, b, t, h);
+      g.clip();
+      g.fillStyle = bg;
+      g.fillRect(a, b, t, h);
+      g.fillStyle = m;
+      g.fillRect(a, b + 9 * z, t, 4 * z);
+      g.fillRect(a, b + h - 13 * z, t, 4 * z);
+      const v = g.createLinearGradient(a, 0, a + t, 0);
+      v.addColorStop(0, '#ffffff44');
+      v.addColorStop(Math.min(0.3, (4 * z) / t), '#ffffff00');
+      v.addColorStop(1 - Math.min(0.3, (5 * z) / t), '#00000000');
+      v.addColorStop(1, '#00000044');
+      g.fillStyle = v;
+      g.fillRect(a, b, t, h);
+      const av = h - 44 * z,
+        i = n.split(' ').reduce((k, _, j, w) => (j && Math.abs(w.slice(0, j).join(' ').length - n.length / 2) < Math.abs(w.slice(0, k).join(' ').length - n.length / 2) ? j : k), 0),
+        two = i && t >= (n.length > 26 ? 26 : 38) * z && n.length > 16,
+        q = two ? [n.split(' ').slice(0, i).join(' '), n.split(' ').slice(i).join(' ')] : [n];
+      let fz = Math.min((two ? t * 0.4 : t * 0.56), 19 * z);
+      font(700, fz);
+      const br = Math.max(...q.map(wide));
+      if (br > av) font(700, (fz = Math.max(8.5 * z, (fz * av) / br)));
+      g.fillStyle = fg;
+      g.translate(a + t / 2, b + 20 * z);
+      g.rotate(Math.PI / 2);
+      g.textBaseline = 'middle';
+      q.forEach((u, j) => {
+        if (wide(u) > av) {
+          while (u.length > 1 && wide(u + '…') > av) u = u.slice(0, -1);
+          u = u.trimEnd() + '…';
+        }
+        g.fillText(u, 0, (two ? (0.5 - j) * fz * 1.04 : 0) + fz * 0.04);
+      });
+      g.restore();
+    }
+  }
+  /* Fenster mit Vorschau. Die Datei liegt schon bereit, wenn man tippt, sonst verweigert iOS das Teilen. */
+  async function shelfShare(f = S.rgf ?? 0) {
+    if (S.busy.card) return;
+    S.busy.card = 1;
+    try {
+      const data = await new Promise(async (r, no) => {
+          try {
+            (await shelfCard(f)).toBlob(r, 'image/png');
+          } catch (e) {
+            no(e);
+          }
+        }),
+        old = S.card?.regal ? S.card.url : '';
+      if (!data || route() !== 'regal') return;
+      S.rgf = f;
+      const filename = `stapel-regal${shelfPick().y ? '-' + shelfPick().y : ''}.png`,
+        file = new File([data], filename, { type: 'image/png' }),
+        k = { regal: 1, data, filename, url: URL.createObjectURL(data), share: (ios || /Android/.test(UA)) && navigator.canShare?.({ files: [file] }) ? file : null };
+      if (old && $('#rgb')) {
+        S.card = k;
+        $('#rgb').src = k.url;
+        URL.revokeObjectURL(old);
+        document.querySelectorAll('[data-a=rfarbe]').forEach((b, i) => b.setAttribute('aria-pressed', i === f));
+        return;
+      }
+      sheet(
+        `<h2>Regal teilen</h2><img class="shot" id="rgb" src="${k.url}" width="1080" height="1440" alt="Dein Regal als Bild"><div class="rgf" role="group" aria-label="Farbe des Bildes">${RGF.map((c, i) => `<button data-a="rfarbe" data-v="${i}" aria-pressed="${i === f}" aria-label="${RGN[i]}"><i style="background:${c}"></i></button>`).join('')}</div>${k.share && !ios ? '<div class="two"><button class="btn" data-a="rteil">Teilen</button><button class="btn s" data-a="rteil" data-v="weg">Sichern</button></div>' : `<button class="btn w" data-a="rteil">${k.share ? 'Teilen' : 'Herunterladen'}</button>`}`,
+        () => {
+          URL.revokeObjectURL(S.card?.url);
+          S.card = null;
+        },
+      );
+      S.card = k;
+    } catch (e) {
+      console.warn('Bild', e);
+      toast('Das Bild ließ sich nicht erstellen.');
+    } finally {
+      delete S.busy.card;
+    }
+  }
   async function yearCard(R) {
     const W = 1080,
       H = 1920,
@@ -7724,7 +8203,7 @@
     fbDraft('');
     /* angefangene Kurzrezensionen bleiben nicht auf dem Gerät */
     try {
-      for (const k of Object.keys(localStorage)) if (/^stapel-(rv|freunde):/.test(k)) localStorage.removeItem(k);
+      for (const k of Object.keys(localStorage)) if (/^stapel-(rv|freunde|mit):/.test(k)) localStorage.removeItem(k);
       localStorage.removeItem('stapel-genre');
     } catch {}
     S.fl = {};
@@ -7741,65 +8220,118 @@
     go('d-' + id);
   }
   /* schon im Bereich: noch einmal unten tippen scrollt nach oben */
-  /* Wischen wechselt zwischen den vier Bereichen im Menü, nur auf deren erster Seite. Nicht vom Bildschirmrand aus, dort gehört
-     die Geste dem Handy, und nicht über Reihen, die sich selbst wischen lassen, Reglern, Feldern und Dekostücken.
-     Alles passiv: Das Scrollen wartet nie auf diese Prüfung. */
+  /* Wischen wechselt zwischen den vier Bereichen im Menü, nur auf deren erster Seite. Die Nachbarseite liegt als #nb daneben und
+     bewegt sich mit, beide hängen am Finger. Nicht vom Bildschirmrand aus, dort gehört die Geste dem Handy, und nicht über Reihen,
+     die sich selbst wischen lassen, Reglern, Feldern und Dekostücken. */
   {
-    const TABS = ['regal', 'entdecken', 'freunde', 'statistik'];
-    let w = null;
+    const TABS = ['regal', 'entdecken', 'freunde', 'statistik'],
+      FUGE = 18;
+    let w = null,
+      nb = null,
+      lauf = 0;
     const frei = () =>
         S.ready && !S.view && !D && !dkPre && !S.dkt && !S.edit && !S.gm && S.find == null && !S.ge && !$('#sheet') && !$('#tour') && !(route() === 'freunde' && S.fr) && !(window.visualViewport?.scale > 1.01),
       eigen = (e) => {
         if (e.closest('input,select,textarea,.dk,.st[role=slider]')) return true;
         for (; e && e !== app; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return true;
         return false;
-      },
-      los = (ms) => {
-        app.style.transition = ms ? `transform ${ms}ms ease-out, opacity ${ms}ms ease-out` : '';
-        app.style.transform = app.style.opacity = '';
-        if (ms) setTimeout(() => !w && (app.style.transition = ''), ms + 30);
       };
+    const weg = () => {
+      clearTimeout(lauf);
+      lauf = 0;
+      wisch = null;
+      nb?.e.remove();
+      nb = null;
+      app.style.transition = app.style.transform = app.style.willChange = '';
+    };
+    /* Nachbarseite bauen, an der Stelle, an der man sie verlassen hat */
+    const bau = (z) => {
+      nb?.e.remove();
+      nb = null;
+      if (!z) return;
+      if (z === 'freunde') S.fr = S.fa = S.ff = S.del = null;
+      let h;
+      vorAls = z;
+      try {
+        h = V[z]();
+      } finally {
+        vorAls = '';
+      }
+      if (!h) return;
+      const e = document.createElement('div');
+      e.id = 'nb';
+      e.inert = true;
+      e.innerHTML = '<div class="nbi"></div>';
+      const box = e.firstChild;
+      swap(h, box);
+      document.body.append(e);
+      e.scrollTop = scr[z] || 0;
+      nb = { e, box, h, z };
+    };
+    const stell = (x, ms) => {
+      const v = ms ? `transform ${ms}ms cubic-bezier(.22,.7,.3,1)` : 'none',
+        s = w?.s || nb?.s;
+      app.style.transition = v;
+      app.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
+      if (!nb) return;
+      nb.e.style.transition = v;
+      nb.e.style.transform = `translate3d(${(x - s * (innerWidth + FUGE)).toFixed(1)}px,0,0)`;
+    };
     app.addEventListener(
       'touchstart',
       (ev) => {
         const q = ev.touches[0];
-        if (w?.on) los(0);
+        if (w?.on) {
+          w = null;
+          weg();
+        }
         w = null;
         if (ev.touches.length > 1 || q.clientX < 28 || q.clientX > innerWidth - 28 || !TABS.includes(route()) || !frei() || eigen(ev.target)) return;
-        w = { x: q.clientX, y: q.clientY, i: TABS.indexOf(route()), t: performance.now(), on: false, d: 0, sy: scrollY };
+        w = { x: q.clientX, y: q.clientY, on: false, d: 0, p: [] };
       },
       { passive: true },
     );
+    /* nicht passiv, damit die Seite nicht zugleich nach oben oder unten läuft. Bis zur Entscheidung kostet das nur zwei Vergleiche. */
     app.addEventListener(
       'touchmove',
       (ev) => {
         if (!w) return;
         const q = ev.touches[0],
-          x = q.clientX - w.x,
           y = q.clientY - w.y;
+        let x = q.clientX - w.x;
         if (!w.on) {
-          if (Math.abs(y) > 14 || D || dkPre?.go) return (w = null);
-          if (Math.abs(x) < 14 || Math.abs(x) < 1.8 * Math.abs(y)) return;
+          if (Math.abs(y) > 12 || D || dkPre?.go) return (w = null);
+          if (Math.abs(x) < 9 || Math.abs(x) < 1.6 * Math.abs(y)) return;
+          if (lauf || cur !== route()) return;
           w.on = true;
-          quiet = performance.now() + 900;
+          /* ab hier zählt der Weg, damit nichts springt */
+          w.x += x < 0 ? -9 : 9;
+          x = q.clientX - w.x;
+          w.i = TABS.indexOf(route());
+          app.style.willChange = 'transform';
         }
-        w.v = (q.clientX - (w.l ?? w.x)) / Math.max(1, performance.now() - (w.lt ?? w.t));
-        w.l = q.clientX;
-        w.lt = performance.now();
-        w.d = x;
-        const da = TABS[w.i + (x < 0 ? 1 : -1)];
-        app.style.transition = 'none';
-        app.style.transform = `translateX(${(x * (da ? 0.45 : 0.12)).toFixed(1)}px)`;
-        app.style.opacity = da ? Math.max(0.35, 1 - Math.abs(x) / 420).toFixed(2) : '';
+        if (ev.cancelable) ev.preventDefault();
+        quiet = performance.now() + 900;
+        const s = x < 0 ? -1 : 1;
+        if (s !== w.s) {
+          w.s = s;
+          bau(TABS[w.i - s]);
+        }
+        const t = performance.now();
+        w.p.push([t, q.clientX]);
+        while (w.p.length > 2 && t - w.p[0][0] > 90) w.p.shift();
+        /* ohne Nachbarn gibt die Seite nur ein Stück nach */
+        w.d = nb ? Math.max(-innerWidth, Math.min(innerWidth, x)) : (x * 90) / (Math.abs(x) + 220);
+        stell(w.d);
       },
-      { passive: true },
+      { passive: false },
     );
     const ende = (ev) => {
       if (!w) return;
-      const { on, d: x, v = 0, i } = w,
-        z = TABS[i + (x < 0 ? 1 : -1)];
+      const { on, d: x, p, s } = w;
+      if (!on) return (w = null);
+      if (nb) nb.s = s;
       w = null;
-      if (!on) return;
       /* sonst zählt das Loslassen noch als Tipp auf das, was darunter liegt */
       const halt = (e) => {
         e.stopPropagation();
@@ -7807,12 +8339,27 @@
       };
       addEventListener('click', halt, { capture: true, once: true });
       setTimeout(() => removeEventListener('click', halt, { capture: true }), 60);
-      const weit = Math.abs(x) > Math.min(110, innerWidth * 0.26) || (Math.abs(x) > 36 && Math.abs(v) > 0.45 && v < 0 === x < 0);
-      if (ev.type === 'touchcancel' || !z || !weit || !frei()) return los(200);
-      /* die Verschiebung räumt render() weg, sonst blitzt die alte Seite noch einmal auf */
-      wisch = x < 0 ? 'wl' : 'wr';
-      go(z);
-      setTimeout(() => wisch && ((wisch = ''), los(0)), 500);
+      const a = p[0],
+        b = p.at(-1),
+        /* Tempo beim Loslassen in Punkten je Millisekunde. Wer den Finger vorher ruhen lässt, wirft nicht. */
+        v = performance.now() - b[0] > 80 ? 0 : (b[1] - a[1]) / Math.max(8, b[0] - a[0]),
+        weit = nb && ev.type !== 'touchcancel' && frei() && (v * s > 0.3 || (Math.abs(x) > innerWidth * 0.45 && v * s > -0.2)),
+        rest = weit ? innerWidth + FUGE - Math.abs(x) : Math.abs(x),
+        ms = calm() ? 1 : Math.round(clamp(170, (rest / Math.max(0.9, Math.abs(v))) * 1.5, 340)),
+        z = nb?.z;
+      stell(weit ? s * (innerWidth + FUGE) : 0, ms);
+      if (!weit) {
+        lauf = setTimeout(weg, ms + 20);
+        return;
+      }
+      document.querySelectorAll('nav a').forEach((a) => (a.hash === '#' + z ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+      lauf = setTimeout(() => {
+        if (route() !== cur || !frei()) return weg();
+        wisch = { box: nb.box, h: nb.h, ende: weg };
+        go(z);
+        /* falls die neue Seite ausbleibt */
+        lauf = setTimeout(weg, 700);
+      }, ms);
     };
     app.addEventListener('touchend', ende, { passive: true });
     app.addEventListener('touchcancel', ende, { passive: true });
@@ -8071,6 +8618,15 @@
       S.fa.sort = t.value;
       t.blur();
       render();
+    }
+    if (t.id === 'lsd') {
+      const v = t.value;
+      t.blur();
+      if (v === 'neu') {
+        t.value = lsCur()?.id || '';
+        A.lsneu();
+      } else if (v) A.ls(v);
+      else S.kind === 'book' ? A.gf('all') : A.wf('all');
     }
     if (t.id === 'yr') {
       t.blur();

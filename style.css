@@ -133,7 +133,8 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
-#app {
+#app,
+.nbi {
   max-width: 980px;
   margin: 0 auto;
   padding: calc(20px + env(safe-area-inset-top)) 20px calc(104px + env(safe-area-inset-bottom));
@@ -601,7 +602,8 @@ nav a[aria-current] svg {
   }
 }
 @media (min-width: 900px) {
-  #app {
+  #app,
+  .nbi {
     padding-inline: 40px;
     padding-bottom: 60px;
     transform: none;
@@ -2800,7 +2802,7 @@ a.btn {
 #home > .btn {
   margin-top: 12px;
 }
-.hb #app {
+.hb :is(#app, .nbi) {
   padding-bottom: calc(250px + env(safe-area-inset-bottom));
 }
 
@@ -4075,7 +4077,8 @@ h2 select#gy,
   align-items: flex-end;
   gap: 10px;
 }
-#awf {
+#awf,
+#mif {
   position: sticky;
   bottom: calc(-20px - env(safe-area-inset-bottom));
   margin: 18px -20px calc(-20px - env(safe-area-inset-bottom));
@@ -4488,29 +4491,13 @@ h2 select#gy,
   }
 }
 /* Wischen zwischen den Bereichen */
-#app.wl {
-  animation: wl 0.26s cubic-bezier(0.2, 0.8, 0.3, 1);
-}
-#app.wr {
-  animation: wr 0.26s cubic-bezier(0.2, 0.8, 0.3, 1);
-}
-@keyframes wl {
-  from {
-    transform: translateX(26vw);
-    opacity: 0.25;
-  }
-}
-@keyframes wr {
-  from {
-    transform: translateX(-26vw);
-    opacity: 0.25;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #app.wl,
-  #app.wr {
-    animation: none;
-  }
+#nb {
+  position: fixed;
+  z-index: 4;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+  will-change: transform;
 }
 /* Sammlung: Die Markierung hält Abstand zu Überschrift und Rand, lange Namen passen hinein */
 .df {
@@ -4640,4 +4627,250 @@ h2 select#gy,
 }
 #yr {
   font-size: 20px;
+}
+/* Zusammen lesen: Zeile auf der Buchseite, Leiste und Bemerkungen im Fenster */
+.mit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  margin: -6px 0 20px;
+  padding: 6px 0;
+  border-block: 1px solid var(--line);
+  text-align: left;
+  font-size: 16px;
+}
+.mit > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mit > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--mut);
+}
+.mit > i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--p4);
+}
+.mia {
+  display: flex;
+}
+.mia .av {
+  width: 28px;
+  height: 28px;
+  font-size: 12.5px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.mia .av + .av {
+  margin-left: -8px;
+}
+.mis {
+  position: relative;
+  height: 62px;
+  margin: 24px 16px 18px;
+}
+.mis::before,
+.mis > i {
+  content: '';
+  position: absolute;
+  top: 36px;
+  left: -16px;
+  right: -16px;
+  height: 5px;
+  border-radius: 4px;
+  background: var(--faint);
+}
+.mis > i {
+  right: auto;
+  min-width: 16px;
+  box-sizing: content-box;
+  padding-right: 16px;
+  max-width: 100%;
+  background: var(--p1);
+}
+.mis span {
+  position: absolute;
+}
+.mis > span {
+  top: 0;
+  width: 32px;
+  margin-left: -16px;
+  text-align: center;
+}
+.mis .av {
+  position: static;
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+.mis small {
+  display: block;
+  margin: 13px -14px 0;
+  font-size: 13px;
+  color: var(--mut);
+  white-space: nowrap;
+}
+.mik {
+  margin-top: 9px;
+  padding: 12px 15px;
+  border-radius: 18px;
+  background: var(--field);
+  line-height: 1.4;
+}
+.mik > p:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+}
+.mik .av {
+  width: 26px;
+  height: 26px;
+  font-size: 12px;
+}
+.mik b {
+  font-weight: 650;
+}
+.mik .mut {
+  font-size: 14.5px;
+}
+.mik p:first-child .mut {
+  margin-left: auto;
+}
+.mik .rvd {
+  margin: -8px -8px -8px 0;
+}
+.mik .rpt {
+  margin-top: 5px;
+}
+.miz {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+.miz svg {
+  width: 17px;
+  height: 17px;
+}
+/* Regal als Bild */
+.dth .dtt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.dth .dtt span {
+  margin: 0;
+}
+.dtt svg {
+  width: 19px;
+  height: 19px;
+}
+#rgb {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 52vh;
+  margin-inline: auto;
+  aspect-ratio: 3 / 4;
+}
+.rgf {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 16px 0 18px;
+}
+.rgf button {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+}
+.rgf i {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px light-dark(#0002, #fff3);
+}
+.rgf [aria-pressed='true'] i {
+  box-shadow:
+    0 0 0 2.5px var(--bg),
+    0 0 0 4.5px var(--ink);
+}
+#lsd {
+  flex: none;
+  width: auto;
+  max-width: 210px;
+  min-height: 44px;
+  padding: 0 27px 0 12px;
+  border-radius: 0;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--mut);
+  text-overflow: ellipsis;
+  field-sizing: content;
+  background: linear-gradient(45deg, transparent 50%, var(--mut) 50%) calc(100% - 15px) 53% / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--mut) 50%, transparent 50%) calc(100% - 10px) 53% / 5px 5px no-repeat;
+}
+#lsd.an {
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--ink);
+}
+#lsd option {
+  color: var(--ink);
+  background: var(--bg);
+}
+/* Menü unten: schwebt halbtransparent über dem Inhalt. Ab 900 Punkten steht es wie bisher links am Rand. */
+@media (max-width: 899.98px) {
+  nav {
+    left: 16px;
+    right: 16px;
+    bottom: calc(10px + env(safe-area-inset-bottom) * 0.4);
+    max-width: 460px;
+    margin-inline: auto;
+    padding: 6px;
+    border: 0;
+    border-radius: 33px;
+    background: light-dark(#ffffffb8, #2d293bb0);
+    -webkit-backdrop-filter: blur(22px) saturate(1.7);
+    backdrop-filter: blur(22px) saturate(1.7);
+    box-shadow:
+      0 8px 28px light-dark(#00000024, #0000007a),
+      inset 0 0 0 1px light-dark(#ffffff99, #ffffff1c),
+      0 0 0 0.5px light-dark(#0000001a, #0000);
+  }
+  nav a {
+    padding: 7px 0 6px;
+    font-size: 12px;
+    border-radius: 27px;
+    color: light-dark(#4a4a4a, #c3bed0);
+    transition: background 0.2s;
+  }
+  nav a[aria-current] {
+    background: light-dark(#00000012, #ffffff1f);
+  }
+  nav a.dot::after {
+    top: 6px;
+  }
+  #home {
+    bottom: calc(86px + env(safe-area-inset-bottom));
+  }
+  #toast {
+    bottom: calc(94px + env(safe-area-inset-bottom));
+  }
+}
+/* wer am Handy weniger Durchsicht eingestellt hat, bekommt eine deckende Leiste */
+@media (max-width: 899.98px) and (prefers-reduced-transparency: reduce) {
+  nav {
+    background: var(--field);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }

@@ -233,6 +233,10 @@ window.Store = (() => {
     async say(friend, body, item) { const { data, error } = await sb.rpc('send_message', { friend, body: body || '', item: item || null }); if (error) fail(error); return data; },
     async unsay(message) { const { error } = await sb.rpc('delete_message', { message }); if (error) fail(error); },
     async titleFriends(kind, titles, tmdb, ol, isbn) { const { data, error } = await sb.rpc('title_friends', { kind, titles, tmdb: tmdb ? String(tmdb) : null, ol: ol || null, isbn: isbn || null }); if (error) fail(error); return data || []; },
+    /* Zusammen lesen gibt es erst mit dem SQL zu Update 57. null heißt: noch nicht vorhanden. */
+    async readAlong(books) { const { data, error } = await sb.rpc('read_along', { books }); if (error) { if (error.code === 'PGRST202' || error.code === '42883') return null; fail(error); } return data || []; },
+    async sendRemark(book, pos, body) { const { data, error } = await sb.rpc('send_remark', { book, pos, body }); if (error) fail(error); return data || []; },
+    async delRemark(remark) { const { error } = await sb.rpc('delete_remark', { remark }); if (error) fail(error); },
     /* Prüft die Wortwahl, bevor etwas für andere sichtbar wird. Ohne Netz oder ohne SQL zu Update 53 gilt ein Text als in Ordnung, die Datenbank prüft selbst noch einmal. */
     async textOk(t) { if (!cloud || !user || navigator.onLine === false) return true; try { const { data, error } = await Promise.race([sb.rpc('text_ok', { t }), new Promise(r => setTimeout(() => r({}), 2500))]); return error ? true : data !== false; } catch { return true; } },
     async reportText(ref, kind, reason, message) { const { error } = await sb.rpc('report_text', { ref, kind, reason, message: message || '' }); if (error) fail(error); },
