@@ -4835,8 +4835,8 @@ h2 select#gy,
   nav {
     left: 16px;
     right: 16px;
-    /* knapp über dem Strich von iOS */
-    bottom: max(8px, env(safe-area-inset-bottom) - 19px);
+    /* mit etwas Luft über dem Strich von iOS */
+    bottom: max(8px, env(safe-area-inset-bottom) - 13px);
     max-width: 460px;
     margin-inline: auto;
     padding: 4px;
@@ -4877,13 +4877,13 @@ h2 select#gy,
     top: 3px;
   }
   #home {
-    bottom: calc(72px + env(safe-area-inset-bottom) * 0.3);
+    bottom: calc(72px + env(safe-area-inset-bottom) * 0.45);
   }
   #toast {
-    bottom: calc(76px + env(safe-area-inset-bottom) * 0.3);
+    bottom: calc(76px + env(safe-area-inset-bottom) * 0.45);
   }
   .gmb {
-    bottom: calc(72px + env(safe-area-inset-bottom) * 0.3);
+    bottom: calc(72px + env(safe-area-inset-bottom) * 0.45);
   }
 }
 /* wer am Handy weniger Durchsicht eingestellt hat, bekommt eine deckende Leiste */
