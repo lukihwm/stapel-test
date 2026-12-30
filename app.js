@@ -209,6 +209,7 @@
       '<rect x="4" y="4" width="6.500" height="7" rx="1"/><rect x="13.500" y="4" width="6.500" height="7" rx="1"/><rect x="4" y="14" width="6.500" height="6" rx="1"/><rect x="13.500" y="14" width="6.500" height="6" rx="1"/>',
     list: '<path d="M4 5h3.500v4H4zM4 15h3.500v4H4zM11 7h9M11 17h9"/>',
     spine: '<path d="M4 4h4v15H4zM8 7h4v12H8zM14 6.500l3.800-1 3.400 13-3.800 1zM3 21.500h18"/>',
+    stapel: '<rect x="4" y="15.500" width="16" height="4.500" rx="1"/><rect x="6" y="10" width="13" height="4.500" rx="1"/><rect x="5" y="4.500" width="12" height="4.500" rx="1"/>',
     back: '<path d="M15 5l-7 7 7 7"/>',
     edit: '<path d="M4 20l1-4L16.5 4.500a2 2 0 0 1 3 3L8 19z"/>',
     share: '<path d="M12 15V3.500M8 7l4-3.500L16 7M8 10.500H5.500V20.500h13V10.500H16"/>',
@@ -248,8 +249,11 @@
     year: String(new Date().getFullYear()),
     metric: 'pages',
     bar: null,
-    /* Statistik: zahl oder kal, wird nicht gespeichert (jeder Start beginnt mit den Zahlen). kam: offener Monat, 2026-03 */
+    /* Statistik: zahl, stapel oder kal, wird nicht gespeichert (jeder Start beginnt mit den Zahlen). kam: offener Monat, 2026-03.
+       stm: Monat am Regler des Jahresstapels. zi: Buch, das gerade aus dem Merkzettel gezogen ist. */
     sk: 'zahl',
+    stm: null,
+    zi: '',
     kam: '',
     gk: 'book',
     q: '',
@@ -279,7 +283,7 @@
     disc: 'me',
     /* Bücher: Regal ist voreingestellt, der Merkzettel hat eine eigene Ansicht und kein Regal */
     look: 'spine',
-    lookw: 'cover',
+    lookw: 'stapel',
     look2: 'cover',
     flook: 'spine',
     nwp: {},
@@ -331,13 +335,22 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '30.12.2026, 17:30 Uhr (Test mit Chat)';
+  const VERSION = '30.12.2026, 18:15 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
      dann stehen sie nur unter „Was ist neu“. 'symbol' steht beim neuen Logo, siehe symOld.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 74,
+      d: '2026-12-30',
+      l: [
+        ['stapel', 'Dein Merkzettel ist ein Stapel', 'Tippe ein Buch an, dann rutscht es heraus.'],
+        ['rank', 'Dein Jahresstapel', 'In der Statistik siehst du, wie hoch du dieses Jahr gelesen hast.'],
+        ['ok', 'Ausgelesen kommt auf den Stapel', 'Das Buch fällt oben drauf und dein Stapel wächst.', 'klein'],
+      ],
+    },
     {
       n: 73,
       d: '2026-12-30',
@@ -1499,6 +1512,146 @@
     if (l.length === (o.all ?? l.length)) deko(l.length);
     return `<div class="wood h${w}${big > 1 ? ' gr' : ''}">${rows.map((r) => `<div class="hr">${r.join('')}</div>`).join('')}</div>`;
   }
+  /* Stapel (ab Update 74): dieselben Rücken wie im Regal, nur liegend. liegt zeichnet einen Rücken, L ist die Länge, t die Dicke. */
+  const zufall = (x, a, b, s = '') => a + ((hash((x.title || '') + s) % 1000) / 1000) * (b - a),
+    BRETT = { A: 'A', B: 'D', C: 'E', D: 'D', E: 'E', F: 'A' },
+    brett = () => BRETT[holz()];
+  let liegVor = -1;
+  function liegt(x, L, t) {
+    const k = ruecken(x, t, L, liegVor);
+    liegVor = k.nr;
+    return `<span class="lyr" style="width:${L}px;height:${t}px"><span style="width:${t}px;height:${L}px;transform:rotate(-90deg) translateX(${-t}px);color:${k.ink};padding-top:${k.pt}px;background:${rkCss(k, t, L)}">${t < 11 ? '' : `<b lang="${LG ? 'en' : 'de'}" style="font:${k.w} ${k.fs.toFixed(1)}px/${k.lh} '${k.f}','Hanken Grotesk',sans-serif;white-space:nowrap${/[\u2e80-\u9fff\uac00-\ud7ff\uff00-\uffef]/.test(k.z.join('')) ? '' : ';text-orientation:sideways'}">${k.z.map(esc).join('<br>')}</b>`}</span></span>`;
+  }
+  const breit = () => Math.min(420, Math.max(260, app.clientWidth - 2 * parseFloat(getComputedStyle(app).paddingLeft))),
+    dick = (x, f, a, b) => Math.round(clamp(a, (pgs(x) || 300) * f, b)),
+    /* Höhe in echt: 0,06 mm je Seite */
+    cmZ = (l) => l.reduce((a, x) => a + pgs(x), 0) * 0.006;
+  function stapelView(l, all) {
+    rkLoad();
+    liegVor = -1;
+    const W = breit(),
+      z = Math.round(cmZ(all));
+    return `<div class="stk0"><p class="num">${z ? `<b>${nf(z)}</b> cm` : ''}</p><p class="mut">${all.length === 1 ? '1 Buch liegt bereit' : `${nf(all.length)} Bücher liegen bereit`}</p></div><div class="wood h${brett()} stp"><div class="hr">${l
+      .map((x, i) => {
+        const L = Math.round(zufall(x, W * 0.7, W * 0.88)),
+          t = dick(x, 0.085, 24, 46),
+          auf = S.zi === x.id;
+        return `<button class="ly${auf ? ' auf' : ''}" data-a="zieh" data-v="${x.id}" aria-expanded="${auf}" aria-label="${tt(x)}, ${esc(x.author)}" style="--h:${t}px;--v:${Math.round(zufall(x, -10, 10, 'v'))}px;--i:${Math.max(0, 15 - i)}"><i>${liegt(x, L, t)}</i></button>${auf ? ziehKarte(x, true) : ''}`;
+      })
+      .join('')}</div></div>`;
+  }
+  const ziehKarte = (x, auf) =>
+    `<div class="zik${auf ? ' auf' : ''}"><div><div class="zikb">${cover(x)}<div><b>${tt(x)}</b><p class="mut num">${esc(x.author || '')}${pgs(x) ? `${x.author ? ', ' : ''}${nf(pgs(x))} Seiten` : ''}</p><p class="zikk"><button class="btn" data-a="zlies" data-v="${x.id}">Jetzt lesen</button><button class="btn s" data-a="go" data-v="t-${x.id}">Ansehen</button></p></div></div></div></div>`;
+  /* Jahresstapel in der Statistik: unten das erste Buch des Jahres, oben das neueste. Alle Bücher stehen immer in der Seite,
+     der Regler legt sie nur weg oder dazu (Klasse weg). */
+  const STN = 80;
+  function stBuch() {
+    const all = S.year === 'all',
+      l = list()
+        .filter((x) => x.type === 'book' && x.status === 'done' && (all || x.finished?.startsWith(S.year)))
+        .sort((a, b) => (b.finished || '').localeCompare(a.finished || '') || (a.id < b.id ? 1 : -1));
+    const mx = all ? 0 : S.year === String(GY()) ? new Date().getMonth() + 1 : 12,
+      m = S.stm?.y === S.year ? Math.min(mx, S.stm.m) : mx;
+    return { l, mx, m, da: (x) => !mx || +(x.finished || '').slice(5, 7) <= m };
+  }
+  const bisM = (m) => (LG ? 'to ' : 'bis ') + MON[m - 1];
+  const stSatz = (l) => `${l.length === 1 ? '1 Buch' : `${nf(l.length)} Bücher`}, ${nf(l.reduce((a, x) => a + pgs(x), 0))} Seiten`;
+  function stView() {
+    rkLoad();
+    liegVor = -1;
+    const { l, mx, m, da } = stBuch(),
+      drin = l.filter(da),
+      z = cmZ(l),
+      W = breit() - 36,
+      f = clamp(3, 440 / Math.max(z, 1), 7.6),
+      zeig = l.slice(0, STN),
+      mehr = l.length - zeig.length,
+      n = Math.min(zeig.length, STN);
+    if (!l.length)
+      return `<div class="empty">${S.year === 'all' ? 'Dein Stapel ist noch leer.' : `Dein Stapel ${S.year} ist noch leer.`}<br><button class="btn" data-a="newt">Buch hinzufügen</button></div>`;
+    let ms = '';
+    if (!mehr) for (let c = 0; c <= z + 4; c += 5) if (f > 4 || !(c % 10)) ms += `<i class="${c % (f > 4 ? 10 : 20) ? '' : 'zehn'}" style="bottom:${(c * f).toFixed(1)}px"></i>${c % (f > 4 ? 10 : 20) || !c ? '' : `<em style="bottom:${(c * f).toFixed(1)}px">${c}</em>`}`;
+    const s = Math.min(70, 800 / n);
+    return `<div aria-live="polite"><p style="font-size:18px;font-weight:600">${S.year === 'all' ? 'Dein Stapel' : `Dein Stapel ${S.year}`}</p><p class="figz"><span class="fig num" id="stz" data-n="${Math.round(cmZ(drin))}" data-k="0">${nf(Math.round(cmZ(drin)))}</span><small>cm</small></p><p class="mut num" id="sts" style="margin-top:8px">${stSatz(drin)}</p></div>
+  ${mx > 1 ? `<label class="regl"><b id="stb">${LG ? KEEP(bisM(m)) : bisM(m)}</b><input id="stm" type="range" min="1" max="${mx}" value="${m}" style="--p:${((m - 1) / (mx - 1)) * 100}%" aria-label="Bis zu welchem Monat"></label>` : ''}
+  <div class="stj${mehr ? ' lang' : ''}" style="min-height:${Math.round(Math.min(z * f, 640) + 74)}px"><div class="wood h${brett()} stp"><div class="hr">${DKO ? `<span class="dk katz${drin.length ? '' : ' aus'}" style="--d:${Math.round(n * s + 330)}ms" aria-hidden="true">${dkSvg('katze', 1.05, 'z')}</span>` : ''}${zeig
+      .map((x, i) => {
+        const t = +clamp(3, pgs(x) ? pgs(x) * 0.006 * f : 1.6 * f, 90).toFixed(1);
+        return `<button class="ly${da(x) ? '' : ' weg'}" ${tid(x)} data-m="${+(x.finished || '').slice(5, 7)}" style="--h:${t}px;--v:${Math.round(zufall(x, -8, 8, 'v'))}px;--d:${Math.round((n - 1 - i) * s)}ms"><i>${liegt(x, Math.round(zufall(x, W * 0.74, W * 0.92)), t)}</i></button>`;
+      })
+      .join('')}${ms ? `<div class="mess" aria-hidden="true">${ms}</div>` : ''}</div></div></div>${mehr ? `<p class="mut num" style="text-align:center;margin-top:20px">Darunter liegen noch ${nf(mehr)} Bücher</p>` : ''}`;
+  }
+  /* Die Katze geht vom Stapel, solange sich etwas bewegt, und springt erst wieder hinauf, wenn alles liegt */
+  let stKatze = 0;
+  function stRegler(e) {
+    const m = +e.value;
+    S.stm = { y: S.year, m };
+    const { l, da } = stBuch(),
+      drin = l.filter(da),
+      k = $('.katz');
+    e.style.setProperty('--p', ((m - 1) / Math.max(1, e.max - 1)) * 100 + '%');
+    $('#stb').textContent = bisM(m);
+    $('#sts').textContent = TX(stSatz(drin));
+    $('#stz').textContent = nf(Math.round(cmZ(drin)));
+    app.classList.remove('in');
+    app.querySelectorAll('.stj .ly').forEach((b) => {
+      const weg = +b.dataset.m > m;
+      if (b.classList.contains('weg') === weg) return;
+      b.classList.toggle('weg', weg);
+      b.classList.toggle('neu', !weg);
+    });
+    if (!k) return;
+    k.classList.remove('hopp');
+    k.classList.add('aus');
+    clearTimeout(stKatze);
+    if (drin.length)
+      stKatze = setTimeout(() => {
+        k.classList.remove('aus');
+        k.classList.add('hopp');
+      }, 560);
+  }
+  /* Ausgelesen: Das Buch fällt auf den Stapel des Jahres. Fenster von unten über die ganze Höhe, Zurückwischen schließt es. */
+  function fertig(x) {
+    rkLoad();
+    liegVor = -1;
+    const y = String(GY()),
+      l = list()
+        .filter((q) => q.type === 'book' && q.status === 'done' && q.finished?.startsWith(y) && q.id !== x.id)
+        .sort((a, b) => b.finished.localeCompare(a.finished) || (a.id < b.id ? 1 : -1)),
+      vor = Math.round(cmZ(l)),
+      nach = Math.round(cmZ([...l, x])),
+      W = Math.min(330, innerWidth - 52),
+      T = (q) => dick(q, 0.075, 22, 44),
+      platz = innerHeight - 440,
+      o = [];
+    let h = 0;
+    for (const q of l) {
+      if (h > platz) break;
+      h += T(q);
+      o.push(q);
+    }
+    const ganz = o.length === l.length && h <= platz + 30,
+      buch = (q, c = '') => `<span class="ly${c}" style="--h:${T(q)}px;--v:${Math.round(zufall(q, -8, 8, 'v'))}px"><i>${liegt(q, Math.round(zufall(q, W * 0.76, W * 0.92)), T(q))}</i></span>`,
+      plus = pgs(x) * 0.006;
+    sheet(
+      `<h2>Dein Stapel ${y}</h2><p class="figz"><span class="fig num" id="fez">${nf(calm() ? nach : vor)}</span><small>cm</small></p><p class="pill num" id="fep">${plus >= 0.05 ? `+ ${nf(plus, 1)} cm mit „${tt(x)}“` : `„${tt(x)}“ liegt jetzt oben`}</p><div class="stf${ganz ? '' : ' lang'}"><div class="wood h${brett()} stp"><div class="hr">${buch(x, ' fall')}${o.map((q) => buch(q)).join('')}</div></div></div><div class="feu"><button class="btn s" data-a="zstapel">Ganzer Stapel</button><button class="btn" data-a="bewerten">Bewerten</button></div>`,
+    );
+    const e = $('#sheet');
+    e.classList.add('voll');
+    const da = () => {
+      if (!e.isConnected) return;
+      $('#fep').classList.add('da');
+      e.querySelector('.hr').classList.add('stoss');
+      const t0 = performance.now(),
+        st = (t) => {
+          const q = clamp(0, (t - t0) / 600, 1);
+          $('#fez') && ($('#fez').textContent = nf(Math.round(vor + (nach - vor) * (1 - (1 - q) ** 3))));
+          if (q < 1 && e.isConnected) requestAnimationFrame(st);
+        };
+      if (!calm()) requestAnimationFrame(st);
+    };
+    calm() ? da() : setTimeout(da, 860);
+  }
   const cm = (l) => Math.round(l.reduce((a, x) => a + pgs(x), 0) * 0.006);
   const pile = (l, W = 350) =>
     `<div class="pile">${l
@@ -1529,7 +1682,9 @@
   /* beim Markieren für eine Liste zählt das Häkchen für die Liste, sonst für den Besitz */
   const mark = (x) => (gmOn() && S.gm !== true ? onList(x, S.gm) : gotOf(x));
   const shelfView = (l, all) =>
-    look() === 'spine' && !gmOn()
+    look() === 'stapel' && !gmOn()
+      ? stapelView(l, all)
+      : look() === 'spine' && !gmOn()
       ? spines(l, {
           w: holz(),
           all: all.length,
@@ -1657,7 +1812,7 @@
           .map(([v, l]) => `<option value="${v}"${S.sort === v ? ' selected' : ''}>${l}</option>`)
           .join('')}</select></label>${(S.kind === 'book'
           ? [
-              ...(S.shelf === 'want' ? [] : [['spine', 'Als Regal']]),
+              S.shelf === 'want' ? ['stapel', 'Als Stapel'] : ['spine', 'Als Regal'],
               ['cover', 'Als Cover'],
               ['list', 'Als Liste'],
             ]
@@ -3854,11 +4009,13 @@
       return `<div class="top" style="margin-bottom:18px"><h1>Statistik</h1></div><div class="beg"><h2>Noch keine Zahlen</h2><p class="mut">Sobald du etwas einträgst, siehst du hier dein Jahr: Seiten, Genres und Bewertungen.</p>${firstBtn}</div>${zg}`;
     const kopf = `<div class="top" style="margin-bottom:18px"><h1 class="hy"><span>Statistik</span> <select id="yr" aria-label="Jahr der Statistik">${['all', ...years].map((y) => `<option value="${y}"${S.year === String(y) ? ' selected' : ''}>${y === 'all' ? 'Gesamt' : y}</option>`).join('')}</select></h1></div><div class="seg skz" role="group" aria-label="Ansicht der Statistik">${[
       ['zahl', 'Zahlen'],
+      ['stapel', LG ? KEEP('Stack') : 'Stapel'],
       ['kal', 'Kalender'],
     ]
       .map(([k, t]) => `<button data-a="sk" data-v="${k}" aria-pressed="${S.sk === k}">${t}</button>`)
       .join('')}</div>`;
     if (S.sk === 'kal') return kopf + kalView(years);
+    if (S.sk === 'stapel') return kopf + stView();
     return `${kopf}
   <div aria-live="polite"><p style="font-size:18px;font-weight:600">${hl}</p><p class="fig num" data-n="${hv}" data-k="0">${nf(hv)}</p><p class="mut" style="margin-top:8px">${sub}</p></div>
   <div class="bars${on != null && on >= 0 ? ' on' : ''}">${vals
@@ -6754,8 +6911,81 @@
     },
     finish() {
       patch({ status: 'done', finished: today(), pos: undefined, quit: undefined });
-      toast('Geschafft. Wie war es?');
+      const { x, id, draft } = curItem();
+      if (x?.type !== 'book' || draft) toast('Geschafft. Wie war es?');
       render();
+      if (x?.type === 'book' && !draft) fertig({ ...x, id });
+    },
+    bewerten() {
+      unsheet();
+      const e = $('#rate');
+      if (!e) return;
+      e.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+      e.focus({ preventScroll: true });
+    },
+    zstapel() {
+      unsheet();
+      S.year = String(GY());
+      S.stm = null;
+      S.sk = 'stapel';
+      S.kam = '';
+      toTop = true;
+      go('statistik');
+    },
+    /* Buch aus dem Stapel des Merkzettels ziehen, noch einmal tippen legt es zurück */
+    zieh(v, b) {
+      const alt = $('.stp .ly.auf'),
+        k = $('.stp .zik');
+      if (alt) {
+        alt.classList.remove('auf');
+        alt.setAttribute('aria-expanded', 'false');
+      }
+      if (k) {
+        k.classList.remove('auf');
+        setTimeout(() => k.remove(), calm() ? 0 : 320);
+      }
+      if (S.zi === v && alt) {
+        S.zi = '';
+        return;
+      }
+      const x = lib()[v] && { ...lib()[v], id: v }; // im Speicher steht die Kennung nicht am Titel
+      if (!x) return;
+      S.zi = v;
+      b.classList.add('auf');
+      b.setAttribute('aria-expanded', 'true');
+      b.insertAdjacentHTML('afterend', HTML(ziehKarte(x)));
+      const n = b.nextElementSibling;
+      n.offsetHeight;
+      n.classList.add('auf');
+      setTimeout(() => {
+        if (!n.isConnected) return;
+        const q = n.getBoundingClientRect(),
+          u = innerHeight - 110;
+        if (q.bottom > u) scrollBy({ top: q.bottom - u, behavior: calm() ? 'auto' : 'smooth' });
+      }, 330);
+    },
+    zlies(v) {
+      const x = lib()[v],
+        b = $('.stp .ly.auf'),
+        k = $('.stp .zik.auf');
+      if (!x || x.status !== 'want') return;
+      S.zi = '';
+      save(v, strip({ ...x, status: 'now', started: x.started || today(), pos: x.pos ?? 0, quit: undefined, finished: '' }));
+      b?.classList.remove('auf');
+      b?.classList.add('fort');
+      k?.classList.remove('auf');
+      setTimeout(() => b?.classList.add('weg'), 240);
+      /* „Lese ich gerade“ wächst darüber: der Stapel soll trotzdem stehen bleiben */
+      setTimeout(
+        () => {
+          const e = $('.stp'),
+            y = e?.getBoundingClientRect().bottom;
+          render();
+          const n = $('.stp');
+          if (e && n && route() === 'regal') scrollBy(0, n.getBoundingClientRect().bottom - y);
+        },
+        calm() ? 0 : 640,
+      );
     },
     del() {
       S.del = curItem().id;
@@ -8398,7 +8628,7 @@
     [
       'nav a[href="#statistik"]',
       'Statistik',
-      'Deine Zahlen, dein Jahresziel und der Lesekalender mit allen Covern.',
+      'Deine Zahlen, dein Stapel in Zentimetern und der Lesekalender mit allen Covern.',
       '#cfeeda',
       () => `<div class="tk">${[T1, T2, null, T3, T4, null, T2, T1].map((f) => `<span>${f ? f() : ''}</span>`).join('')}</div>`,
     ],
@@ -9662,6 +9892,7 @@
       findType();
       findPaint();
     }
+    if (t.id === 'stm') stRegler(t);
     if (t.id === 'zt') S.zt = t.value;
     if (t.id === 'zp') S.zp = t.value;
     if (t.id === 'fbt') fbDraft(t.value);
@@ -10519,7 +10750,7 @@
       if (/^(cover|spine|list)$/.test(l)) S.look = l;
       if (l === 'stack') S.look = 'list';
       const lw = localStorage.getItem('regal-lookw');
-      S.lookw = /^(cover|list)$/.test(lw) ? lw : S.look === 'list' ? 'list' : 'cover';
+      S.lookw = /^(stapel|cover|list)$/.test(lw) ? lw : S.look === 'list' ? 'list' : 'cover';
       /* ab Update 46 steht bei allen einmal das Regal vorn, auch wenn vorher Kacheln oder Liste gewählt waren.
          Der Merkzettel behält seine Ansicht. Wer danach umstellt, behält seine Wahl. */
       if (!localStorage.getItem('regal-look46')) {
@@ -10527,6 +10758,11 @@
         localStorage.setItem('regal-lookw', S.lookw);
         localStorage.setItem('regal-look', (S.look = 'spine'));
         localStorage.removeItem('regal-flook');
+      }
+      /* ab Update 74 liegt der Merkzettel bei allen einmal als Stapel da */
+      if (!localStorage.getItem('regal-look74')) {
+        localStorage.setItem('regal-look74', '1');
+        localStorage.setItem('regal-lookw', (S.lookw = 'stapel'));
       }
       if (localStorage.getItem('regal-flook') === 'cover') S.flook = 'cover';
       if (/^(list|scene)$/.test(localStorage.getItem('regal-look2'))) S.look2 = 'list';
