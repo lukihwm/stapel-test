@@ -5540,3 +5540,13 @@ h2 select#gy,
     backdrop-filter: none;
   }
 }
+
+/* neue Farben der Buchrücken erscheinen gemeinsam und weich (rkFrei) */
+.wood.farb .sp {
+  animation: farb 0.8s ease both;
+}
+@keyframes farb {
+  from {
+    opacity: 0.25;
+  }
+}

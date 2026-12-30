@@ -153,7 +153,28 @@
     Musik: '#f23ca6',
   };
   const col = (g) => COL[g] || '#8a8a8a',
-    tone = (x) => (/^#[0-9a-f]{6}$/i.test(x.tone || '') ? x.tone : col(x.genre));
+    /* Bis Update 72 floss das Orange von Bestseller-Aufklebern in tone ein, auch bei schwarzen Covern. Sieht tone danach aus, gilt die
+       kräftigste Farbe aus rk (dort zählt der Aufkleber nicht). Ist rk noch nicht da, ein ruhiges Dunkel. */
+    aufkl = (c) => {
+      const [a, b, e] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)),
+        m = Math.max(a, b, e),
+        q = m - Math.min(a, b, e),
+        t = q && m === a ? (60 * (b - e)) / q : 180;
+      return m > 90 && q / m > 0.3 && t > -4 && t < 24;
+    },
+    toneRk = (x) => {
+      const l = [0, 7, 14].map((i) => x.rk.slice(i, i + 7)),
+        w = (c) => {
+          const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+          return Math.max(...v) - Math.min(...v);
+        };
+      return w(l[0]) > 40 ? l[0] : l.slice(1).sort((a, b) => w(b) - w(a)).find((c) => w(c) > 60) || l[0];
+    },
+    tone = (x) => {
+      const c = /^#[0-9a-f]{6}$/i.test(x.tone || '') ? x.tone : col(x.genre);
+      if (x.type !== 'book' || !x.tone || !aufkl(c)) return c;
+      return /^(#[0-9a-f]{6}){3}$/i.test(x.rk || '') ? toneRk(x) : '#37343c';
+    };
   const lumOf = (c) => {
       const f = (v) => {
         v /= 255;
@@ -310,13 +331,21 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '30.12.2026, 15:55 Uhr (Test mit Chat)';
+  const VERSION = '30.12.2026, 17:30 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
      dann stehen sie nur unter „Was ist neu“. 'symbol' steht beim neuen Logo, siehe symOld.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 73,
+      d: '2026-12-30',
+      l: [
+        ['back', 'Regal steht sofort', 'Beim Zurückgehen bauen sich die Bücher nicht mehr neu auf.', 'klein'],
+        ['cover', 'Kein falsches Orange', 'Aufkleber auf dem Cover färben Buchrücken und Seite nicht mehr.', 'klein'],
+      ],
+    },
     {
       n: 72,
       d: '2026-12-30',
@@ -777,6 +806,7 @@
   function wegPop() {
     const q = history.state;
     if (q?.i == null) return;
+    const vorher = wegAt;
     wegAt = q.i;
     wegFrisch = false;
     wegOut = null;
@@ -821,7 +851,7 @@
     } else if (r === 'statistik') {
       if (!u.includes('m')) S.kam = '';
     } else if (eins && !u.includes('e')) S.edit = S.form = null;
-    if (!eins) return; // die Adresse wechselt, gezeichnet wird gleich
+    if (!eins) return void (zur = wegAt < vorher); // die Adresse wechselt, gezeichnet wird gleich
     unsheet();
     render();
     if (r === 'freunde' && !S.fr && $('.fro')) $('.fro').scrollLeft = S.frx || 0;
@@ -1261,6 +1291,20 @@
       soft();
     });
   }
+  /* gerade berechnete Farben, die das Regal noch nicht zeigt. rkFrei zeigt sie alle auf einmal, statt Buch für Buch umzufärben. */
+  const rkHalt = new Map(); // Kennung und bisherige Farbe
+  function rkFrei() {
+    if (!rkHalt.size) return;
+    rkHalt.clear();
+    if (route() === 'regal' && $('.wood .sp')) {
+      const y = drawn;
+      soft();
+      if (drawn !== y && $('.wood')) {
+        $('.wood').classList.add('farb');
+        setTimeout(() => $('.wood')?.classList.remove('farb'), 900);
+      }
+    } else soft();
+  }
   const rkW = new Map(),
     rkC = document.createElement('canvas').getContext('2d');
   const rkWide = (s, f, w) => {
@@ -1276,10 +1320,14 @@
   function ruecken(x, t, h, vor = -1) {
     const g = x.genre || '',
       hs = hash((x.title || '') + (x.author || '')),
-      [c0, , m0] = hues(x);
-    let bg, c1, c2;
-    if (RK.test(x.rk || '')) [bg, c1, c2] = [0, 7, 14].map((i) => x.rk.slice(i, i + 7));
+      h0 = hues(x);
+    let bg,
+      c1,
+      c2,
+      [c0, , m0] = h0;
+    if (RK.test(x.rk || '') && !rkHalt.has(x.id)) [bg, c1, c2] = [0, 7, 14].map((i) => x.rk.slice(i, i + 7));
     else {
+      if (rkHalt.has(x.id)) [c0, , m0] = hues({ ...x, rk: undefined, tone: rkHalt.get(x.id) });
       /* Farben des Covers noch unbekannt: Abstufungen der einen Farbe */
       bg = /^#[0-9a-f]{6}$/i.test(c0) ? c0 : c0 === '#111' ? '#111111' : '#888888';
       const v = rgbOf(bg),
@@ -4683,7 +4731,9 @@
     else a.removeAttribute('aria-label');
   }
   /* beim Wischen: die Nachbarseite, die schon auf dem Bildschirm steht ({ box, h, ende }) */
-  let wisch = null;
+  let wisch = null,
+    /* gerade im Verlauf zurückgegangen: Die Seite steht sofort da, ohne Einblenden und Hochzählen */
+    zur = false;
   function render(bg) {
     if (D) {
       if (bg === true) {
@@ -4785,9 +4835,11 @@
       rowx = cur === r ? [...app.querySelectorAll('.row,.chips,.rcs,.fro,.nowr')].map((e) => [e.id, e.scrollLeft]) : [];
     const first = cur !== r;
     /* nach dem Wischen steht die Seite schon da: ihre Elemente übernehmen, ohne Einblenden und Hochzählen */
-    const da = first ? wisch : null;
-    app.classList.toggle('in', (first && !da) || !!fx);
-    const mv = (first && !da) || fx,
+    const da = first ? wisch : null,
+      neu = first && !da && !zur;
+    zur = false;
+    app.classList.toggle('in', neu || !!fx);
+    const mv = neu || fx,
       halt = !first && !!fx;
     fx = 0;
     if (da?.h === h) app.replaceChildren(...da.box.childNodes);
@@ -5339,15 +5391,20 @@
     similar(id, draft, x, true);
   }
   /* Farbe aus dem Cover ableiten */
-  function toneFrom(im) {
+  function toneFrom(im, buch) {
     const m = document.createElement('canvas');
     m.width = 20;
     m.height = 30;
     const g = m.getContext('2d', { willReadFrequently: true });
     g.drawImage(im, 0, 0, 20, 30);
     const d = g.getImageData(0, 0, 20, 30).data,
-      s = [0, 0, 0, 0];
+      s = [0, 0, 0, 0],
+      /* Orange eines kleinen Bestseller-Aufklebers, bei Büchern zählt es nicht */
+      or = (i) => d[i] > 150 && d[i] - d[i + 2] > 95 && d[i + 1] < d[i] * 0.52 && d[i + 1] > d[i + 2];
+    let n = 0;
+    if (buch) for (let i = 0; i < d.length; i += 4) if (or(i)) n++;
     for (let i = 0; i < d.length; i += 4) {
+      if (n && n < 80 && or(i)) continue;
       const w = (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])) ** 2 + 30;
       for (let j = 0; j < 3; j++) s[j] += d[i + j] * w;
       s[3] += w;
@@ -5421,14 +5478,18 @@
     const x = draft ? S.drafts[id] : lib()[id],
       u = x && picOf(x);
     if (!u || (x.toneOf === u && (x.type !== 'book' || x.rk))) return;
+    rkOffen++;
     pixels(u)
       .then((im) => {
         /* die bisherige Farbe bleibt, solange das Cover dasselbe ist */
         delete S.auto['tf' + id];
-        patchId(id, draft, { ...(x.toneOf === u && x.tone ? {} : { tone: toneFrom(im) }), toneOf: u, ...(x.type === 'book' ? { rk: spineTones(im) } : {}) });
+        if (x.type === 'book' && !x.rk) rkHalt.set(id, x.tone);
+        patchId(id, draft, { ...(x.toneOf === u && x.tone ? {} : { tone: toneFrom(im, x.type === 'book') }), toneOf: u, ...(x.type === 'book' ? { rk: spineTones(im) } : {}) });
         soft();
       })
+      .then(() => rkOffen--)
       .catch(() => {
+        rkOffen--;
         /* bis zu dreimal versuchen, die Zwischenstelle kann gerade voll sein */
         const n = (S.auto['tf' + id] = (S.auto['tf' + id] || 0) + 1);
         if (n < 3) delete S.auto['t' + id];
@@ -10581,7 +10642,7 @@
         (y) => !y.cover && (gone(y) ? !(y.gc > 1) || lost.has(y.img) : !y.gc && y.lang !== 'en' && /covers\.openlibrary\.org/.test(y.img)),
       );
     const x = pick(shop.concat(rest));
-    if (!x) return tones();
+    if (!x) return;
     swapAt = Date.now() + 6e4;
     S.auto['g' + x.id] = 1;
     const put = (p) => {
@@ -10611,9 +10672,12 @@
     }
   }
   /* Farben für Buchrücken nachtragen */
-  let toneAt = 0;
+  let toneAt = 0,
+    rkOffen = 0;
+  const rkZeit = [];
   function tones() {
-    if (Date.now() < toneAt) return;
+    if (none() || !S.ready || document.hidden || S.imp || moving() || D || rkOffen > 3) return;
+    if (Date.now() < toneAt) return void (rkOffen || rkFrei());
     const z = canPix(),
       l = list().filter((y) => {
         if (y.type !== 'book' || S.auto['t' + y.id]) return false;
@@ -10621,12 +10685,21 @@
         return u && (y.toneOf !== u || !y.rk) && (z || !Api.isGoogle(u));
       }),
       /* was im Regal steht, zuerst */
-      x = l.find((y) => y.status === 'done') || l[0];
-    if (!x) return;
-    toneAt = Date.now() + 2600; // die Zwischenstelle erlaubt 30 Bilder je Minute
+      x = l.filter((y) => y.status === 'done').sort((a, b) => String(b.finished || '').localeCompare(String(a.finished || '')))[0] || l[0];
+    if (!x) {
+      if (rkOffen) return;
+      toneAt = Date.now() + 3000;
+      return rkFrei();
+    }
+    /* zügig hintereinander, aber nur 24 je Minute: Die Zwischenstelle erlaubt 30. In der App holt das iPhone die Bilder selbst. */
+    const t = Date.now();
+    while (rkZeit.length && t - rkZeit[0] > 61000) rkZeit.shift();
+    if (z && !self.STAPEL_BILD && rkZeit.length >= 24) return void (toneAt = rkZeit[0] + 61000);
+    rkZeit.push(t);
     S.auto['t' + x.id] = 1;
     paint(x.id);
   }
+  setInterval(tones, 350);
   /* Titel, die nicht deutsch aussehen, einmal nachschlagen: deutscher Titel groß, englischer klein darunter */
   const GERMAN =
     /[äöüß]|(^|\s)(der|die|das|den|dem|des|ein|eine|einer|und|im|am|vom|zum|zur|von|für|mit|wie|auf|aus|ist|nicht|ich|wir|wenn)(\s|$)/i;

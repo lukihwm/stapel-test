@@ -8,6 +8,10 @@ self.STAPEL_EN = (() => {
 „Gerade beliebt“ ohne Warten => “Trending” without the wait
 Die Liste steht sofort da und erneuert sich nebenbei. => The list is there right away and refreshes on the side.
 Menü oben schwebt => Floating top menu
+Regal steht sofort => Your shelf is there at once
+Beim Zurückgehen bauen sich die Bücher nicht mehr neu auf. => Books no longer rebuild when you go back.
+Kein falsches Orange => No more false orange
+Aufkleber auf dem Cover färben Buchrücken und Seite nicht mehr. => Stickers on a cover no longer tint its spine and page.
 Beim Scrollen geht es mit dem Finger weg und kommt wieder. => It moves away with your finger as you scroll, and comes back.
 Rundgang erneuert => Refreshed tour
 Mit Bildern und auf dem neuesten Stand, unter „Mehr“. => With pictures and up to date, under “More”.
