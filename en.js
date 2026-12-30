@@ -22,6 +22,12 @@ Sieh, was deine Freunde lesen und schauen, schreib ihnen und lest zusammen. Hier
 Deine Zahlen, dein Stapel in Zentimetern und der Lesekalender mit allen Covern. => Your numbers, your stack in centimetres and the reading calendar with all covers.
 Als Stapel => As a stack
 cm => cm
+Herz für Nachrichten => Hearts for messages
+Tippe zweimal auf eine Nachricht, die dir gefällt. => Double-tap a message you like.
+Die Katze lebt auf dem Stapel => The cat lives on the stack
+Sie springt in jedem Monat hinauf und bewegt sich wie im Regal. => It jumps up in every month and moves as it does on the shelf.
+{0} gefällt das => {0} likes this
+Gefällt dir => You like this
 Dein Merkzettel ist ein Stapel => Your wishlist is a stack
 Tippe ein Buch an, dann rutscht es heraus. => Tap a book and it slides out.
 Dein Jahresstapel => Your stack of the year

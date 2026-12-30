@@ -335,13 +335,21 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '30.12.2026, 18:15 Uhr (Test mit Chat)';
+  const VERSION = '30.12.2026, 18:45 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
      dann stehen sie nur unter „Was ist neu“. 'symbol' steht beim neuen Logo, siehe symOld.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 75,
+      d: '2026-12-30',
+      l: [
+        ['heart', 'Herz für Nachrichten', 'Tippe zweimal auf eine Nachricht, die dir gefällt.'],
+        ['stapel', 'Die Katze lebt auf dem Stapel', 'Sie springt in jedem Monat hinauf und bewegt sich wie im Regal.', 'klein'],
+      ],
+    },
     {
       n: 74,
       d: '2026-12-30',
@@ -1574,17 +1582,22 @@
     const s = Math.min(70, 800 / n);
     return `<div aria-live="polite"><p style="font-size:18px;font-weight:600">${S.year === 'all' ? 'Dein Stapel' : `Dein Stapel ${S.year}`}</p><p class="figz"><span class="fig num" id="stz" data-n="${Math.round(cmZ(drin))}" data-k="0">${nf(Math.round(cmZ(drin)))}</span><small>cm</small></p><p class="mut num" id="sts" style="margin-top:8px">${stSatz(drin)}</p></div>
   ${mx > 1 ? `<label class="regl"><b id="stb">${LG ? KEEP(bisM(m)) : bisM(m)}</b><input id="stm" type="range" min="1" max="${mx}" value="${m}" style="--p:${((m - 1) / (mx - 1)) * 100}%" aria-label="Bis zu welchem Monat"></label>` : ''}
-  <div class="stj${mehr ? ' lang' : ''}" style="min-height:${Math.round(Math.min(z * f, 640) + 74)}px"><div class="wood h${brett()} stp"><div class="hr">${DKO ? `<span class="dk katz${drin.length ? '' : ' aus'}" style="--d:${Math.round(n * s + 330)}ms" aria-hidden="true">${dkSvg('katze', 1.05, 'z')}</span>` : ''}${zeig
+  <div class="stj${mehr ? ' lang' : ''}" style="min-height:${Math.round(Math.min(z * f, 640) + 74)}px"><div class="wood h${brett()} stp"><div class="hr">${DKO ? `<span class="dk katz${drin.length && !stKatze ? '' : ' aus'}" style="--d:${Math.round(n * s + 330)}ms" aria-hidden="true">${dkSvg('katze', 1.05, 'z')}</span>` : ''}${zeig
       .map((x, i) => {
         const t = +clamp(3, pgs(x) ? pgs(x) * 0.006 * f : 1.6 * f, 90).toFixed(1);
         return `<button class="ly${da(x) ? '' : ' weg'}" ${tid(x)} data-m="${+(x.finished || '').slice(5, 7)}" style="--h:${t}px;--v:${Math.round(zufall(x, -8, 8, 'v'))}px;--d:${Math.round((n - 1 - i) * s)}ms"><i>${liegt(x, Math.round(zufall(x, W * 0.74, W * 0.92)), t)}</i></button>`;
       })
       .join('')}${ms ? `<div class="mess" aria-hidden="true">${ms}</div>` : ''}</div></div></div>${mehr ? `<p class="mut num" style="text-align:center;margin-top:20px">Darunter liegen noch ${nf(mehr)} Bücher</p>` : ''}`;
   }
-  /* Die Katze geht vom Stapel, solange sich etwas bewegt, und springt erst wieder hinauf, wenn alles liegt */
-  let stKatze = 0;
+  /* Die Katze geht vom Stapel, solange sich etwas bewegt, und springt erst wieder hinauf, wenn alles liegt.
+     stKatze läuft, solange ihr Sprung aussteht. So lange zeichnet der Hintergrund nicht neu (quiet), sonst säße sie ohne Sprung da.
+     Danach kennt drawn die Seite mit dem neuen Monat (stVor ist der Stand davor), sonst würde jede Ergänzung im Hintergrund
+     den ganzen Stapel neu zeichnen und ihre Bewegungen von vorn beginnen lassen. */
+  let stKatze = 0,
+    stVor = null;
   function stRegler(e) {
     const m = +e.value;
+    if (!stKatze) stVor = S.stm;
     S.stm = { y: S.year, m };
     const { l, da } = stBuch(),
       drin = l.filter(da),
@@ -1600,15 +1613,23 @@
       b.classList.toggle('weg', weg);
       b.classList.toggle('neu', !weg);
     });
-    if (!k) return;
-    k.classList.remove('hopp');
-    k.classList.add('aus');
+    k?.classList.remove('hopp');
+    k?.classList.add('aus');
     clearTimeout(stKatze);
-    if (drin.length)
-      stKatze = setTimeout(() => {
-        k.classList.remove('aus');
-        k.classList.add('hopp');
-      }, 560);
+    quiet = performance.now() + 1100;
+    stKatze = setTimeout(() => {
+      stKatze = 0;
+      if (route() !== 'statistik' || S.sk !== 'stapel') return;
+      const neu = S.stm;
+      S.stm = stVor;
+      const gleich = drawn === V.statistik();
+      S.stm = neu;
+      if (gleich) drawn = V.statistik();
+      const z = $('.katz');
+      if (!z || !stBuch().l.some(stBuch().da)) return;
+      z.classList.remove('aus');
+      z.classList.add('hopp');
+    }, 560);
   }
   /* Ausgelesen: Das Buch fällt auf den Stapel des Jahres. Fenster von unten über die ganze Höhe, Zurückwischen schließt es. */
   function fertig(x) {
@@ -3357,16 +3378,19 @@
     return `<div class="cha" id="cha"><div class="chk"><button class="ic" data-a="back" aria-label="Zurück">${ico('back')}</button>${n ? `<button class="chp" data-a="chfr" data-v="${esc(id)}" aria-label="Seite von ${esc(n)}">${avatar(n)}<h1>${esc(n)}</h1></button>` : ''}</div><div class="chl" id="chl" role="log" aria-label="Nachrichten"></div><form id="chf" class="ein"><button type="button" class="rund" data-a="chtit" aria-label="Titel schicken">${ico('plus')}</button><textarea id="cht" rows="1" maxlength="2000" placeholder="Nachricht" aria-label="Nachricht"></textarea><button class="rund sw" aria-label="Senden">${ico('send')}</button></form></div>`;
   };
   const chGet = (id) => (S.tk[id] ??= { list: null, more: false, stamp: '', out: [] });
-  const chMsg = (m) => ({ id: String(m.id), me: m.me === true, t: rvClean(String(m.text || '')), at: String(m.at), x: m.card?.title ? { ...safeCard(m.card), rating: Math.max(0, Math.min(5, +m.card.rating || 0)) } : null });
+  /* lk: Hat die Nachricht ein Herz vom anderen? undefined heißt: Das SQL zu Update 75 fehlt, dann gibt es keine Herzen. */
+  const chMsg = (m) => ({ lk: 'like' in m ? m.like === true : undefined, id: String(m.id), me: m.me === true, t: rvClean(String(m.text || '')), at: String(m.at), x: m.card?.title ? { ...safeCard(m.card), rating: Math.max(0, Math.min(5, +m.card.rating || 0)) } : null });
   async function chLoad(old) {
     const id = chatId(),
       c = id && chGet(id);
-    if (!c || c.busy || !Store.user || !S.ready || S.view || (!old && c.out.some((m) => !m.err))) return;
+    if (!c || c.busy || c.hzl || !Store.user || !S.ready || S.view || (!old && c.out.some((m) => !m.err))) return;
     c.busy = 1;
-    const u = Store.user.id;
+    const u = Store.user.id,
+      hz = c.hzn;
     try {
       const q = await Store.chat(id, old ? c.list[0].at : null, old ? null : c.stamp || null);
-      if (Store.user?.id !== u || S.tk[id] !== c) return;
+      /* währenddessen ein Herz gegeben: Diese Antwort ist schon überholt */
+      if (Store.user?.id !== u || S.tk[id] !== c || c.hzn !== hz) return;
       delete c.err;
       if (!q) {
         delete c.busy;
@@ -3435,7 +3459,8 @@
                 wm = geht ? ` data-w="${v}"` : '',
                 zu = geht && c.w === m.id ? ' auf' : '',
                 wk = geht ? `<button class="wk" data-a="${m.me ? 'chdel' : 'chmeld'}" data-v="${v}" aria-label="${m.me ? 'Nachricht löschen' : 'Melden oder blockieren'}">${m.me ? ico('x') : '!'}</button>` : '';
-              return `${tag}${m.x ? `<div class="chx${m.me ? ' ich' : ''}${zu}"${wm}><button class="awk" data-a="chop" data-v="${v}">${cover(m.x)}<span><strong>${tt(m.x)}</strong><span class="mut">${m.x.author ? esc(m.x.author) : KD[m.x.type].one}</span>${m.x.rating ? stars(m.x.rating) : ''}</span></button>${m.me ? '' : y ? `<p class="mut sm">${y.status === 'want' ? 'Auf deinem Merkzettel' : 'In deinem Regal'}</p>` : `<button class="btn w" data-a="chadd" data-v="${v}">Auf den Merkzettel</button>`}${wk}</div>` : ''}${m.t ? `<div class="chy${m.me ? ' ich' : ''}${zu}"${wm}><button class="chb${m.me ? ' ich' : ''}${m.out && !m.err ? ' weg' : ''}" data-a="cho" data-v="${v}">${esc(m.t)}</button>${m.x ? '' : wk}</div>` : ''}${m.err ? `<p class="che"><span>Nicht gesendet.</span> <button data-a="chre" data-v="${v}">Noch einmal</button> <button data-a="chdel" data-v="${v}">Löschen</button></p>` : c.o === m.id ? `<p class="che${m.me ? '' : ' lks'}">${m.t ? `<button data-a="chcopy" data-v="${v}">Kopieren</button>` : ''}${m.me ? `<button data-a="chdel" data-v="${v}">Löschen</button>` : S.bl ? `<button data-a="chmeld" data-v="${v}">Melden oder blockieren</button>` : ''}</p>` : ''}`;
+              const hz = m.lk ? `<span class="hz${c.pop === m.id ? ' pop' : ''}" role="img" aria-label="${m.me ? `${esc(chatName(id))} gefällt das` : 'Gefällt dir'}">${ico('heart')}</span>` : '';
+              return `${tag}${m.x ? `<div class="chx${m.me ? ' ich' : ''}${zu}${hz && !m.t ? ' mhz' : ''}"${wm}><button class="awk" data-a="chop" data-v="${v}">${cover(m.x)}<span><strong>${tt(m.x)}</strong><span class="mut">${m.x.author ? esc(m.x.author) : KD[m.x.type].one}</span>${m.x.rating ? stars(m.x.rating) : ''}</span></button>${m.me ? '' : y ? `<p class="mut sm">${y.status === 'want' ? 'Auf deinem Merkzettel' : 'In deinem Regal'}</p>` : `<button class="btn w" data-a="chadd" data-v="${v}">Auf den Merkzettel</button>`}${m.t ? '' : hz}${wk}</div>` : ''}${m.t ? `<div class="chy${m.me ? ' ich' : ''}${zu}${hz ? ' mhz' : ''}"${wm}><button class="chb${m.me ? ' ich' : ''}${m.out && !m.err ? ' weg' : ''}" data-a="cho" data-v="${v}">${esc(m.t)}</button>${hz}${m.x ? '' : wk}</div>` : ''}${m.err ? `<p class="che"><span>Nicht gesendet.</span> <button data-a="chre" data-v="${v}">Noch einmal</button> <button data-a="chdel" data-v="${v}">Löschen</button></p>` : c.o === m.id ? `<p class="che${m.me ? '' : ' lks'}">${!m.me && m.lk !== undefined ? `<button data-a="chlike" data-v="${v}">${m.lk ? 'Herz zurücknehmen' : 'Herz geben'}</button>` : ''}${m.t ? `<button data-a="chcopy" data-v="${v}">Kopieren</button>` : ''}${m.me ? `<button data-a="chdel" data-v="${v}">Löschen</button>` : S.bl ? `<button data-a="chmeld" data-v="${v}">Melden oder blockieren</button>` : ''}</p>` : ''}`;
             })
             .join('') || `<p class="empty">Schreib die erste Nachricht oder schick mit dem Plus einen Titel.</p>`
         }`;
@@ -3589,6 +3614,35 @@
       w = null;
       chHalt = 0;
     }, { passive: true });
+  }
+  /* Zweimal auf eine Nachricht des anderen tippen gibt ihr ein Herz oder nimmt es zurück. Ein einzelner Tipp wartet deshalb
+     dort einen Moment, bevor er etwas öffnet. Eigene Nachrichten und Knöpfe in der Karte reagieren sofort. */
+  {
+    let vor = '',
+      um = 0,
+      warte = 0;
+    document.addEventListener(
+      'click',
+      (e) => {
+        const n = e.target.closest?.('#chl [data-w]'),
+          id = n?.dataset.w,
+          c = id && chGet(chatId()),
+          m = c?.list?.find((m) => m.id === id);
+        if (!m || m.me || m.lk === undefined || !e.detail || e.target.closest('.wk,.btn')) return;
+        const b = e.target.closest('[data-a]'),
+          t = performance.now(),
+          zwei = vor === id && t - um < 340;
+        clearTimeout(warte);
+        vor = zwei ? '' : id;
+        um = t;
+        e.stopPropagation();
+        if (zwei) return A.chlike(id);
+        if (!b) return;
+        const ort = chatId();
+        warte = setTimeout(() => chatId() === ort && A[b.dataset.a]?.(b.dataset.v, b), 340);
+      },
+      true,
+    );
   }
   /* Tastatur offen: Das Gespräch nimmt genau den sichtbaren Bereich ein */
   function chFit() {
@@ -5007,7 +5061,8 @@
     toTop = false;
     cur = r;
     if (mv) {
-      quiet = performance.now() + 950;
+      /* Der Jahresstapel fällt länger, zuletzt springt die Katze */
+      quiet = performance.now() + (r === 'statistik' && S.sk === 'stapel' ? 1750 : 950);
       clearTimeout(render.t);
       render.t = setTimeout(() => app.classList.remove('in'), 1700);
       count();
@@ -6726,6 +6781,38 @@
       const c = chGet(chatId());
       c.o = c.o === v ? '' : v;
       chPaint();
+    },
+    /* sofort zeigen, dann speichern. hzl: läuft gerade, hzn: zählt mit, damit eine ältere Antwort das Herz nicht überschreibt */
+    async chlike(v) {
+      const c = chGet(chatId()),
+        m = c.list?.find((m) => m.id === v);
+      if (!m || m.me || m.lk === undefined) return;
+      const an = (m.lk = !m.lk);
+      if (c.o === v) c.o = '';
+      if (an) navigator.vibrate?.(8);
+      c.pop = an ? v : '';
+      c.hzn = (c.hzn || 0) + 1;
+      c.hzl = (c.hzl || 0) + 1;
+      chPaint();
+      c.pop = '';
+      const zuvor = c.hzq;
+      c.hzq = (async () => {
+        await zuvor;
+        let ok = false,
+          f;
+        try {
+          ok = await Store.likeMsg(v, an);
+        } catch (e) {
+          f = e;
+        }
+        c.hzl--;
+        const q = c.list?.find((m) => m.id === v);
+        if (!ok && q?.lk === an) {
+          q.lk = !an;
+          chPaint();
+          if (f) toast(netErr(f));
+        }
+      })();
     },
     async chcopy(v) {
       const c = chGet(chatId()),
