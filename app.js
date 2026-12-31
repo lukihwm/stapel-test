@@ -335,7 +335,7 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '31.12.2026, 09:12 Uhr (Test mit Chat)';
+  const VERSION = '31.12.2026, 09:16 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
@@ -347,6 +347,7 @@
       d: '2026-12-31',
       l: [
         ['rank', 'Neu und gefragt', 'Neue Bücher viel gelesener Autoren, unter „Entdecken“, „Bestenliste“.'],
+        ['book', 'Regal auf Englisch', 'Auf den Buchrücken stand „undefined“, das ist behoben.', 'klein'],
         ['star', 'Dein Jahr 2026 im Rückblick', 'Im Januar zeigt Stapel noch das alte Jahr.', 'klein'],
         ['find', '„Neu für dich“ genauer', 'Neuerscheinungen kommen jetzt von der Deutschen Nationalbibliothek.', 'klein'],
       ],
@@ -1546,14 +1547,14 @@
       put(
         t,
         (at) =>
-          `${y && (jp[rows.length - 1] ||= []).push({ at, y }) ? '\u0001' : ''}<button class="sp" ${o.fr ? `data-a="fsp" data-v="${i}" aria-label="${tt(x)}, ${esc(x.author)}"` : tid(x)} style="--t:${k.ink};--i:${Math.min(n++, 26)};width:${t}px;height:${h}px;padding-top:${k.pt}px;background:${rkCss(k, t, h)}"><b lang="${LG ? 'en' : 'de'}" style="font:${k.w} ${k.fs.toFixed(1)}px/${k.lh} '${k.f}','Hanken Grotesk',sans-serif;letter-spacing:0;white-space:nowrap${/[\u2e80-\u9fff\uac00-\ud7ff\uff00-\uffef]/.test(k.z.join('')) ? '' : ';text-orientation:sideways'}">${k.z.map(esc).join('<br>')}</b></button>`,
+          `${y && (jp[rows.length - 1] ||= []).push({ at, y }) ? '\u0005' : ''}<button class="sp" ${o.fr ? `data-a="fsp" data-v="${i}" aria-label="${tt(x)}, ${esc(x.author)}"` : tid(x)} style="--t:${k.ink};--i:${Math.min(n++, 26)};width:${t}px;height:${h}px;padding-top:${k.pt}px;background:${rkCss(k, t, h)}"><b lang="${LG ? 'en' : 'de'}" style="font:${k.w} ${k.fs.toFixed(1)}px/${k.lh} '${k.f}','Hanken Grotesk',sans-serif;letter-spacing:0;white-space:nowrap${/[\u2e80-\u9fff\uac00-\ud7ff\uff00-\uffef]/.test(k.z.join('')) ? '' : ';text-orientation:sideways'}">${k.z.map(esc).join('<br>')}</b></button>`,
       );
     });
     if (l.length === (o.all ?? l.length)) deko(l.length);
     return `<div class="wood h${w}${big > 1 ? ' gr' : ''}">${rows
       .map((r, i) => {
         const s = jp[i] ? schilder(jp[i], ein - 3, ein + W + 10) : [];
-        return `<div class="hr">${r.join('').replace(/\u0001/g, () => s.shift())}</div>`;
+        return `<div class="hr">${r.join('').replace(/\u0005/g, () => s.shift())}</div>`;
       })
       .join('')}</div>`;
   }
