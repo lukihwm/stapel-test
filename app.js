@@ -335,7 +335,7 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '31.12.2026, 09:16 Uhr (Test mit Chat)';
+  const VERSION = '31.12.2026, 09:37 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
@@ -343,11 +343,16 @@
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
     {
+      n: 78,
+      d: '2026-12-31',
+      l: [['spine', 'Platz für sehr große Regale', 'Auch mit mehreren Tausend Titeln passt alles aufs Gerät.', 'klein']],
+    },
+    {
       n: 77,
       d: '2026-12-31',
       l: [
         ['rank', 'Neu und gefragt', 'Neue Bücher viel gelesener Autoren, unter „Entdecken“, „Bestenliste“.'],
-        ['book', 'Regal auf Englisch', 'Auf den Buchrücken stand „undefined“, das ist behoben.', 'klein'],
+        ['globe', 'Regal auf Englisch', 'Auf den Buchrücken stand „undefined“, das ist behoben.', 'klein'],
         ['star', 'Dein Jahr 2026 im Rückblick', 'Im Januar zeigt Stapel noch das alte Jahr.', 'klein'],
         ['find', '„Neu für dich“ genauer', 'Neuerscheinungen kommen jetzt von der Deutschen Nationalbibliothek.', 'klein'],
       ],
