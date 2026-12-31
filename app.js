@@ -335,7 +335,7 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '31.12.2026, 13:06 Uhr (Test mit Chat)';
+  const VERSION = '31.12.2026, 13:43 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
@@ -350,7 +350,7 @@
     {
       n: 79,
       d: '2026-12-31',
-      l: [['list', 'Liste einlesen', 'Text aus READO oder Notizen einfügen, Stapel findet die Bücher.']],
+      l: [['list', 'Liste einlesen', 'Text aus READO oder Notizen einfügen, Stapel findet die Bücher.', 'klein']],
     },
     {
       n: 78,
