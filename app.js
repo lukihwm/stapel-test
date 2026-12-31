@@ -335,13 +335,18 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '31.12.2026, 09:50 Uhr (Test mit Chat)';
+  const VERSION = '31.12.2026, 11:27 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
      dann stehen sie nur unter „Was ist neu“. 'symbol' steht beim neuen Logo, siehe symOld.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 79,
+      d: '2026-12-31',
+      l: [['list', 'Liste einlesen', 'Text aus READO oder Notizen einfügen, Stapel findet die Bücher.']],
+    },
     {
       n: 78,
       d: '2026-12-31',
@@ -4465,7 +4470,7 @@
     return `<div class="top"><button class="ic" data-a="up" data-v="${S.tab || 'regal'}" aria-label="Zurück">${ico('back')}</button><h1>Mehr</h1></div><div style="max-width:600px">
   <div class="mg">${row('', 'Jahresrückblick', rueckJ(), 'recap')}${row('zitate', 'Zitate', q || '')}</div>
   <div class="mg">${row('m-dienste', 'Meine Streamingdienste', my.length ? (my.length < 3 ? my.map((k) => DN[k]).join(', ') : my.length + ' gewählt') : 'Auswählen')}${miss().length ? row('m-cover', 'Cover und Angaben ergänzen', S.busy.gen ? 'Läuft' : miss().length + ' Titel') : ''}</div>
-  <div class="mg">${row('m-goodreads', 'Goodreads importieren')}${row('m-letterboxd', 'Letterboxd importieren')}${row('m-historie', 'Historie exportieren')}${row('m-sichern', 'Daten sichern')}${canHome() ? row('m-home', 'Auf den Home-Bildschirm') : ''}${symOld() ? row('m-symbol', 'Neues Symbol holen') : ''}</div>
+  <div class="mg">${row('m-goodreads', 'Goodreads importieren')}${row('m-letterboxd', 'Letterboxd importieren')}${row('m-liste', 'Liste einlesen', S.li?.run ? 'Läuft' : S.li?.l?.length ? S.li.l.length + ' Titel' : '')}${row('m-historie', 'Historie exportieren')}${row('m-sichern', 'Daten sichern')}${canHome() ? row('m-home', 'Auf den Home-Bildschirm') : ''}${symOld() ? row('m-symbol', 'Neues Symbol holen') : ''}</div>
   <div class="mg">${row('m-farbe', 'Erscheinungsbild', themes.find((t) => t[0] === theme())[1])}${row('m-sprache', 'Sprache', KEEP(LG ? 'English' : 'Deutsch'))}${row('m-konto', Store.cloud ? 'Dein Konto' : 'Nur auf diesem Gerät', esc(S.name || ''))}${row('regal', 'Rundgang', '', 'tour')}${row('m-neues', 'Was ist neu')}${S.fb ? row('m-feedback', 'Feedback senden') : ''}${S.fb?.owner ? row('m-eingang', 'Feedback lesen', fbOpen().length || '') : ''}${row('m-quellen', 'Quellen')}${row('m-regeln', 'Regeln')}${row('m-kontakt', 'Kontakt und Datenschutz')}</div>
   <p class="mut sm">Version ${VERSION}.${NATIV ? '' : ' Neue Versionen lädt die App von selbst.'}</p></div>`;
   };
@@ -4623,6 +4628,143 @@
         ? `<p class="note">${esc(TX(I.text))}</p>${I.rows.length ? `<div class="two"><button class="btn" data-a="imp">Übernehmen</button><button class="btn s" data-a="impx">Abbrechen</button></div>` : `<button class="btn s" data-a="impx">Noch einmal versuchen</button>`}`
         : pick;
   };
+  /* Liste einlesen (ab Update 79). S.li: t Text im Feld, l Funde, run läuft, zu Ziel, e Fehler. Nur im Arbeitsspeicher.
+     Bilder liest nur die iPhone-App (self.STAPEL_TEXT, Erkennung auf dem Gerät), im Browser hilft das Kopieren aus „Fotos“. */
+  const liRow = (e, i) => {
+    const h = e.x && !e.neu && has(e.x),
+      on = !!e.x && !h && !e.aus;
+    return `<div class="lz"><button class="lzo" data-a="lialt" data-v="${i}" aria-label="${e.x ? tt(e.x) + ', anderes Buch wählen' : esc(e.q) + ', Buch suchen'}">${e.x ? cover(e.x) : '<i class="lzq" aria-hidden="true">?</i>'}<span><b>${e.x ? tt(e.x) : zit(e.q)}</b><span class="mut sm">${
+      e.x ? `${esc(e.x.author)}${h ? '<br><em>steht schon in deinem Regal</em>' : e.sure ? '' : '<br><em>Stimmt das? Sonst antippen</em>'}` : 'nicht gefunden, antippen und suchen'
+    }${e.rt && e.x && !h ? stars(e.rt) : ''}</span></span></button>${h || !e.x ? '<span></span>' : `<button class="plus${on ? ' ok' : ''}" data-a="lion" data-v="${i}" role="checkbox" aria-checked="${on}" aria-label="${tt(e.x)} übernehmen">${on ? ico('ok') : ''}</button>`}</div>`;
+  };
+  const liN = () => S.li.l.filter((e) => e.x && !e.aus && !has(e.x)).length;
+  V['m-liste'] = () => {
+    const L = (S.li ??= { t: '' });
+    if (!L.l && !L.run)
+      return mpage(
+        'Liste einlesen',
+        `<p style="margin:0 0 20px">Zum Beispiel aus READO, aus deinen Notizen oder aus einer Nachricht. Stapel erkennt Titel und Autor und sucht die Bücher.</p>${L.e ? `<p class="note">${esc(TX(L.e))}</p>` : ''}${
+          self.STAPEL_TEXT
+            ? `<label class="btn w" style="cursor:pointer">Bilder auswählen<input id="libild" type="file" multiple accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0"></label><p class="mut sm" style="margin:10px 0 28px">Zum Beispiel Bildschirmfotos deiner Bibliothek. Der Text wird auf deinem iPhone erkannt, die Bilder verlassen es nicht.</p>`
+            : ''
+        }<label class="lab" for="litext">${self.STAPEL_TEXT ? 'Oder Text einfügen' : 'Text einfügen'}</label><textarea id="litext" rows="8" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${KEEP(`Momo, Michael Ende&#10;Tschick ${LG ? 'by' : 'von'} Wolfgang Herrndorf&#10;…`)}">${esc(L.t)}</textarea><button class="btn w" data-a="liget" style="margin-top:12px">Bücher suchen</button>${
+          self.STAPEL_TEXT
+            ? ''
+            : `<section class="sec"><h2>Aus einem Bildschirmfoto</h2><p style="margin:8px 0 0">${android ? 'Öffne das Bild in Google Fotos, tippe auf <b>Lens</b>, wähle den Text aus und kopiere ihn.' : 'Öffne das Bild in der App „Fotos“, halte den Finger auf den Text, tippe auf <b>Alles auswählen</b> und <b>Kopieren</b>.'} Füge ihn dann oben ein.</p></section>`
+        }<p class="mut sm" style="margin:22px 0 0">Eine Zeile je Buch oder Titel und Autor untereinander, beides geht. Sterne und Daten kommen mit, wenn sie dabeistehen.</p>`,
+      );
+    const l = L.l || [],
+      n = L.l ? liN() : 0,
+      da = l.filter((e) => e.x),
+      weg = l.filter((e) => !e.x),
+      zu = [
+        ['done', 'Gelesen'],
+        ['want', 'Merkzettel'],
+      ];
+    return mpage(
+      L.run ? 'Bücher werden gesucht' : da.length === 1 ? 'Ein Buch erkannt' : da.length + ' Bücher erkannt',
+      `${L.run ? `<p class="load" aria-live="polite">${esc(TX(L.run))}</p>` : ''}${da.length ? segs('lizu', zu, L.zu || 'done', 'Übernehmen als', 'k') : ''}<div class="lzl">${l.map((e, i) => (e.x ? liRow(e, i) : '')).join('')}</div>${
+        weg.length && !L.run ? `<section class="sec"><h2>Nicht gefunden</h2><p class="mut sm" style="margin:6px 0 4px">Was kein Buch ist, kannst du stehen lassen.</p><div class="lzl">${l.map((e, i) => (e.x ? '' : liRow(e, i))).join('')}</div></section>` : ''
+      }${!da.length && !L.run ? '<p style="margin:0 0 18px">Darin war kein Buch zu erkennen. Am besten klappt es mit Titel und Autor in einer Zeile.</p>' : ''}<div class="lzf">${L.run ? '<button class="btn s w" data-a="lixx">Anhalten</button>' : `${n ? `<button class="btn w" data-a="liok">${n === 1 ? 'Ein Buch übernehmen' : n + ' Bücher übernehmen'}</button>` : ''}<button class="btn s w" data-a="lineu">${n ? 'Verwerfen' : 'Andere Liste'}</button>`}</div>`,
+    );
+  };
+  async function liStart(blocks) {
+    const nr = (S.li.nr = (S.li.nr || 0) + 1),
+      L = S.li,
+      hier = () => S.li === L && L.nr === nr;
+    L.e = '';
+    L.l = [];
+    L.run = 'Es geht los';
+    render();
+    const zeig = (l) => {
+      /* was schon abgewählt oder getauscht wurde, bleibt so */
+      L.l = l.map((e) => {
+        const o = L.l.find((v) => v.i === e.i && v.q === e.q);
+        return o?.hand ? o : { ...e, aus: o?.aus };
+      });
+      if (route() === 'm-liste') soft();
+    };
+    try {
+      const l = await Api.listBooks(blocks, {
+        stop: () => !hier() || L.halt,
+        hit(l, n, a) {
+          if (!hier()) return;
+          L.run = `Zeile ${Math.min(n, a)} von ${a}`;
+          zeig(l);
+        },
+      });
+      if (!hier()) return;
+      L.run = '';
+      zeig(l);
+    } catch {
+      if (!hier()) return;
+      L.run = '';
+      if (!L.l.length) L.l = null;
+      L.e = 'Die Buchkataloge antworten gerade nicht. Versuch es gleich noch einmal.';
+    }
+    L.halt = 0;
+    if (route() === 'm-liste') render();
+  }
+  /* erkannter Text aus Bildern: Zeilen mit Lage (0 bis 1). Untereinander mit gleichem linken Rand gehört zusammen,
+     so trennen sich auch die Spalten einer Kachelansicht. */
+  const liBlocks = (z) => {
+    const l = z.filter((e) => e.t?.trim()).sort((a, b) => a.y - b.y || a.x - b.x),
+      b = [];
+    for (const e of l) {
+      const v = b.filter((q) => {
+        const u = q.at(-1),
+          m = Math.max(u.h, e.h);
+        return e.y - (u.y + u.h) < m * 0.95 && e.y > u.y && (Math.abs(e.x - u.x) < 0.025 || Math.abs(e.x + e.w / 2 - u.x - u.w / 2) < 0.02);
+      })[0];
+      if (v) v.push(e);
+      else b.push([e]);
+    }
+    return b.map((q) => q.map((e) => e.t));
+  };
+  /* anderes Buch wählen oder selbst suchen */
+  function liSheet(i) {
+    const e = S.li?.l?.[i];
+    if (!e) return;
+    let l = e.alt || [],
+      lauf = 0;
+    sheet(
+      `<h2>Welches Buch ist es?</h2><p class="mut sm" style="margin:4px 0 14px">${zit(e.q)}</p><form id="lif" role="search"><input id="lifq" type="search" enterkeyhint="search" autocomplete="off" aria-label="Titel oder Autor" placeholder="Titel oder Autor" value="${esc(e.x ? '' : e.q)}"></form><div id="lifl" class="rows" style="margin-top:12px"></div>`,
+    );
+    const box = $('#lifl'),
+      zeig = (t = '') => {
+        box.innerHTML = HTML(
+          (t ? `<p class="load">${t}</p>` : '') +
+            l.map((x, k) => `<button data-k="${k}">${cover(x)}<span><b>${tt(x)}</b><span class="mut sm num">${esc([x.author, x.year].filter(Boolean).join(', '))}</span></span><span></span></button>`).join('') +
+            (!l.length && !t && lauf ? '<p>Nichts gefunden.</p>' : ''),
+        );
+      };
+    zeig();
+    box.addEventListener('click', (v) => {
+      const k = v.target.closest('[data-k]')?.dataset.k;
+      if (k === undefined) return;
+      Object.assign(e, { x: l[k], alt: l, sure: true, aus: false, hand: 1 });
+      unsheet();
+      render();
+    });
+    $('#lif').addEventListener('submit', async (v) => {
+      v.preventDefault();
+      const q = $('#lifq').value.trim(),
+        n = ++lauf;
+      if (!q) return;
+      l = [];
+      zeig('Suche läuft');
+      const da = (r, t) => {
+        if (n !== lauf || !box.isConnected) return;
+        l = r;
+        zeig(t);
+      };
+      try {
+        da(await Api.search('book', q, (r) => da(r, 'Suche läuft'), {}));
+      } catch {
+        da([], '');
+      }
+    });
+  }
   V['m-letterboxd'] = () =>
     mpage(
       'Letterboxd importieren',
@@ -7804,6 +7946,48 @@
         }
       }
     },
+    liget() {
+      const t = $('#litext')?.value || '';
+      if (!t.trim()) return $('#litext')?.focus();
+      S.li.t = t;
+      liStart(Api.listBlocks(t));
+    },
+    lizu(v) {
+      S.li.zu = v;
+      render();
+    },
+    lion(i) {
+      const e = S.li.l[i];
+      e.aus = !e.aus;
+      render();
+    },
+    lialt: (i) => liSheet(i),
+    lixx() {
+      S.li.halt = 1;
+      S.li.run = 'Einen Moment';
+      render();
+    },
+    lineu() {
+      S.li = { t: S.li.t };
+      toTop = true;
+      render();
+    },
+    liok() {
+      const zu = S.li.zu || 'done',
+        l = S.li.l.filter((e) => e.x && !e.aus && !has(e.x));
+      let n = 0;
+      for (const e of l) {
+        if (has(e.x)) continue;
+        save(nid(), strip({ ...e.x, format: 'read', status: zu, finished: zu === 'done' ? e.tag || '' : '', rating: zu === 'done' && e.rt ? e.rt : undefined, added: today() }));
+        n++;
+      }
+      S.li = null;
+      S.kind = 'book';
+      S.shelf = zu;
+      toast(n === 1 ? 'Ein Buch übernommen. Das Cover kommt gleich.' : `${n} Bücher übernommen. Cover werden im Hintergrund geladen.`);
+      go('regal');
+      if (!S.busy.gen) A.fill();
+    },
     impx() {
       S.imp = null;
       render();
@@ -10054,6 +10238,7 @@
   });
   app.addEventListener('input', (e) => {
     const t = e.target;
+    if (t.id === 'litext' && S.li) S.li.t = t.value;
     if (t.id === 'find') {
       S.find = t.value;
       findType();
@@ -10216,6 +10401,28 @@
         };
       }
       render();
+    }
+    if (t.id === 'libild' && t.files.length && self.STAPEL_TEXT) {
+      const f = [...t.files].slice(0, 30),
+        L = (S.li = { t: S.li?.t || '', l: [], run: 'Bilder werden gelesen' });
+      render();
+      const b = [];
+      for (const [i, g] of f.entries()) {
+        if (S.li !== L || L.halt) break;
+        if (f.length > 1) {
+          L.run = `Bild ${i + 1} von ${f.length} wird gelesen`;
+          soft();
+        }
+        try {
+          b.push(...liBlocks(await self.STAPEL_TEXT(g)));
+        } catch (err) {
+          console.warn('Bild', err?.message || err);
+        }
+      }
+      if (S.li !== L) return;
+      if (b.length) return liStart(b);
+      S.li = { t: L.t, e: 'Auf den Bildern war kein Text zu erkennen.' };
+      return render();
     }
     if (t.id === 'csv' && t.files[0]) {
       takeText(await t.files[0].text());
