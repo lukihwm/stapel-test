@@ -33,6 +33,8 @@ Neue und angekündigte Bücher viel gelesener Autorinnen und Autoren, keine Verk
 Deutschen Nationalbibliothek => German National Library
 , Reihenfolge nach Aufrufen in der => , ordered by views on
 # ansehen => View #
+Cover sofort da => Covers right away
+„Lese ich gerade“ steht beim Start gleich mit Bildern da. => “Currently reading” now opens with its pictures in place.
 Liste einlesen => Import a list
 Text aus READO oder Notizen einfügen, Stapel findet die Bücher. => Paste text from READO or your notes and Stapel finds the books.
 Läuft => Running

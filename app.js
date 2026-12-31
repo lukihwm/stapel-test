@@ -335,13 +335,18 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '31.12.2026, 11:27 Uhr (Test mit Chat)';
+  const VERSION = '31.12.2026, 13:06 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
      dann stehen sie nur unter „Was ist neu“. 'symbol' steht beim neuen Logo, siehe symOld.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 80,
+      d: '2026-12-31',
+      l: [['spine', 'Cover sofort da', '„Lese ich gerade“ steht beim Start gleich mit Bildern da.', 'klein']],
+    },
     {
       n: 79,
       d: '2026-12-31',
@@ -988,8 +993,17 @@
   };
   /* schon geladene Bilder sofort zeigen, neue weich einblenden */
   const seen = new Set();
+  /* Cover der laufenden Titel liegen als Kopie auf dem Gerät (ab Update 80), damit sie beim Start ohne Netz sofort dastehen. Google erlaubt
+     Kopien nur für kurze Zeit: Sie werden täglich erneuert und nach sieben Tagen verworfen. Der Browser selbst behält sie nicht zuverlässig. */
+  const LESE_K = 'stapel-lese',
+    leseBild = new Map();
+  try {
+    for (const [u, b, at] of JSON.parse(localStorage.getItem(LESE_K) || '[]')) if (Date.now() - at < 7 * 864e5 && /^data:image\//.test(b)) leseBild.set(u, [b, at]);
+  } catch {}
   const image = (u, c = '') =>
-    `<img src="${esc(u)}" alt="" class="${c}${seen.has(u) ? ' ok' : ''}" ${seen.has(u) ? 'decoding="sync"' : 'decoding="async"'}${cors(u)}>`;
+    !c && leseBild.has(u)
+      ? `<img src="${esc(leseBild.get(u)[0])}" data-u="${esc(u)}" alt="" class="ok" decoding="sync">`
+      : `<img src="${esc(u)}" alt="" class="${c}${seen.has(u) ? ' ok' : ''}" ${seen.has(u) ? 'decoding="sync"' : 'decoding="async"'}${cors(u)}>`;
   /* gezeichnetes Cover. Mit Bild steht es nicht auf der Seite, sondern entsteht erst, wenn das Bild fehlt. */
   const drawnCover = (h, film, t, by) => {
     const w = Math.max(...t.split(/[\s-]+/).map((v) => v.length)),
@@ -1069,6 +1083,52 @@
     await i.decode();
     return i;
   }
+  /* Kopien für den nächsten Start: höchstens fünf je Art, was nicht mehr läuft, fällt weg */
+  async function leseSpar() {
+    if (document.hidden || moving() || navigator.onLine === false || leseSpar.an) return;
+    leseSpar.an = true;
+    try {
+      const n = {},
+        us = [...new Set(list().filter((x) => x.status === 'now' && (n[x.type] = (n[x.type] || 0) + 1) <= 5).map(picOf).filter((u) => /^https:/.test(u)))];
+      let neu = false;
+      for (const u of us) {
+        if (Date.now() - (leseBild.get(u)?.[1] || 0) < 864e5) continue;
+        try {
+          let b;
+          if (Api.isGoogle(u)) b = self.STAPEL_BILD ? await self.STAPEL_BILD(u) : canPix() ? await Store.coverData(Api.isbnIn(u), true) : '';
+          else {
+            const f = await (await fetch(u)).blob();
+            b = await new Promise((ok, no) => {
+              const l = new FileReader();
+              l.onload = () => ok(l.result);
+              l.onerror = no;
+              l.readAsDataURL(f);
+            });
+          }
+          if (!b || b.length > 2e5 || !/^data:image\//.test(b)) continue;
+          const i = new Image();
+          i.src = b;
+          await i.decode();
+          /* Platzhalter von Google („image not available“) nicht behalten */
+          const q = i.naturalWidth / i.naturalHeight;
+          if (i.naturalWidth < 60 || (Api.isGoogle(u) && q > 0.766 && q < 0.7675)) continue;
+          leseBild.set(u, [b, Date.now()]);
+          neu = true;
+        } catch {}
+      }
+      for (const u of [...leseBild.keys()]) if (!us.includes(u)) neu = leseBild.delete(u) || neu;
+      if (neu) {
+        try {
+          localStorage.setItem(LESE_K, JSON.stringify([...leseBild].map(([u, [b, at]]) => [u, b, at])));
+        } catch {
+          localStorage.removeItem(LESE_K);
+        }
+      }
+    } finally {
+      leseSpar.an = false;
+    }
+  }
+  setInterval(() => Store.user && leseSpar(), 15000);
   const canPix = () => !!self.STAPEL_BILD || Store.canCover?.();
   const stars = (r, c = '') =>
     `<span class="st ${c}" style="--r:${(r || 0) * 20}%" role="img" aria-label="${r ? nf(r, 2) + ' von 5 Sternen' : 'Nicht bewertet'}"></span>`;
@@ -7650,6 +7710,8 @@
       }
       unsheet();
       await Store.signOut(true);
+      leseBild.clear();
+      localStorage.removeItem(LESE_K);
       reset();
       S.view = 'login';
       render();
@@ -10928,7 +10990,8 @@
         const sc = e.target.closest('.scn');
         if (sc) sc.outerHTML = HTML(scene({ ...curItem().x, back: '' }));
         else {
-          const u = e.target.getAttribute('src');
+          const u = e.target.dataset.u || e.target.getAttribute('src');
+          if (e.target.dataset.u) leseBild.delete(u);
           e.target.remove();
           if (c) again(c, u);
         }
@@ -10946,7 +11009,7 @@
           bare(e.target.closest('.cv'));
           e.target.remove();
         } else {
-          seen.add(e.target.getAttribute('src'));
+          if (!e.target.dataset.u) seen.add(e.target.getAttribute('src'));
           e.target.classList.add('ok');
         }
       }
