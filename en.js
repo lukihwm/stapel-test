@@ -137,6 +137,7 @@ Dieses Buch bei Open Library ansehen => View this book on Open Library
 # bei Apple Books => # on Apple Books
 # bei Open Library => # on Open Library
 # bei TMDB => # on TMDB
+Buchdaten von der Deutschen Nationalbibliothek, Cover von => Book data from the German National Library, covers from
 Buchdaten von der Deutschen Nationalbibliothek und Apple Books, Cover von => Book data from the German National Library and Apple Books, covers from
 Bücher: Deutsche Nationalbibliothek, => Books: German National Library,
 , Wikipedia (CC BY-SA) und Wikidata. Daten und Bilder von => , Wikipedia (CC BY-SA) and Wikidata. Data and images from

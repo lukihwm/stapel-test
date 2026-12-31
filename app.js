@@ -335,7 +335,7 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '31.12.2026, 09:37 Uhr (Test mit Chat)';
+  const VERSION = '31.12.2026, 09:38 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
@@ -2090,7 +2090,7 @@
   const findRes = () => {
     const q = S.find.trim(),
       k = S.kind,
-      src = `<p class="mut sm src" style="margin-top:22px">${k === 'book' ? 'Buchdaten von der Deutschen Nationalbibliothek und Apple Books, Cover von <a href="https://books.google.de" target="_blank" rel="noopener">Google Books</a> und <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>.' : tmdbNote}</p>`,
+      src = `<p class="mut sm src" style="margin-top:22px">${k === 'book' ? (self.STAPEL_OHNE_SHOP ? 'Buchdaten von der Deutschen Nationalbibliothek, Cover von ' : 'Buchdaten von der Deutschen Nationalbibliothek und Apple Books, Cover von ') + '<a href="https://books.google.de" target="_blank" rel="noopener">Google Books</a> und <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>.' : tmdbNote}</p>`,
       own = '<p style="margin-top:18px"><button class="btn s w" data-a="manual">Selbst eintragen</button></p>';
     if (!q)
       return `<p class="mut" style="margin:18px 0 0">Findet Titel in deinem Regal und alles, was du neu eintragen willst.</p>${own}${k === 'book' ? '<p style="margin-top:10px"><button class="btn s w" data-a="gr">Goodreads-Liste mitnehmen</button></p>' : k === 'film' ? '<p style="margin-top:10px"><button class="btn s w" data-a="go" data-v="m-letterboxd">Letterboxd-Liste mitnehmen</button></p>' : ''}${src}`;
@@ -4717,7 +4717,7 @@
   V['m-quellen'] = () =>
     mpage(
       'Quellen',
-      `<p class="src" style="margin-top:8px">Bücher: Deutsche Nationalbibliothek, <a href="https://www.apple.com/de/apple-books/" target="_blank" rel="noopener">Apple Books</a>, <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>, <a href="https://books.google.de" target="_blank" rel="noopener">Google Books</a>, Wikipedia (CC BY-SA) und Wikidata. ${tmdbNote} Streaminganbieter von JustWatch.</p><a href="https://www.themoviedb.org" target="_blank" rel="noopener" style="display:inline-block;margin-top:22px"><img src="tmdb.svg" alt="TMDB" width="84" height="36" onerror="this.parentNode.remove()"></a><p class="mut sm" style="margin-top:18px">Version ${VERSION}</p>`,
+      `<p class="src" style="margin-top:8px">Bücher: Deutsche Nationalbibliothek, ${self.STAPEL_OHNE_SHOP ? '' : '<a href="https://www.apple.com/de/apple-books/" target="_blank" rel="noopener">Apple Books</a>, '}<a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>, <a href="https://books.google.de" target="_blank" rel="noopener">Google Books</a>, Wikipedia (CC BY-SA) und Wikidata. ${tmdbNote} Streaminganbieter von JustWatch.</p><a href="https://www.themoviedb.org" target="_blank" rel="noopener" style="display:inline-block;margin-top:22px"><img src="tmdb.svg" alt="TMDB" width="84" height="36" onerror="this.parentNode.remove()"></a><p class="mut sm" style="margin-top:18px">Version ${VERSION}</p>`,
     );
 
   /* Nachricht vom Speicher: nicht neu zeichnen, solange getippt oder gedrückt wird */
