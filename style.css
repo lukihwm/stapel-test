@@ -6170,3 +6170,73 @@ img.lzq { height: auto; aspect-ratio: auto; background: none; }
 .nowg button {
   align-self: start;
 }
+/* Kurzrezension in den Neuigkeiten aufklappen (ab Update 89) */
+.fdb > span:first-child > .fdq.weit {
+  display: block;
+  -webkit-line-clamp: none;
+}
+.fdv {
+  grid-column: 2;
+  justify-self: start;
+  min-height: 40px;
+  margin: -15px 0 -11px;
+  padding-right: 24px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.fdv[hidden] {
+  display: none;
+}
+.fdu {
+  grid-column: 2;
+  margin-top: -9px;
+}
+.fdv:not([hidden]) + .fdu {
+  margin-top: -6px;
+}
+.fdu .fdw {
+  display: block;
+}
+.fdu .fdl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--mut);
+}
+/* kleines i neben einer Beschriftung */
+.labi {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -10px 0;
+}
+.labi .lab {
+  margin: 0;
+}
+.labi button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -11px;
+  color: var(--mut);
+}
+.labi button .i {
+  width: 21px;
+  height: 21px;
+}
+.labi button[aria-expanded='true'] {
+  color: var(--ink);
+}
+.labt {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.labt button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

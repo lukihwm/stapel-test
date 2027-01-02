@@ -232,12 +232,14 @@
     up: '<path d="M4 4.500h16M12 20V9M7.500 13.500L12 9l4.500 4.500"/>',
     invite: '<circle cx="10" cy="8" r="3.600"/><path d="M3.500 20c.4-3.800 3-5.800 6.500-5.800s6.100 2 6.500 5.800M19 6v6M16 9h6"/>',
     plant: '<path d="M8 14.500h8l-1 6H9zM12 14.500V9M12 10.500C12 7 9.500 5 5.500 5c0 3.800 2.500 5.500 6.500 5.500zM12 9c0-3.200 2.200-5.500 6-5.500 0 3.800-2.200 5.500-6 5.500z"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.800h.01"/>',
     turn: '<path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300M19.500 3.500v4.500H15"/>',
   };
   const ico = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 
   const S = {
     items: {},
+    fq: {},
     ready: false,
     mode: 'load',
     kind: 'book',
@@ -337,13 +339,18 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '02.01.2027, 11:50 Uhr (Test mit Chat)';
+  const VERSION = '02.01.2027, 12:30 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
      dann stehen sie nur unter „Was ist neu“. 'symbol' steht beim neuen Logo, siehe symOld.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    {
+      n: 89,
+      d: '2027-01-02',
+      l: [['edit', 'Kurzrezensionen', 'In den Neuigkeiten klappst du lange Texte mit „Weiterlesen“ auf.', 'klein']],
+    },
     {
       n: 88,
       d: '2027-01-02',
@@ -3491,6 +3498,20 @@
     `<div class="fdr" id="fdr${i}" role="group" aria-label="${e.n} Titel">${e.xs
       .map(({ x, r, k }, j) => `<button data-a="${k && S.items[k] ? 'go' : 'open'}" data-v="${k && S.items[k] ? 't-' + esc(k) : `feed:${i}:${j}`}" aria-label="${tt(x)}">${cover(x)}${r ? stars(r) : ''}</button>`)
       .join('')}${e.n > e.xs.length ? `<button class="fdm" data-a="${e.me ? 'go' : 'friend'}" data-v="${e.me ? 'regal' : esc(e.from)}" aria-label="Alle ansehen"><span class="num">+${e.n - e.xs.length}</span></button>` : ''}</div>`;
+  /* Kurzrezension im Feed: Die Datenbank schickt höchstens 300 Zeichen mit, der ganze Text steht bei den eigenen Titeln oder in S.rvs.
+     Der Knopf „Weiterlesen“ ist versteckt, bis fdMess sieht, dass mehr als drei Zeilen da sind (ab Update 89). */
+  const fdVoll = (e) => {
+    const t = e.me ? S.items[e.key]?.rev?.t : S.rvs?.find((r) => r.from === e.from && r.key === String(e.key) && !r.s)?.t;
+    return t || (e.t.length > 298 ? e.t.trim() + '…' : e.t);
+  };
+  function fdMess(box) {
+    for (const b of (box || app).querySelectorAll('.fdv[hidden]')) {
+      const q = b.parentElement.querySelector('.fdq');
+      if (q && q.scrollHeight > q.clientHeight + 2) b.hidden = false;
+    }
+  }
+  addEventListener('resize', () => fdMess());
+  document.fonts?.ready.then(() => fdMess());
   const feedView = () => {
     const l = S.feed;
     if (!l) return S.err.feed ? `<p class="note">${esc(TX(S.err.feed))}</p>` : skel();
@@ -3508,8 +3529,11 @@
           hs = !e.me && e.x && e.likes != null && !re,
           own = e.me && e.x && S.items[e.key],
           bl = e.xs?.length ? fzKey(e) : '',
-          auf = bl && S.fz[bl];
-        return `${h !== g ? `<h2 class="fdh">${(g = h)}</h2>` : ''}<div class="fd${hs ? ' hs' : ''}${re ? ' re' : ''}">${e.me ? `<span>${avatar(S.name || e.name)}</span>` : `<button data-a="friend" data-v="${esc(e.from)}" aria-label="${esc(e.name)}">${avatar(e.name)}</button>`}<button class="fdb${bl ? ' fdz' : ''}"${bl ? ` aria-expanded="${!!auf}"` : ''} data-a="${bl ? 'fdz' : own || (e.me && !e.x) ? 'go' : e.x ? 'open' : 'friend'}" data-v="${bl ? esc(bl) : own ? 't-' + esc(e.key) : e.me && !e.x ? 'regal' : e.x ? 'feed:' + i : esc(e.from)}"><span><span class="fdt"><b>${e.me ? 'Du' : esc(e.name)}</b> ${e.me ? feedDid(e).replace(/^hat /, 'hast ') : feedDid(e)}</span>${t ? `<strong>${t}</strong>` : ''}${e.rating ? stars(e.rating) : ''}${e.spoiler ? '<span class="mut sm fdq">Enthält Spoiler</span>' : e.t ? `<span class="mut sm fdq">${zit(e.t)}</span>` : ''}${w || hs ? `<span class="mut sm fdw">${w}</span>` : ''}${e.by?.length ? heartBy(e) : ''}</span>${e.x ? cover(own || e.x) : bl ? ico('next') : ''}</button>${auf ? feedRow(e, i) : ''}${hs ? heartBtn(e) : ''}${re ? replyRow(e) : ''}</div>`;
+          auf = bl && S.fz[bl],
+          lt = e.t && !e.spoiler && !hs,
+          weit = lt && S.fq[heartId(e)],
+          fuss = `${w || hs ? `<span class="mut sm fdw">${w}</span>` : ''}${e.by?.length ? heartBy(e) : ''}`;
+        return `${h !== g ? `<h2 class="fdh">${(g = h)}</h2>` : ''}<div class="fd${hs ? ' hs' : ''}${re ? ' re' : ''}">${e.me ? `<span>${avatar(S.name || e.name)}</span>` : `<button data-a="friend" data-v="${esc(e.from)}" aria-label="${esc(e.name)}">${avatar(e.name)}</button>`}<button class="fdb${bl ? ' fdz' : ''}"${bl ? ` aria-expanded="${!!auf}"` : ''} data-a="${bl ? 'fdz' : own || (e.me && !e.x) ? 'go' : e.x ? 'open' : 'friend'}" data-v="${bl ? esc(bl) : own ? 't-' + esc(e.key) : e.me && !e.x ? 'regal' : e.x ? 'feed:' + i : esc(e.from)}"><span><span class="fdt"><b>${e.me ? 'Du' : esc(e.name)}</b> ${e.me ? feedDid(e).replace(/^hat /, 'hast ') : feedDid(e)}</span>${t ? `<strong>${t}</strong>` : ''}${e.rating ? stars(e.rating) : ''}${e.spoiler ? '<span class="mut sm fdq">Enthält Spoiler</span>' : e.t ? `<span class="mut sm fdq${weit ? ' weit' : ''}">${zit(weit ? fdVoll(e) : e.t)}</span>` : ''}${lt ? '' : fuss}</span>${e.x ? cover(own || e.x) : bl ? ico('next') : ''}</button>${lt ? `<button class="fdv" data-a="fdv" data-v="${esc(heartId(e))}" aria-expanded="${!!weit}"${weit ? '' : ' hidden'}>${weit ? 'Weniger' : 'Weiterlesen'}</button>${fuss ? `<div class="fdu">${fuss}</div>` : ''}` : ''}${auf ? feedRow(e, i) : ''}${hs ? heartBtn(e) : ''}${re ? replyRow(e) : ''}</div>`;
       })
       .join('')}${m.length > (S.fdn || 20) ? '<p style="margin-top:20px"><button class="btn s w" data-a="fdmore">Mehr anzeigen</button></p>' : ''}`;
   };
@@ -4173,6 +4197,14 @@
   const uline = (a, t, m = 6) =>
     `<p style="margin-top:${m}px;text-align:center"><button type="button" data-a="${a}" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">${t}</button></p>`;
   const langLine = () => uline('lang2', KEEP(LG ? 'Deutsch' : 'English'), 0);
+  /* Hinweis hinter einem kleinen i. Aufgeklappt wird ohne Neuzeichnen, damit Getipptes stehen bleibt. */
+  const labI = (f, l, name) =>
+    `<div class="labi"><label class="lab" for="${f}">${l}</label><button type="button" data-a="labi" aria-expanded="false" aria-controls="${f}-i" aria-label="${name}">${ico('info')}</button></div>`;
+  const labT = (f, t) => `<p class="labt mut" id="${f}-i" hidden>${t}</p>`;
+  const apfel = () =>
+    /iPhone|iPad|Macintosh/.test(navigator.userAgent)
+      ? ' Hast du deine Mail beim Anlegen verborgen, steht die Adresse in den Einstellungen von iPhone oder Mac unter deinem Namen, „iCloud“, „E-Mail-Adresse verbergen“.'
+      : '';
   const pwView = () => {
     const err = S.err.auth ? `<p class="note" style="margin:0">${esc(TX(S.err.auth))}</p>` : '',
       btn = (t) => `<button class="btn w"${S.busy.auth ? ' disabled' : ''}>${S.busy.auth ? 'Einen Moment' : t}</button>`,
@@ -4182,8 +4214,8 @@
     if (S.auth === 'link')
       return `<div class="login"><h1>Neues Passwort</h1><p class="lgt">Leg fest, womit du dich ab jetzt anmeldest.</p><form id="lnk" class="fl" style="gap:14px">${neu}${err}${btn('Passwort sichern')}</form>${uline('pwlater', 'Später', 14)}</div>`;
     if (S.auth === 'code')
-      return `<div class="login"><h1>Code eingeben</h1><p class="lgt">Gibt es zu <b>${m}</b> ein Konto, ist dort gleich ein Code. Sieh auch im Spam-Ordner nach.</p><form id="cf" class="fl" style="gap:14px"><input type="email" autocomplete="username" value="${m}" hidden><div><label class="lab" for="p-code">Code aus der Mail</label><input id="p-code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required></div>${neu}${err}${btn('Passwort sichern')}</form>${uline('pwmail', 'Neuen Code anfordern', 14)}${uline('pwback', 'Zurück zur Anmeldung', 0)}</div>`;
-    return `<div class="login"><h1>Passwort vergessen</h1><p class="lgt">Du bekommst einen Code per Mail und legst damit ein neues Passwort fest.</p><form id="pf" class="fl" style="gap:14px"><div><label class="lab" for="p-mail">E-Mail</label><input id="p-mail" type="email" autocomplete="username" value="${m}" required></div>${err}${btn('Code anfordern')}</form>${uline('pwback', 'Zurück zur Anmeldung', 14)}</div>`;
+      return `<div class="login"><h1>Code eingeben</h1><p class="lgt">Gibt es zu <b>${m}</b> ein Konto, ist dort gleich ein Code. Sieh auch im Spam-Ordner nach.</p><form id="cf" class="fl" style="gap:14px"><input type="email" autocomplete="username" value="${m}" hidden><div>${labI('p-code', 'Code aus der Mail', 'Kein Code angekommen?')}<input id="p-code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required>${labT('p-code', `Kein Code da? Dann läuft dein Konto vielleicht über eine andere Adresse.${apfel()} <button type="button" data-a="pwmail">Andere Adresse probieren</button>`)}</div>${neu}${err}${btn('Passwort sichern')}</form>${uline('pwmail', 'Neuen Code anfordern', 14)}${uline('pwback', 'Zurück zur Anmeldung', 0)}</div>`;
+    return `<div class="login"><h1>Passwort vergessen</h1><p class="lgt">Du bekommst einen Code per Mail und legst damit ein neues Passwort fest.</p><form id="pf" class="fl" style="gap:14px"><div>${labI('p-mail', 'E-Mail', 'Welche Adresse?')}<input id="p-mail" type="email" autocomplete="username" value="${m}" required>${labT('p-mail', `Nimm die Adresse, mit der du dein Konto angelegt hast.${apfel()}`)}</div>${err}${btn('Code anfordern')}</form>${uline('pwback', 'Zurück zur Anmeldung', 14)}</div>`;
   };
   const loginView = () => {
     if (S.auth === 'info')
@@ -5646,6 +5678,7 @@
     if (da?.h === h) app.replaceChildren(...da.box.childNodes);
     else swap(h, app, halt);
     drawn = h;
+    fdMess();
     tp = null;
     dkBind();
     toTop = false;
@@ -8127,6 +8160,11 @@
       S.err.ds = S.err.rg = '';
       render();
     },
+    labi(v, b) {
+      const e = document.getElementById(b.getAttribute('aria-controls'));
+      e.hidden = !e.hidden;
+      b.setAttribute('aria-expanded', !e.hidden);
+    },
     authsw() {
       S.auth = S.auth === 'up' ? 'in' : 'up';
       S.err.auth = '';
@@ -8189,6 +8227,18 @@
       scrollTo(0, 0);
       fx = 1;
       render();
+    },
+    fdv(v) {
+      const zu = S.fq[v];
+      if (zu) delete S.fq[v];
+      else S.fq[v] = 1;
+      if (!zu && !S.rvs?.length) loadRv();
+      render();
+      const b = document.querySelector(`[data-a="fdv"][data-v="${CSS.escape(v)}"]`),
+        y = b?.parentElement.getBoundingClientRect().top;
+      b?.focus({ preventScroll: true });
+      /* beim Zuklappen eines langen Textes wieder an seinen Anfang */
+      if (zu && y < 90) scrollBy(0, y - 110);
     },
     fdz(v) {
       const auf = !S.fz[v],
@@ -10514,6 +10564,7 @@
       e.innerHTML = '<div class="nbi"></div>';
       const box = e.firstChild;
       swap(h, box);
+      requestAnimationFrame(() => fdMess(box));
       document.body.append(e);
       e.scrollTop = scr[z] || 0;
       nb = { e, box, h, z };
