@@ -233,6 +233,7 @@
     invite: '<circle cx="10" cy="8" r="3.600"/><path d="M3.500 20c.4-3.800 3-5.800 6.500-5.800s6.100 2 6.500 5.800M19 6v6M16 9h6"/>',
     plant: '<path d="M8 14.500h8l-1 6H9zM12 14.500V9M12 10.500C12 7 9.500 5 5.500 5c0 3.800 2.500 5.500 6.500 5.500zM12 9c0-3.200 2.200-5.500 6-5.500 0 3.800-2.200 5.500-6 5.500z"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.800h.01"/>',
+    bell: '<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500h4"/>',
     turn: '<path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300M19.500 3.500v4.500H15"/>',
   };
   const ico = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
@@ -339,13 +340,16 @@
     moved: {},
   };
   /* bei jeder Änderung hochzählen, daran erkennt die App eine neue Version */
-  const VERSION = '02.01.2027, 12:30 Uhr (Test mit Chat)';
+  const VERSION = '02.01.2027, 13:00 Uhr (Test mit Chat)';
   /* Was ist neu: bei jedem Update oben einen Eintrag ergänzen, n ist die Nummer des Updates.
      Die App zeigt ihn beim nächsten Öffnen einmal, nachlesen geht unter Mehr. Jede Zeile: Symbol, Titel, ein Satz.
      Das Fenster ist nur für neue Funktionen und größere behobene Probleme. Kleinigkeiten bekommen als vierte Angabe 'klein',
      dann stehen sie nur unter „Was ist neu“. 'symbol' steht beim neuen Logo, siehe symOld.
      Die Texte brauchen wie alle anderen eine Übersetzung in en.js. */
   const NEWS = [
+    ...(self.STAPEL_PUSH
+      ? [{ n: 90, d: '2027-01-02', l: [['bell', 'Mitteilungen', 'Dein iPhone sagt Bescheid, wenn dir jemand schreibt, etwas empfiehlt oder antwortet.']] }]
+      : []),
     {
       n: 89,
       d: '2027-01-02',
@@ -3512,6 +3516,95 @@
   }
   addEventListener('resize', () => fdMess());
   document.fonts?.ready.then(() => fdMess());
+  /* Mitteilungen (ab Update 90): nur in der iPhone-App, dort stellt nativ.js self.STAPEL_PUSH bereit. S.push ist null, solange es
+     die App oder das SQL nicht gibt. stand: prompt (noch nicht gefragt), granted, denied. */
+  const PUSH = [
+    ['msg', 'Nachrichten', 'Wenn dir jemand schreibt oder einen Titel schickt'],
+    ['rec', 'Empfehlungen', 'Wenn dir jemand einen Titel empfiehlt'],
+    ['rep', 'Antworten auf Neuigkeiten', 'Auf deine Einträge und dort, wo du selbst geantwortet hast'],
+    ['hrt', 'Herzen', 'Kommen ohne Ton'],
+    ['anf', 'Freundschaftsanfragen', ''],
+  ];
+  async function pushLoad() {
+    const P = self.STAPEL_PUSH;
+    if (!P || !Store.cloud || !Store.user || !S.ready) return;
+    const u = Store.user.id;
+    try {
+      const [stand, set] = await Promise.all([P.stand(), Store.pushSettings()]);
+      if (Store.user?.id !== u) return;
+      S.push = set && stand ? { stand, set } : null;
+      if (S.push?.stand === 'granted') await P.an();
+      pushMeld();
+      if (/^(mehr|m-mitteilungen|freunde)$/.test(route())) soft();
+    } catch (e) {
+      console.warn('push', e);
+    }
+  }
+  /* Kennung des Geräts an das Konto hängen, einmal je Start und Konto */
+  let pushWer = '';
+  async function pushMeld() {
+    const P = self.STAPEL_PUSH,
+      w = Store.user && P?.token ? Store.user.id + P.token + LG : '';
+    if (!w || w === pushWer || S.push?.stand !== 'granted') return;
+    pushWer = w;
+    try {
+      if (!(await Store.pushRegister(P.token, LG ? 'en' : 'de'))) pushWer = '';
+    } catch {
+      pushWer = '';
+    }
+  }
+  addEventListener('stapel-push', pushMeld);
+  /* Mitteilung angetippt: wohin? Die App kann dafür gerade erst gestartet sein. */
+  async function pushZiel() {
+    const P = self.STAPEL_PUSH,
+      z = P?.ziel;
+    if (!z || !S.ready || S.view) return;
+    P.ziel = '';
+    unsheet();
+    const c = /^chat-[\w-]{8,60}$/.test(z),
+      t = /^t-(.+)$/.exec(z)?.[1],
+      e = /^empfehlung-(book|film|series)$/.exec(z)?.[1],
+      a = /^antwort-(.+\|.+)$/.exec(z)?.[1];
+    if (c) return go(z);
+    if (t && S.items[t]) return go(z);
+    if (e) {
+      S.kind = e;
+      S.shelf = 'want';
+      S.find = null;
+      toTop = true;
+      loadRecs?.();
+      if (route() === 'regal') render();
+      return go('regal');
+    }
+    S.fr = null;
+    go('freunde');
+    if (!a) return;
+    await loadFeed();
+    for (let i = 0; i < 20 && route() === 'freunde'; i++) {
+      if (S.feed?.some((x) => x.key && heartId(x) === a)) return A.antw(a);
+      await new Promise((ok) => setTimeout(ok, 250));
+    }
+  }
+  addEventListener('stapel-ziel', pushZiel);
+  const pushNein = () => {
+    try {
+      return localStorage.getItem('stapel-push-nein') === '1';
+    } catch {
+      return false;
+    }
+  };
+  const pushKarte = () =>
+    S.push?.stand === 'prompt' && !pushNein()
+      ? `<section class="pkarte"><i>${ico('bell')}</i><div><strong>Mitteilungen einschalten?</strong><p class="mut sm">Dann erfährst du gleich, wenn dir jemand schreibt, etwas empfiehlt oder antwortet.</p><div class="two"><button class="btn" data-a="pushan">Einschalten</button><button class="btn s" data-a="pushnein">Nicht jetzt</button></div></div></section>`
+      : '';
+  const pushView = () => {
+    const p = S.push;
+    if (!p) return '<p class="mut">Mitteilungen gibt es nur in der iPhone-App.</p>';
+    if (p.stand !== 'granted')
+      return `<p style="margin:4px 0 18px">${p.stand === 'denied' ? 'Mitteilungen sind in den Einstellungen deines iPhones ausgeschaltet.' : 'Stapel meldet sich, wenn dir jemand schreibt, etwas empfiehlt oder antwortet.'}</p><button class="btn w" data-a="${p.stand === 'denied' ? 'pushein' : 'pushan'}">${p.stand === 'denied' ? 'Einstellungen öffnen' : 'Einschalten'}</button>`;
+    const z = (k, t, x) => `<label class="tog"><span>${t}${x ? `<small>${x}</small>` : ''}</span><input type="checkbox" data-push="${k}" role="switch"${p.set[k] ? ' checked' : ''}></label>`;
+    return `<div class="ptog">${PUSH.map((e) => z(...e)).join('')}</div><h2 style="margin:34px 0 0">Vorschau</h2><div class="ptog">${z('txt', 'Text zeigen', 'Sonst steht dort nur, von wem etwas kommt und worum es geht')}</div><p class="mut sm" style="margin-top:16px">Mitteilungen laufen über Apple. Ohne Textvorschau verlässt der Wortlaut deiner Nachrichten die Datenbank dafür nicht.</p>`;
+  };
   const feedView = () => {
     const l = S.feed;
     if (!l) return S.err.feed ? `<p class="note">${esc(TX(S.err.feed))}</p>` : skel();
@@ -4111,7 +4204,7 @@
   }
   <p class="sec">${S.del === 'freund' ? `<span class="lab">${esc(f.name)} entfernen? Ihr seht euch dann gegenseitig nicht mehr.${S.chats ? ' Eure Nachrichten werden gelöscht.' : ''}</span><span class="two"><button class="btn" data-a="unf">Entfernen</button><button class="btn s" data-a="del0">Behalten</button></span>` : '<button class="mut" data-a="askunf" style="min-height:44px;text-decoration:underline;text-underline-offset:3px">Aus deinen Freunden entfernen</button>'}</p>${S.del === 'freund' || !S.bl ? '' : `<p>${meldLink(f.id, 'mut')}</p>`}`;
     return `<div class="top"><h1>Freunde</h1>${chatBtn()}</div>${fs?.length ? friendRow() : ''}
-  ${reqView()}${recView()}${
+  ${fs?.length ? pushKarte() : ''}${reqView()}${recView()}${
     fs?.length
       ? S.feed === null
         ? inviteBlock()
@@ -4741,7 +4834,7 @@
   <div class="mg">${row('', 'Jahresrückblick', rueckJ(), 'recap')}${row('zitate', 'Zitate', q || '')}</div>
   <div class="mg">${row('m-dienste', 'Meine Streamingdienste', my.length ? (my.length < 3 ? my.map((k) => DN[k]).join(', ') : my.length + ' gewählt') : 'Auswählen')}${miss().length ? row('m-cover', 'Cover und Angaben ergänzen', S.busy.gen ? 'Läuft' : miss().length + ' Titel') : ''}</div>
   <div class="mg">${row('m-goodreads', 'Goodreads importieren')}${row('m-letterboxd', 'Letterboxd importieren')}${row('m-liste', 'Liste einlesen', S.li?.run ? 'Läuft' : S.li?.l?.length ? S.li.l.length + ' Titel' : '')}${row('m-historie', 'Historie exportieren')}${row('m-sichern', 'Daten sichern')}${canHome() ? row('m-home', 'Auf den Home-Bildschirm') : ''}${symOld() ? row('m-symbol', 'Neues Symbol holen') : ''}</div>
-  <div class="mg">${row('m-farbe', 'Erscheinungsbild', themes.find((t) => t[0] === theme())[1])}${row('m-sprache', 'Sprache', KEEP(LG ? 'English' : 'Deutsch'))}${row('m-konto', Store.cloud ? 'Dein Konto' : 'Nur auf diesem Gerät', esc(S.name || ''))}${row('regal', 'Rundgang', '', 'tour')}${row('m-neues', 'Was ist neu')}${S.fb ? row('m-feedback', 'Feedback senden') : ''}${S.fb?.owner ? row('m-eingang', 'Feedback lesen', fbOpen().length || '') : ''}${row('m-quellen', 'Quellen')}${row('m-regeln', 'Regeln')}${row('m-kontakt', 'Kontakt und Datenschutz')}</div>
+  <div class="mg">${row('m-farbe', 'Erscheinungsbild', themes.find((t) => t[0] === theme())[1])}${S.push ? row('m-mitteilungen', 'Mitteilungen', S.push.stand === 'granted' ? 'An' : 'Aus') : ''}${row('m-sprache', 'Sprache', KEEP(LG ? 'English' : 'Deutsch'))}${row('m-konto', Store.cloud ? 'Dein Konto' : 'Nur auf diesem Gerät', esc(S.name || ''))}${row('regal', 'Rundgang', '', 'tour')}${row('m-neues', 'Was ist neu')}${S.fb ? row('m-feedback', 'Feedback senden') : ''}${S.fb?.owner ? row('m-eingang', 'Feedback lesen', fbOpen().length || '') : ''}${row('m-quellen', 'Quellen')}${row('m-regeln', 'Regeln')}${row('m-kontakt', 'Kontakt und Datenschutz')}</div>
   <p class="mut sm">Version ${VERSION}.${NATIV ? '' : ' Neue Versionen lädt die App von selbst.'}</p></div>`;
   };
   const newsList = (l) =>
@@ -4817,6 +4910,7 @@
           : ''
       }`,
     );
+  V['m-mitteilungen'] = () => mpage('Mitteilungen', pushView());
   V['m-sprache'] = () =>
     mpage(
       'Sprache',
@@ -8228,6 +8322,27 @@
       fx = 1;
       render();
     },
+    async pushan(v, b) {
+      b.disabled = true;
+      try {
+        S.push.stand = await self.STAPEL_PUSH.frag();
+        if (S.push.stand === 'granted') await self.STAPEL_PUSH.an();
+        pushMeld();
+      } catch (e) {
+        console.warn('push', e);
+      }
+      render();
+    },
+    pushnein() {
+      try {
+        localStorage.setItem('stapel-push-nein', '1');
+      } catch {}
+      render();
+      toast('Später geht es unter „Mehr“, „Mitteilungen“.');
+    },
+    pushein() {
+      self.STAPEL_PUSH?.einstellungen();
+    },
     fdv(v) {
       const zu = S.fq[v];
       if (zu) delete S.fq[v];
@@ -10436,6 +10551,8 @@
     S.friends = S.fr = S.inv = S.fa = S.recIn = S.rq = S.ff = S.showfr = S.rvs = S.rvx = S.bl = S.ml = null;
     S.fof = {};
     S.feed = S.fdn = S.chats = undefined;
+    S.push = null;
+    pushWer = '';
     S.re = false;
     S.tk = {};
     S.cd = {};
@@ -10955,6 +11072,18 @@
     if (t.id === 'note') flush();
     if (t.id === 'rvs') rvDraft(curItem().id, { t: $('#rvt').value, s: t.checked ? 1 : undefined });
     if (t.id === 'cov' && t.files[0]) setCover(t.files[0]);
+    if (t.dataset.push && S.push) {
+      const k = t.dataset.push,
+        on = t.checked;
+      S.push.set[k] = on;
+      try {
+        S.push.set = (await Store.pushSettings({ [k]: on })) || S.push.set;
+      } catch (e) {
+        S.push.set[k] = !on;
+        toast(netErr(e));
+      }
+      t.checked = S.push.set[k];
+    }
     if (t.id === 'showfr') {
       const on = t.checked;
       t.disabled = true;
@@ -12182,6 +12311,25 @@
   };
   setInterval(newYear, 3e4);
   document.addEventListener('visibilitychange', newYear);
+  /* App geöffnet: Was in der Mitteilungszentrale steht, ist damit gesehen. Die Erlaubnis kann sich in den Einstellungen geändert haben. */
+  if (self.STAPEL_PUSH) {
+    const da = () => {
+      if (document.hidden) return;
+      self.STAPEL_PUSH.leer();
+      if (S.ready && Store.user) pushLoad();
+    };
+    document.addEventListener('visibilitychange', da);
+    /* nach dem Start, nach einer neuen Anmeldung und für ein Ziel, das beim Start schon feststeht */
+    let wer = '';
+    setInterval(() => {
+      const u = (S.ready && !S.view && Store.user?.id) || '';
+      if (u && u !== wer) {
+        wer = u;
+        da();
+      } else if (!u) wer = '';
+      if (u && self.STAPEL_PUSH.ziel) pushZiel();
+    }, 700);
+  }
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && route() === 'freunde' && Date.now() - feedAt > 2e4) loadFeed();
     if (!document.hidden && Date.now() - recAt > 2e4) {

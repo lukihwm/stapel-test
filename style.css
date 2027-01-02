@@ -6240,3 +6240,36 @@ img.lzq { height: auto; aspect-ratio: auto; background: none; }
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* Mitteilungen (ab Update 90, nur in der iPhone-App) */
+.pkarte {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 14px;
+  margin: 6px 0 26px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--field);
+}
+.pkarte strong {
+  font-weight: 650;
+}
+.pkarte p {
+  margin: 4px 0 14px;
+}
+.pkarte .btn.s {
+  background: var(--bg);
+}
+.ptog .tog {
+  margin-top: 0;
+  min-height: 62px;
+  border-top: 0;
+}
+.ptog .tog:first-child {
+  margin-top: 8px;
+}
+.ptog .tog small {
+  display: block;
+  color: var(--mut);
+  font-size: 14px;
+  line-height: 1.35;
+}
